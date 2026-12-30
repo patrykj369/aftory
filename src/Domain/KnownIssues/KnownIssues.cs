@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Environments;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 
@@ -108,6 +109,9 @@ public sealed class KnownIssueRevision : ITenantOwned
     public List<Guid> RelatedIssueIds { get; init; } = [];
     /// <summary>When the fault occurs only under conditions Aftory cannot decide: an installation is then "may be concerned".</summary>
     public string? ConditionNote { get; init; }
+
+    /// <summary>Conditions Aftory can compare with the environment of an installation, joined by "and".</summary>
+    public List<ComponentRange> Conditions { get; init; } = [];
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedBy { get; init; }
     public DateTimeOffset? ApprovedAt { get; set; }

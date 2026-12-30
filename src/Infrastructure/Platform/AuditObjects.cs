@@ -57,6 +57,9 @@ public sealed class AuditObjects(AftoryDbContext db)
         ["jira_link"] = new("campaign", (db, ids) => db.Set<JiraLink>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.IssueKey, x.CampaignId))),
         ["customer_evidence_pack"] = new("customer", (db, ids) => db.Set<CustomerEvidencePack>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name, c.Id))),
+        ["upgrade_plan"] = new("customer", (db, ids) => db.UpgradePlans.Where(x => ids.Contains(x.Id))
+            .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new { x, c.Name })
+            .Join(db.Releases, x => x.x.TargetReleaseId, r => r.Id, (x, r) => new Row(x.x.Id, x.Name + ": " + r.VersionLabel, x.x.CustomerId))),
         ["customer_access_link"] = new("customer", (db, ids) => db.Set<CustomerAccessLink>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name + ": " + x.Label, c.Id))),
         ["customer_scan"] = new("customer_scan", (db, ids) => db.CustomerScans.Where(x => ids.Contains(x.Id))
@@ -65,7 +68,8 @@ public sealed class AuditObjects(AftoryDbContext db)
         ["customer_contact"] = new("customer", (db, ids) => db.Set<CustomerSecurityContact>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name, c.Id))),
         ["customer_notice"] = new("customer_notice", (db, ids) => db.Set<CustomerCommunication>().Where(x => ids.Contains(x.Id))
-            .Join(db.Vulnerabilities, x => x.VulnerabilityId, v => v.Id, (x, v) => new { x, v.Identifier })
+            .Select(x => new { x, Identifier = db.Vulnerabilities.Where(v => v.Id == x.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault()
+                ?? db.KnownIssues.Where(k => k.Id == x.KnownIssueId).Select(k => k.ExternalId).FirstOrDefault() })
             .Join(db.Products, x => x.x.ProductId, p => p.Id, (x, p) => new Row(x.x.Id, x.Identifier + ", " + p.Name, x.x.Id))),
         ["public_advisory"] = new("public_advisory", (db, ids) => db.Set<PublicAdvisory>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.TrackingId, x.Id))),
         ["cra_case"] = new("cra_case", (db, ids) => db.Set<CraCase>().Where(x => ids.Contains(x.Id))

@@ -1184,9 +1184,13 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId ?? releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Fixed).Select(r => (Guid?)r).FirstOrDefault();
         var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(fix is { } f ? [f] : []).Distinct()], ct);
-        return new(issue.ExternalId, said.Title, productName, said.Symptoms, said.ConditionNote, [.. faulty.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)],
+        return new(issue.ExternalId, said.Title, productName, said.Symptoms, Conditions(said), [.. faulty.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)],
             said.Workaround, said.WorkaroundText, fix is { } target ? names.GetValueOrDefault(target) : null, campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
     }
+
+    /// <summary>When the fault occurs, in one text: the comparable conditions line by line, then the sentence of the producer.</summary>
+    private static string? Conditions(KnownIssueRevision said) =>
+        string.Join("\n", said.Conditions.Select(c => c.ToString()).Append(said.ConditionNote ?? "").Where(l => l.Length > 0)) is { Length: > 0 } text ? text : null;
 
     /// <summary>The verified facts a template may use: the advisory as published, assessed releases, the campaign's target and date.</summary>
     private async Task<NoticeFacts> FactsAsync(CustomerCommunication notice, string productName, string vulnerability, bool followUp, CancellationToken ct)

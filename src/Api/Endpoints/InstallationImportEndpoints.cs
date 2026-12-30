@@ -20,7 +20,7 @@ namespace Aftory.Api.Endpoints;
 /// <summary>CSV or Excel import of the installed base with preview, commit and report (FR-023, PSCP-013).</summary>
 internal static class InstallationImportEndpoints
 {
-    public sealed record FilesDto(bool Customers, bool Installations, bool Nodes);
+    public sealed record FilesDto(bool Customers, bool Installations, bool Nodes, bool Environment);
 
     public sealed record ImportDto(Guid Id, string Status, FilesDto Files, ImportCounts Rows, int ErrorCount, IReadOnlyList<CsvError> Errors,
         IReadOnlyList<PlannedChange> Changes, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? CompletedAt, Guid? JobId, Guid? SourceId);
@@ -45,7 +45,7 @@ internal static class InstallationImportEndpoints
                 return TypedResults.Created($"/api/v1/installation-imports/{import.Id}", ToDto(import, imports));
             })
             .WithName("PreviewInstallationImport").WithTags("Installed base").RequireTenant(Writers)
-            .WithMetadata(new RequestSizeLimitAttribute((3 * maxFile) + (64 * 1024)));
+            .WithMetadata(new RequestSizeLimitAttribute((4 * maxFile) + (64 * 1024)));
 
         // A CRM, ITSM or CMDB sends the same files (PSCP-064, docs/62). The import is a preview like any upload: a person
         // commits it, unless an administrator set the source to apply previews without errors. Matching stays by external id.
@@ -84,7 +84,7 @@ internal static class InstallationImportEndpoints
                 return TypedResults.Created($"/api/v1/installation-imports/{import.Id}", ToDto(import, imports));
             })
             .WithName("IntegrationInstalledBase").WithTags("Installed base").RequireSource()
-            .WithMetadata(new RequestSizeLimitAttribute((3 * maxFile) + (64 * 1024)));
+            .WithMetadata(new RequestSizeLimitAttribute((4 * maxFile) + (64 * 1024)));
 
         app.MapGet("/api/v1/installation-imports", async (InstallationImports imports, CancellationToken ct) =>
                 TypedResults.Ok(new { items = (await imports.RecentAsync(ct)).Select(i => ToDto(i, imports, summary: true)).ToList() }))
@@ -139,19 +139,19 @@ internal static class InstallationImportEndpoints
         if (!request.HasFormContentType)
         {
             return (null, TypedResults.Problem(statusCode: 415, title: "Unsupported media type",
-                detail: "Send multipart/form-data with the files customers, installations and/or nodes."));
+                detail: "Send multipart/form-data with the files customers, installations, nodes and/or environment."));
         }
 
         var form = await request.ReadFormAsync(ct);
         var unknown = form.Files.Select(f => f.Name).Concat(form.Keys).Where(n => !CsvSpec.FileNames.Contains(n)).Distinct().ToList();
         if (unknown.Count > 0)
         {
-            return (null, Problems.Validation(unknown[0], "Only the files customers, installations and nodes are accepted."));
+            return (null, Problems.Validation(unknown[0], "Only the files customers, installations, nodes and environment are accepted."));
         }
 
         if (form.Files.Count == 0)
         {
-            return (null, Problems.Validation("files", "Upload at least one of customers, installations, nodes."));
+            return (null, Problems.Validation("files", "Upload at least one of customers, installations, nodes, environment."));
         }
 
         if (form.Files.GroupBy(f => f.Name).Any(g => g.Count() > 1))
@@ -179,7 +179,7 @@ internal static class InstallationImportEndpoints
         imports.IsExpired(i) ? "expired" : SnakeEnumPublic.ToWire(i.Status);
 
     private static ImportDto ToDto(InstallationImport i, InstallationImports imports, bool summary = false) =>
-        new(i.Id, Status(i, imports), new FilesDto(i.CustomersSha256 is not null, i.InstallationsSha256 is not null, i.NodesSha256 is not null),
+        new(i.Id, Status(i, imports), new FilesDto(i.CustomersSha256 is not null, i.InstallationsSha256 is not null, i.NodesSha256 is not null, i.EnvironmentSha256 is not null),
             JsonSerializer.Deserialize<ImportCounts>(i.Counts, JsonSerializerOptions.Web)!, i.ErrorCount,
             summary ? [] : JsonSerializer.Deserialize<List<CsvError>>(i.Errors, JsonSerializerOptions.Web) ?? [],
             summary ? [] : JsonSerializer.Deserialize<List<PlannedChange>>(i.Changes, JsonSerializerOptions.Web) ?? [],

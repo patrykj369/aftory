@@ -187,6 +187,7 @@ public sealed class InstallationImport : ITenantOwned
     public string? CustomersSha256 { get; init; }
     public string? InstallationsSha256 { get; init; }
     public string? NodesSha256 { get; init; }
+    public string? EnvironmentSha256 { get; init; }
     /// <summary>JSON: {"new": n, "unchanged": n, "changed": n, "rejected": n}.</summary>
     public required string Counts { get; set; }
     public int ErrorCount { get; set; }

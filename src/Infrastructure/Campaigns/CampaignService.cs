@@ -59,7 +59,8 @@ public sealed record CampaignSummary(Campaign Campaign, string ProductName, Camp
 /// installations of the product that are in neither list are signalled as new until someone includes or excludes them.
 /// Nothing here sets a security state: that is always the evidence engine's (PSCP-023/024).
 /// </summary>
-public sealed class CampaignService(AftoryDbContext db, Exposure exposure, JoinedVulnerabilities joined, AuditLog audit, Outbox outbox, IClock clock)
+public sealed class CampaignService(AftoryDbContext db, Exposure exposure, JoinedVulnerabilities joined, IssueCampaignScope issueScope, AuditLog audit, Outbox outbox,
+    IClock clock)
 {
     public const int MaxScope = 2000;
 
@@ -170,6 +171,11 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             return CampaignResult.Invalid<Campaign>("installationIds", $"At most {MaxScope} installations per campaign.");
         }
 
+        // The choice of a person stands; by default confirmed data may leave an installation out, and it stays listed with the reason.
+        var leftOut = input.InstallationIds is null && subject.Kind == SubjectKind.KnownIssue
+            ? (await issueScope.LeftOutAsync(subject.Id, ct)).Where(scope.Contains).ToHashSet() : [];
+        scope.RemoveAll(leftOut.Contains);
+
         var now = clock.UtcNow;
         var campaign = new Campaign
         {
@@ -203,7 +209,28 @@ public sealed class CampaignService(AftoryDbContext db, Exposure exposure, Joine
             });
         }
 
+        foreach (var id in leftOut)
+        {
+            db.CampaignInstallations.Add(new CampaignInstallation
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = Tenant,
+                CampaignId = campaign.Id,
+                InstallationId = id,
+                Status = CampaignInstallationStatus.Excluded,
+                InclusionReason = InclusionReasons.InitialScope,
+                IncludedAt = now,
+                ExcludedAt = now,
+                ExclusionReason = ExclusionReasons.ConditionNotMet,
+            });
+        }
+
         ScopeEvent(campaign, "created", scope, null, actor, now);
+        if (leftOut.Count > 0)
+        {
+            ScopeEvent(campaign, "excluded", [.. leftOut], ExclusionReasons.ConditionNotMet, null, now);
+        }
+
         audit.Add("campaign.created", Tenant, objectType: "campaign", objectId: campaign.Id.ToString(),
             details: subject.Kind == SubjectKind.Vulnerability
                 ? new { productId = product.Id, vulnerability = subject.Identifier, installations = scope.Count }

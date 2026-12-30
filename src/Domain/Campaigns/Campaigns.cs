@@ -59,6 +59,16 @@ public static class InclusionReasons
     public const string AddedByUser = "added_by_user";
 }
 
+/// <summary>Reasons the system writes itself; a person's reason is free text.</summary>
+public static class ExclusionReasons
+{
+    /// <summary>A release with the fault runs there, but confirmed data say that the fault cannot occur (docs/114 §6).</summary>
+    public const string ConditionNotMet = "condition_not_met";
+
+    /// <summary>The same installation, back in the scope: the data changed, grew old or their source lost its trust.</summary>
+    public const string ConditionNoLongerExcludes = "condition_no_longer_excludes";
+}
+
 /// <summary>One installation's place in a campaign. Installations of the product with no row are signalled as new.</summary>
 public sealed class CampaignInstallation : ITenantOwned
 {

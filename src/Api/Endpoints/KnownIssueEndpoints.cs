@@ -5,9 +5,11 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
+using Aftory.Domain.Environments;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.KnownIssues;
+using Aftory.Infrastructure.Environments;
 using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence.Configurations;
 
@@ -18,7 +20,8 @@ internal static class KnownIssueEndpoints
 {
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ContentBody(string? Category, string? Severity, string? Title, string? Symptoms, string? BusinessImpact, string? Workaround,
-        string? WorkaroundText, List<string>? ComponentPurls, List<Guid>? RelatedIssueIds, string? ConditionNote);
+        string? WorkaroundText, List<string>? ComponentPurls, List<Guid>? RelatedIssueIds, string? ConditionNote,
+        List<ComponentRangeInput>? Conditions);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record CreateBody(Guid? ProductId, string? ExternalId, ContentBody? Content);
@@ -47,7 +50,7 @@ internal static class KnownIssueEndpoints
     public sealed record NamedDto(Guid Id, string Name);
 
     public sealed record ContentDto(string Category, string Severity, string Title, string Symptoms, string? BusinessImpact, string Workaround,
-        string? WorkaroundText, IReadOnlyList<string> ComponentPurls, string? ConditionNote);
+        string? WorkaroundText, IReadOnlyList<string> ComponentPurls, string? ConditionNote, IReadOnlyList<ComponentRange> Conditions);
 
     public sealed record IssueDto(Guid Id, string ExternalId, NamedDto Product, string Status, int Revision, int? ApprovedRevision, bool ChangesWaiting,
         ContentDto Content, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? WithdrawnAt, string? WithdrawnReason);
@@ -81,7 +84,11 @@ internal static class KnownIssueEndpoints
 
     public sealed record IssueInstallationDto(Guid InstallationId, string InstallationExternalId, NamedDto Customer, string Environment, string Group, string Reason,
         string EvidenceState, IReadOnlyList<string> Gaps, IReadOnlyList<IssueReleaseRefDto> Releases, IReadOnlyList<int> AssessmentRevisions,
-        DateTimeOffset? ObservedAt, DateTimeOffset? ValidUntil, IReadOnlyList<string> DeclaredVersions, int NodesInScope, IReadOnlyList<Guid> InputObservationIds);
+        DateTimeOffset? ObservedAt, DateTimeOffset? ValidUntil, IReadOnlyList<string> DeclaredVersions, int NodesInScope, IReadOnlyList<Guid> InputObservationIds,
+        IReadOnlyList<ConditionDto> Conditions);
+
+    // How one condition came out there: met, not_met or undecided with the reason, the class of the data and the versions they hold ("" says the component is absent).
+    public sealed record ConditionDto(ComponentRange Condition, string Result, string Gap, string DataClass, IReadOnlyList<string> Values);
 
     public sealed record ImpactDto(Guid IssueId, string ExternalId, int IssueRevision, CountsDto Counts, int Total, bool Truncated,
         IReadOnlyList<IssueInstallationDto> Items, string? NextCursor, string Algorithm, int PolicyRevision, DateTimeOffset EvaluatedAt);
@@ -351,14 +358,14 @@ internal static class KnownIssueEndpoints
 
     private static KnownIssueContent Content(ContentBody? b) => new(SnakeEnumPublic.Parse<KnownIssueCategory>(b?.Category),
         SnakeEnumPublic.Parse<KnownIssueSeverity>(b?.Severity), b?.Title, b?.Symptoms, b?.BusinessImpact, b?.Workaround is null ? null : SnakeEnumPublic.Parse<WorkaroundState>(b.Workaround) ?? 0,
-        b?.WorkaroundText, b?.ComponentPurls, b?.RelatedIssueIds, b?.ConditionNote);
+        b?.WorkaroundText, b?.ComponentPurls, b?.RelatedIssueIds, b?.ConditionNote, b?.Conditions);
 
     internal static IssueDto ToDto(KnownIssueView v) => new(v.Issue.Id, v.Issue.ExternalId, new NamedDto(v.Issue.ProductId, v.ProductName),
         SnakeEnumPublic.ToWire(v.Issue.Status), v.Issue.Revision, v.Issue.ApprovedRevision, v.ChangesWaiting, ToDto(v.Counting), v.Issue.CreatedAt, v.Issue.UpdatedAt,
         v.Issue.WithdrawnAt, v.Issue.WithdrawnReason);
 
     private static ContentDto ToDto(KnownIssueRevision r) => new(SnakeEnumPublic.ToWire(r.Category), SnakeEnumPublic.ToWire(r.Severity), r.Title, r.Symptoms,
-        r.BusinessImpact, SnakeEnumPublic.ToWire(r.Workaround), r.WorkaroundText, r.ComponentPurls, r.ConditionNote);
+        r.BusinessImpact, SnakeEnumPublic.ToWire(r.Workaround), r.WorkaroundText, r.ComponentPurls, r.ConditionNote, r.Conditions);
 
     private static CountsDto ToDto(IssueCounts c)
     {
@@ -372,7 +379,8 @@ internal static class KnownIssueEndpoints
         return new(i.Installation.Id, i.Installation.ExternalId, new NamedDto(i.Installation.CustomerId, i.CustomerName), SnakeEnumPublic.ToWire(i.Installation.Environment),
             SnakeEnumPublic.ToWire(r.Group), r.Reason, SnakeEnumPublic.ToWire(r.Exposure.Result.State), [.. r.Exposure.Result.Gaps.Select(g => g.Reason).Distinct()],
             [.. r.Releases.Select(x => new IssueReleaseRefDto(x.Id, x.ExternalId, x.VersionLabel))], r.AssessmentRevisions, r.ObservedAt, r.Exposure.Result.ValidUntil,
-            r.Declared, i.NodesInScope, r.Exposure.Result.Inputs);
+            r.Declared, i.NodesInScope, r.Exposure.Result.Inputs,
+            [.. r.Conditions.Select(c => new ConditionDto(c.Condition, SnakeEnumPublic.ToWire(c.Result), SnakeEnumPublic.ToWire(c.Gap), SnakeEnumPublic.ToWire(c.Class), c.Values))]);
     }
 
     private static ReferenceDto ToDto(KnownIssueReference r) => new(r.Id, SnakeEnumPublic.ToWire(r.System), r.Key, r.Url, r.CreatedAt);

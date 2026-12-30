@@ -33,7 +33,7 @@ internal sealed class SourceConfiguration : IEntityTypeConfiguration<Source>
         b.ToTable(t =>
         {
             t.HasCheckConstraint("ck_sources_kinds",
-                "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change','installed-base']::text[]");
+                "allowed_kinds <@ ARRAY['runtime','offline-runtime','pipeline','download','manual','change','installed-base','environment']::text[]");
             t.HasCheckConstraint("ck_sources_apply_installed_base", "NOT apply_installed_base OR 'installed-base' = ANY (allowed_kinds)");
         });
     }

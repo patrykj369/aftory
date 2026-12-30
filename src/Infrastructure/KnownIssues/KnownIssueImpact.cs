@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using System.Text;
+using Aftory.Domain.Environments;
 using Aftory.Domain.Findings;
 using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Time;
@@ -19,7 +20,7 @@ public sealed record IssueReleaseRef(Guid Id, string ExternalId, string VersionL
 /// entered by hand, shown as a hint where evidence is missing; they never change the group.
 /// </summary>
 public sealed record IssueInstallation(KnownIssueView Issue, InstallationExposure Exposure, IssueGroup Group, string Reason, IReadOnlyList<IssueReleaseRef> Releases,
-    IReadOnlyList<int> AssessmentRevisions, DateTimeOffset? ObservedAt, IReadOnlyList<string> Declared);
+    IReadOnlyList<int> AssessmentRevisions, DateTimeOffset? ObservedAt, IReadOnlyList<string> Declared, IReadOnlyList<ConditionFinding> Conditions);
 
 public sealed record IssueCounts(IReadOnlyDictionary<IssueGroup, int> Installations, IReadOnlyDictionary<IssueGroup, int> Customers,
     IReadOnlyDictionary<IssueGroup, int> Nodes)
@@ -44,7 +45,7 @@ public sealed record KnownIssueImpactView(KnownIssueView Issue, IReadOnlyList<Is
 /// Whom a known issue concerns (FR-107, PSCP-177, docs/114 §5): the evidence engine decides what runs where, the approved
 /// assessments say which releases have the fault, and <see cref="KnownIssueScope"/> names the group. Computed at read time.
 /// </summary>
-public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, KnownIssueRegistry issues, EvidencePolicies policies, IClock clock)
+public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, KnownIssueRegistry issues, EvidencePolicies policies, IssueConditionEvaluator conditions, IClock clock)
 {
     /// <summary>Installations evaluated by one answer; the rest is reported as truncated.</summary>
     public const int MaxInstallations = 2000;
@@ -83,22 +84,23 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
                                select new { n.InstallationId, Version = r == null ? n.DeclaredVersion : r.VersionLabel }).ToListAsync(ct))
             .Where(d => d.Version != null).ToLookup(d => d.InstallationId, d => d.Version!);
 
+        var judge = await conditions.ForAsync([.. pairs.Select(p => p.Issue.Counting).Distinct()], installations, ct);
+
         return [.. pairs.Select(p =>
             {
                 var (issue, e) = p;
-                var (group, reason) = KnownIssueScope.Of(e.Result.State, e.Result.Reason, Conditions(issue.Counting));
+                var outcome = judge(issue.Counting, e.Installation.Installation.Id);
+                var (group, reason) = KnownIssueScope.Of(e.Result.State, e.Result.Reason, outcome.Verdict);
                 return new IssueInstallation(issue, e, group, reason,
                     [.. e.Nodes.Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().Distinct().Select(releases.GetValueOrDefault).OfType<IssueReleaseRef>()
                         .OrderBy(r => r.VersionLabel, StringComparer.Ordinal).ThenBy(r => r.Id)],
                     [.. e.Nodes.Select(n => n.Assessment?.Revision).OfType<int>().Distinct().Order()],
                     e.Result.Inputs.Select(i => observed.TryGetValue(i, out var at) ? at : (DateTimeOffset?)null).Max(),
-                    group == IssueGroup.InsufficientData ? [.. declared[e.Installation.Installation.Id].Distinct().Order(StringComparer.Ordinal)] : []);
+                    group == IssueGroup.InsufficientData ? [.. declared[e.Installation.Installation.Id].Distinct().Order(StringComparer.Ordinal)] : [], outcome.Findings);
             })
             .OrderBy(r => r.Group).ThenBy(r => r.Exposure.Installation.CustomerName, StringComparer.Ordinal)
             .ThenBy(r => r.Exposure.Installation.Installation.ExternalId, StringComparer.Ordinal).ThenBy(r => r.Exposure.Installation.Installation.Id)];
     }
-
-    private static ConditionVerdict Conditions(KnownIssueRevision revision) => revision.ConditionNote is null ? ConditionVerdict.None : ConditionVerdict.TextOnly;
 
     /// <summary>The four numbers for a page of the list. An issue is missing when it has none, or when its product has too many installations to read.</summary>
     public async Task<IReadOnlyDictionary<Guid, IssueCounts>> CountsAsync(IReadOnlyCollection<KnownIssueView> listed, CancellationToken ct)
@@ -116,12 +118,12 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
             var states = await exposure.StatesAsync(SubjectKind.KnownIssue, [.. product.Select(i => i.Issue.Id)], installations, ct);
             var nodes = await db.Nodes.AsNoTracking().Where(n => installations.Contains(n.InstallationId) && n.Status != Domain.InstalledBase.UnitStatus.Decommissioned)
                 .GroupBy(n => n.InstallationId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+            var judge = await conditions.ForAsync([.. product.Select(i => i.Counting)], installations, ct);
             foreach (var issue in product)
             {
                 var state = states.States[issue.Issue.Id];
-                var conditions = Conditions(issue.Counting);
                 result[issue.Issue.Id] = IssueCounts.Of([.. states.Installations.Select((i, at) =>
-                    (i.CustomerId, KnownIssueScope.Of(state[at], "", conditions).Group, nodes.GetValueOrDefault(i.Id)))]);
+                    (i.CustomerId, KnownIssueScope.Of(state[at], "", judge(issue.Counting, i.Id).Verdict).Group, nodes.GetValueOrDefault(i.Id)))]);
             }
         }
 
@@ -163,7 +165,7 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
     public static readonly string[] CsvColumns =
     [
         "issue", "installation_external_id", "customer", "product", "environment", "group", "reason", "releases", "declared_versions", "observed_at",
-        "valid_until", "nodes_in_scope", "gaps", "input_observations", "assessment_revisions", "issue_revision", "policy_revision", "evaluated_at",
+        "valid_until", "conditions", "nodes_in_scope", "gaps", "input_observations", "assessment_revisions", "issue_revision", "policy_revision", "evaluated_at",
     ];
 
     public static string Csv(KnownIssueImpactView impact, IEnumerable<IssueInstallation> rows)
@@ -177,7 +179,9 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
             [
                 impact.Issue.Issue.ExternalId, i.Installation.ExternalId, i.CustomerName, i.ProductName, SnakeEnumPublic.ToWire(i.Installation.Environment),
                 SnakeEnumPublic.ToWire(r.Group), r.Reason, string.Join(' ', r.Releases.Select(x => x.VersionLabel)), string.Join(' ', r.Declared),
-                ImpactView.Time(r.ObservedAt), ImpactView.Time(r.Exposure.Result.ValidUntil), i.NodesInScope.ToString(CultureInfo.InvariantCulture),
+                ImpactView.Time(r.ObservedAt), ImpactView.Time(r.Exposure.Result.ValidUntil),
+                string.Join("; ", r.Conditions.Select(c => $"{c.Condition.Key} {c.Condition.Range()}: {SnakeEnumPublic.ToWire(c.Result)}{(c.Gap == EnvironmentGap.None ? "" : " " + SnakeEnumPublic.ToWire(c.Gap))}")),
+                i.NodesInScope.ToString(CultureInfo.InvariantCulture),
                 string.Join(' ', r.Exposure.Result.Gaps.Select(g => g.Reason).Distinct()), string.Join(' ', r.Exposure.Result.Inputs),
                 string.Join(' ', r.AssessmentRevisions.Select(n => n.ToString(CultureInfo.InvariantCulture))),
                 impact.Issue.Counting.Number.ToString(CultureInfo.InvariantCulture), impact.PolicyRevision.ToString(CultureInfo.InvariantCulture),

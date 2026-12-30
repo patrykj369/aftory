@@ -264,10 +264,57 @@ internal sealed class FleetLab
         }
     }
 
+    // ---- environment -------------------------------------------------------------------------------------------------
+
+    /// <summary>Writes the dictionary: "key:kind:comparison", for example "database:database:dotted".</summary>
+    public async Task ComponentsAsync(params string[] components)
+    {
+        var revision = N((await Get(Admin, "environment-components"))["revision"]);
+        await Put(Admin, "environment-components", new
+        {
+            components = components.Select(c => c.Split(':')).Select(c => new { key = c[0], name = $"The {c[0]}", kind = c[1], comparison = c[2] }).ToArray(),
+        }, revision);
+        await DrainAsync();
+    }
+
+    /// <summary>A source that may send facts about the environment of the named installations.</summary>
+    public async Task<(string Id, HttpClient Client)> EnvironmentSourceAsync(string name, params string[] installations)
+    {
+        var id = S((await Post(Admin, "sources", new { name, type = "other", allowedKinds = new[] { "environment" } }, HttpStatusCode.Created))["source"]!["id"]);
+        await Put(Admin, $"sources/{id}/scope", new { installationIds = installations.Select(Installation).ToArray(), nodeIds = Array.Empty<Guid>() });
+        await Post(Admin, $"sources/{id}/activate");
+        return (id, Bearer(S((await Post(Admin, $"sources/{id}/credentials", null, HttpStatusCode.Created))["token"])));
+    }
+
+    /// <summary>The source says "component = version"; a null version says that the component is absent.</summary>
+    public async Task<JsonNode> SeenAsync(HttpClient source, string installation, string component, string? version, string? node = null, DateTimeOffset? at = null)
+    {
+        var answer = await Post(source, "ingest/environment", new
+        {
+            schemaVersion = 1,
+            items = new[]
+            {
+                new { installationExternalId = installation, nodeExternalId = node, componentKey = component, value = version, absent = version is null, observedAt = At(at ?? DateTimeOffset.UtcNow.AddMinutes(-1)) },
+            },
+        });
+        await DrainAsync();
+        return answer;
+    }
+
+    /// <summary>A person enters "component = version".</summary>
+    public async Task EnteredAsync(string installation, string component, string? version, string? node = null)
+    {
+        await Post(Operator, $"installations/{Installation(installation)}/environment", new
+        {
+            items = new[] { new { componentKey = component, nodeId = node is null ? (Guid?)null : Node($"{installation}/{node}"), value = version, absent = version is null } },
+        }, HttpStatusCode.Created);
+        await DrainAsync();
+    }
+
     // ---- known issues ------------------------------------------------------------------------------------------------
 
     public static object IssueContent(string title = "Invoice import drops lines", string? conditionNote = null, string severity = "high", string category = "regression",
-        string[]? componentPurls = null, Guid[]? relatedIssueIds = null) => new
+        string[]? componentPurls = null, Guid[]? relatedIssueIds = null, object[]? conditions = null) => new
     {
         category,
         severity,
@@ -279,6 +326,7 @@ internal sealed class FleetLab
         componentPurls,
         relatedIssueIds,
         conditionNote,
+        conditions,
     };
 
     public async Task<Guid> AddIssueAsync(string number, string product = "app", object? content = null, params (string Release, string Outcome)[] decisions)

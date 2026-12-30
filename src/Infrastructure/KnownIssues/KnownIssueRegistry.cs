@@ -3,11 +3,13 @@
 using System.Globalization;
 using Aftory.Domain.Advisories;
 using Aftory.Domain.Campaigns;
+using Aftory.Domain.Environments;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Notifications;
 using Aftory.Domain.Time;
+using Aftory.Infrastructure.Environments;
 using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
@@ -19,7 +21,8 @@ namespace Aftory.Infrastructure.KnownIssues;
 
 /// <summary>What a person writes about an issue; the texts arrive as they were typed.</summary>
 public sealed record KnownIssueContent(KnownIssueCategory? Category, KnownIssueSeverity? Severity, string? Title, string? Symptoms, string? BusinessImpact,
-    WorkaroundState? Workaround, string? WorkaroundText, IReadOnlyList<string>? ComponentPurls, IReadOnlyList<Guid>? RelatedIssueIds, string? ConditionNote);
+    WorkaroundState? Workaround, string? WorkaroundText, IReadOnlyList<string>? ComponentPurls, IReadOnlyList<Guid>? RelatedIssueIds, string? ConditionNote,
+    IReadOnlyList<ComponentRangeInput>? Conditions = null);
 
 /// <summary>A decision about one release, on top of the revision the person saw (0: none yet).</summary>
 public sealed record IssueAssessmentInput(Guid ReleaseId, int ExpectedRevision, AssessmentOutcome Outcome, string Reason);
@@ -189,6 +192,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
     public async Task<Change<KnownIssue>> CreateAsync(Guid productId, string? externalId, KnownIssueContent content, Guid? actor, CancellationToken ct)
     {
         var errors = await ValidateAsync(content, null, ct);
+        var conditions = await ConditionsAsync(content, errors, ct);
         var number = externalId?.Trim();
         if (!KnownIssueRules.IsExternalId(number))
         {
@@ -218,7 +222,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
             UpdatedAt = now,
         };
         db.KnownIssues.Add(issue);
-        db.KnownIssueRevisions.Add(Revision(issue, 1, content, [], actor, now));
+        db.KnownIssueRevisions.Add(Revision(issue, 1, content, conditions, [], actor, now));
         audit.Add("known_issue.created", Tenant, objectType: "known_issue", objectId: issue.Id.ToString(), details: new { productId, issue.ExternalId });
         try
         {
@@ -253,6 +257,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         }
 
         var errors = await ValidateAsync(content, id, ct);
+        var conditions = await ConditionsAsync(content, errors, ct);
         if (errors.Count > 0)
         {
             return Change.Invalid<KnownIssue>(errors);
@@ -264,7 +269,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         var now = clock.UtcNow;
         issue.Revision++;
         issue.UpdatedAt = now;
-        db.KnownIssueRevisions.Add(Revision(issue, issue.Revision, content, before.Except(seen), actor, now));
+        db.KnownIssueRevisions.Add(Revision(issue, issue.Revision, content, conditions, before.Except(seen), actor, now));
         audit.Add("known_issue.revised", Tenant, objectType: "known_issue", objectId: id.ToString(), details: new { issue.Revision });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -667,7 +672,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         return await db.KnownIssues.SingleOrDefaultAsync(i => i.Id == id, ct);
     }
 
-    private KnownIssueRevision Revision(KnownIssue issue, int number, KnownIssueContent c, IEnumerable<Guid> keptRelations, Guid? actor, DateTimeOffset now) => new()
+    private KnownIssueRevision Revision(KnownIssue issue, int number, KnownIssueContent c, List<ComponentRange> conditions, IEnumerable<Guid> keptRelations, Guid? actor, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(),
         TenantId = Tenant,
@@ -683,6 +688,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         ComponentPurls = [.. (c.ComponentPurls ?? []).Select(p => PackageUrl.WithoutVersion(p.Trim())).Distinct(StringComparer.Ordinal)],
         RelatedIssueIds = [.. (c.RelatedIssueIds ?? []).Concat(keptRelations).Distinct()],
         ConditionNote = Text(c.ConditionNote),
+        Conditions = conditions,
         CreatedAt = now,
         CreatedBy = actor,
     };
@@ -753,6 +759,26 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         }
 
         return errors;
+    }
+
+    /// <summary>The conditions with their components from the dictionary; a mistake goes to <paramref name="errors"/>.</summary>
+    private async Task<List<ComponentRange>> ConditionsAsync(KnownIssueContent c, Dictionary<string, string> errors, CancellationToken ct)
+    {
+        var resolved = new List<ComponentRange>();
+        if (c.Conditions is not { Count: > 0 } given)
+        {
+            return resolved;
+        }
+
+        if (given.Count > IssueConditions.MaxPerIssue)
+        {
+            errors["conditions"] = "At most 5 conditions.";
+            return resolved;
+        }
+
+        var resolver = await ComponentRangeResolver.ReadAsync(db, ct);
+        resolved.AddRange(given.Select((g, i) => resolver.Resolve(g, $"conditions[{i}]", errors)).OfType<ComponentRange>());
+        return resolved;
     }
 
     /// <summary>Which releases carry one of the libraries in their current SBOM; releases without an SBOM are left out.</summary>

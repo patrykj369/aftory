@@ -56,10 +56,10 @@ public class CsvImportTests
         var files = CsvSpec.FileNames
             .ToDictionary(f => f, f => CsvTemplates.Validate(Spec, f, Fixture("csv", $"{f}.v1.csv")));
 
-        var plan = ImportPlanner.Plan(files, Empty(LabApp), Now);
+        var plan = ImportPlanner.Plan(files, Empty(LabApp) with { Components = new HashSet<string> { "database-engine", "operating-system", "message-broker" } }, Now);
 
         Assert.Empty(plan.Errors);
-        Assert.Equal(new ImportCounts(New: 7, Unchanged: 0, Changed: 0, Rejected: 0), plan.Counts);
+        Assert.Equal(new ImportCounts(New: 10, Unchanged: 0, Changed: 0, Rejected: 0), plan.Counts);
         var confirmed = Assert.Single(plan.Installations, i => i.Topology is not null);
         Assert.Equal(["a1"], confirmed.Topology!.NodeExternalIds);
     }
@@ -130,6 +130,7 @@ public class CsvImportTests
     [InlineData("customers")]
     [InlineData("installations")]
     [InlineData("nodes")]
+    [InlineData("environment")]
     public void A_file_separated_by_semicolons_reads_the_same(string file)
     {
         var commas = Encoding.UTF8.GetString(Fixture("csv", $"{file}.v1.csv"));

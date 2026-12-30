@@ -42,7 +42,13 @@ public static class EvidenceKinds
     /// </summary>
     public const string InstalledBase = "installed-base";
 
-    public static readonly IReadOnlyList<string> All = [Runtime, OfflineRuntime, Pipeline, Download, Manual, Change, InstalledBase];
+    /// <summary>
+    /// Not evidence of a release either: versions of what an installation runs on, for example from a CMDB (PSCP-182, docs/115 §4).
+    /// Sent to its own route, never as an ingest event; it needs a scope of installations or servers like evidence does.
+    /// </summary>
+    public const string Environment = "environment";
+
+    public static readonly IReadOnlyList<string> All = [Runtime, OfflineRuntime, Pipeline, Download, Manual, Change, InstalledBase, Environment];
 
     /// <summary>Kinds that describe nodes and so need a scope of installations or nodes.</summary>
     public static bool IsEvidence(string kind) => kind != InstalledBase && IsKnown(kind);

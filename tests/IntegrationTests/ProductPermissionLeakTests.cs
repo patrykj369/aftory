@@ -622,8 +622,8 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
 
         var everything = await Get(world.Administrator, "campaigns");
         var mine = await Get(world.Limited, "campaigns");
-        Assert.Equal(4, everything["items"]!.AsArray().Count);
-        Assert.Equal(2, mine["items"]!.AsArray().Count);
+        Assert.Equal(5, everything["items"]!.AsArray().Count);
+        Assert.Equal(3, mine["items"]!.AsArray().Count);
         Assert.Equal(["Halvorn Desk"], (await Get(world.Limited, "products"))["items"]!.AsArray().Select(p => p!["name"]!.GetValue<string>()));
 
         // The same campaign answers the same to both, so nothing in it was quietly left out.
@@ -680,6 +680,8 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         // The version before the scopes knew no campaign about a known issue, so going back to it is refused while one exists
         // (T-KI-08). Here the way back is only a means to get old rows: those campaigns go first.
         await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync("20261226130327_InvitedPeopleAndMailboxes"));
+        // The refusal came after younger migrations had gone; each is a step of its own.
+        await db.GetService<IMigrator>().MigrateAsync();
         await db.Database.ExecuteSqlRawAsync("""
             DO $$ DECLARE t text; BEGIN
                 SET LOCAL session_replication_role = replica;
@@ -700,7 +702,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         await migrator.MigrateAsync();
         // Tables younger than the scopes come back empty; they never had a row without its product.
         var younger = before.Select(r => r.Split(' ')[0]).Distinct().Where(t => !tables.Contains(t) && t is not ("loaded_files" or "process_watches")).ToList();
-        Assert.All(younger, t => Assert.StartsWith("known_issue", t, StringComparison.Ordinal));
+        Assert.All(younger, t => Assert.Matches("^(known_issue|environment_fact|upgrade_|installation_link|patch_)", t));
         Assert.Equal(before.Where(r => !younger.Contains(r.Split(' ')[0])), await Products());
     }
 }

@@ -165,6 +165,18 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.KnownIssues.KnownIssueRevision> KnownIssueRevisions => Set<Domain.KnownIssues.KnownIssueRevision>();
     public DbSet<Domain.KnownIssues.KnownIssueAssessment> KnownIssueAssessments => Set<Domain.KnownIssues.KnownIssueAssessment>();
     public DbSet<Domain.KnownIssues.KnownIssueStatement> KnownIssueStatements => Set<Domain.KnownIssues.KnownIssueStatement>();
+
+    public DbSet<Domain.Environments.EnvironmentComponent> EnvironmentComponents => Set<Domain.Environments.EnvironmentComponent>();
+
+    public DbSet<Domain.Environments.EnvironmentSettings> EnvironmentSettings => Set<Domain.Environments.EnvironmentSettings>();
+
+    public DbSet<Domain.Environments.EnvironmentFact> EnvironmentFacts => Set<Domain.Environments.EnvironmentFact>();
+
+    public DbSet<Domain.Upgrades.UpgradePolicy> UpgradePolicies => Set<Domain.Upgrades.UpgradePolicy>();
+
+    public DbSet<Domain.Upgrades.InstallationLink> InstallationLinks => Set<Domain.Upgrades.InstallationLink>();
+
+    public DbSet<Domain.Upgrades.UpgradePlan> UpgradePlans => Set<Domain.Upgrades.UpgradePlan>();
     public DbSet<Domain.KnownIssues.KnownIssueReference> KnownIssueReferences => Set<Domain.KnownIssues.KnownIssueReference>();
     public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
     public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();

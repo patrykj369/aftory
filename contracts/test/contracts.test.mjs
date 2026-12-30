@@ -226,6 +226,7 @@ test('CSV templates are valid against their column spec', () => {
   assert.deepEqual(validateCsv(spec, 'customers', customers, known), []);
   assert.deepEqual(validateCsv(spec, 'installations', installations, known), []);
   assert.deepEqual(validateCsv(spec, 'nodes', nodes, known), []);
+  assert.deepEqual(validateCsv(spec, 'environment', read(join(root, 'csv', 'environment.v1.csv')), known), []);
 });
 
 test('a CSV file separated by semicolons, as Excel saves it in Poland, reads the same', () => {

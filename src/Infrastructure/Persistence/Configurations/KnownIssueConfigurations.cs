@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json;
+using Aftory.Domain.Environments;
 using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aftory.Infrastructure.Persistence.Configurations;
@@ -61,6 +64,9 @@ internal sealed class KnownIssueRevisionConfiguration : IEntityTypeConfiguration
         b.Property(x => x.ComponentPurls).HasColumnName("component_purls");
         b.Property(x => x.RelatedIssueIds).HasColumnName("related_issue_ids");
         b.Property(x => x.ConditionNote).HasColumnName("condition_note").HasMaxLength(KnownIssueRevision.MaxConditionNoteLength);
+        b.Property(x => x.Conditions).HasColumnName("conditions").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web), v => JsonSerializer.Deserialize<List<ComponentRange>>(v, JsonSerializerOptions.Web) ?? new(),
+            new ValueComparer<List<ComponentRange>>((a, c) => ReferenceEquals(a, c), v => v.Count, v => v));
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.ApprovedAt).HasColumnName("approved_at");

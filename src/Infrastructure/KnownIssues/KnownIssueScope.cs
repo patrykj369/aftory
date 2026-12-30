@@ -35,6 +35,8 @@ public enum ConditionVerdict
 /// </summary>
 public static class KnownIssueScope
 {
+    public const string ConditionNotMet = "condition_not_met";
+
     public const string Algorithm = "known-issue-scope-v1";
 
     public static readonly IReadOnlyList<IssueGroup> Order = [IssueGroup.InScope, IssueGroup.PossiblyInScope, IssueGroup.InsufficientData, IssueGroup.OutOfScope];
@@ -45,7 +47,7 @@ public static class KnownIssueScope
         {
             ConditionVerdict.None => (IssueGroup.InScope, "release_with_issue"),
             ConditionVerdict.Met => (IssueGroup.InScope, "conditions_met"),
-            ConditionVerdict.NotMet => (IssueGroup.OutOfScope, "condition_not_met"),
+            ConditionVerdict.NotMet => (IssueGroup.OutOfScope, ConditionNotMet),
             ConditionVerdict.TextOnly => (IssueGroup.PossiblyInScope, "condition_text_only"),
             _ => (IssueGroup.PossiblyInScope, "condition_undecided"),
         },
