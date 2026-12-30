@@ -156,6 +156,7 @@ app.MapAssistantEndpoints();
 app.MapReportingEndpoints();
 app.MapVexEndpoints();
 app.MapAssessmentEndpoints();
+app.MapKnownIssueEndpoints();
 app.MapSourceEndpoints();
 app.MapMeasurementToolEndpoints();
 app.MapIngestEndpoints();

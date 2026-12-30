@@ -165,6 +165,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         ["evidenceId"] = "observations",
         ["exceptionId"] = "campaign_exceptions",
         ["installationId"] = "installations",
+        ["issueId"] = "known_issues",
         ["linkId"] = "jira_links",
         ["matchId"] = "advisory_matches",
         ["nodeId"] = "nodes",
@@ -172,6 +173,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         ["planId"] = "campaign_plans",
         ["productId"] = "products",
         ["publicAdvisoryId"] = "public_advisories",
+        ["referenceId"] = "known_issue_references",
         ["releaseId"] = "releases",
         ["revisionId"] = "sbom_revisions",
         ["replyId"] = "customer_scan_replies",
@@ -262,7 +264,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         async Task<List<string>> Names(string table, string column) =>
             await world.SqlAsync($"SELECT DISTINCT t.{column} FROM aftory.{table} t WHERE t.tenant_id = '{world.Tenant}' AND NOT ({Visible(ProductScopes.Of(table)!)})");
         string[] names = [.. await Names("products", "name"), .. await Names("customers", "name"), .. await Names("customers", "external_id"),
-            .. await Names("installations", "external_id"), .. await Names("releases", "external_id"), .. await Names("vulnerabilities", "identifier"),
+            .. await Names("installations", "external_id"), .. await Names("releases", "external_id"), .. await Names("vulnerabilities", "identifier"), .. await Names("known_issues", "external_id"),
             .. await Names("campaigns", "title"), .. await Names("fleet_report_schedules", "name"), "zorvik-pit-1", "Visit the Zorvik pit"];
         Assert.Contains("Halvorn Gateway", names);
         Assert.Contains("Zorvik Mining", names);

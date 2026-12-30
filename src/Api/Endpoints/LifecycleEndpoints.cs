@@ -69,7 +69,7 @@ internal static class LifecycleEndpoints
                     return Problems.NotFound();
                 }
 
-                response.Headers.ETag = Tag(history.LatestRevision);
+                Revisions.Tag(response, history.LatestRevision);
                 return TypedResults.Ok(View(history, when));
             })
             .WithName("GetLifecyclePolicy").WithTags("Release lifecycle").RequireTenant(Roles.All).WithinProducts();
@@ -77,7 +77,7 @@ internal static class LifecycleEndpoints
         app.MapPut("/api/v1/products/{productId:guid}/lifecycle-policy", async (Guid productId, PolicyBody body, HttpRequest request, HttpResponse response,
                 MemberContext member, ReleaseLifecycle lifecycle, IClock clock, CancellationToken ct) =>
             {
-                if (IfMatch(request) is not { } expected)
+                if (Revisions.IfMatch(request) is not { } expected)
                 {
                     return TypedResults.Problem(statusCode: 428, title: "Precondition required",
                         detail: "Send If-Match with the latest policy revision you are changing (\"0\" when the product has none).");
@@ -95,7 +95,7 @@ internal static class LifecycleEndpoints
                     return Problems.NotFound();
                 }
 
-                response.Headers.ETag = Tag(result.LatestRevision);
+                Revisions.Tag(response, result.LatestRevision);
                 return result.Outcome switch
                 {
                     LifecycleOutcome.Invalid => TypedResults.ValidationProblem(result.Errors!.ToDictionary(e => e.Key, e => new[] { e.Value })),
@@ -152,17 +152,4 @@ internal static class LifecycleEndpoints
             v.RecommendedReleaseId, v.UpdateDeadline, v.ExceptionUntil);
 
     private static ReleaseRefDto Ref(LifecycleReleaseRef r) => new(r.Id, r.ExternalId, r.VersionLabel);
-
-    private static string Tag(int revision) => $"\"{revision.ToString(CultureInfo.InvariantCulture)}\"";
-
-    private static int? IfMatch(HttpRequest request)
-    {
-        var value = request.Headers.IfMatch.ToString().Trim();
-        if (value.StartsWith("W/", StringComparison.Ordinal))
-        {
-            value = value[2..];
-        }
-
-        return int.TryParse(value.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
-    }
 }

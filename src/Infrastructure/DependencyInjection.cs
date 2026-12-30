@@ -127,6 +127,9 @@ public static class DependencyInjection
         services.AddScoped<Findings.ReleaseAssessments>();
         services.AddScoped<Findings.JoinedVulnerabilities>();
         services.AddScoped<Findings.VulnerabilityIdentities>();
+        services.AddScoped<KnownIssues.KnownIssueRegistry>();
+        services.AddScoped<KnownIssues.KnownIssueAssessments>();
+        services.AddScoped<KnownIssues.KnownIssueImpact>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<Evidence.SourceRegistry>();

@@ -800,6 +800,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         await AssessAsync("gateway-1.6.1", JsonParser, "fixed", T("Updated to System.Text.Json 8.0.5, checked in the release build.", "Aktualizacja do System.Text.Json 8.0.5, sprawdzona w zbudowanym wydaniu."), "HAL-423");
         await CampaignAsync("gateway", JsonParser, "gateway-1.6.1", 33);
         await PolicyAsync("gateway", 1, "1.6.1", 40, ("1.5.2", 57), ("1.6.0", 120), ("1.6.1", null));
+        await KnownIssuesAsync();
 
         At(-10);
         await Post(_operator, $"campaigns/{campaign}/communications", new
@@ -912,6 +913,48 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         advisory = await Post(_security, $"{path}/prepare", new { revision = N(advisory["advisory"]!["revision"]), summary = "First version" });
         var document = await _security.GetByteArrayAsync(U($"{path}/prepared/json"));
         await Post(_security, $"{path}/publish", new { revision = N(advisory["advisory"]!["revision"]), sha256 = S(advisory["prepared"]!["sha256"]), signature = key.Sign(document) });
+    }
+
+    /// <summary>Faults that are not vulnerabilities: one fixed in the newest Desk, one without a fix yet, one of Gateway.</summary>
+    private async Task KnownIssuesAsync()
+    {
+        var import = await IssueAsync("desk", "HD-1183", "data_integrity", "high",
+            T("Invoice import drops the last line", "Import faktur gubi ostatnią pozycję"),
+            T("After an import of an invoice with more than 100 lines the last line is missing. The total on the screen is right, the list is not.", "Po imporcie faktury z ponad 100 pozycjami brakuje ostatniej z nich. Suma na ekranie jest poprawna, lista nie."),
+            T("Import the invoice in two parts, or enter the last line by hand.", "Zaimportować fakturę w dwóch częściach albo dopisać ostatnią pozycję ręcznie."),
+            ("4.1.0", "not_affected", T("The new importer came with 4.2.0.", "Nowy import pojawił się w 4.2.0.")),
+            ("4.2.0", "affected", T("Reproduced with the invoice of a customer.", "Błąd odtworzony na fakturze klienta.")),
+            ("4.2.1", "fixed", T("The importer reads the last line, covered by a test.", "Import czyta ostatnią pozycję, sprawdza to test.")));
+        await Post(_security, $"known-issues/{import}/references", new { system = "jira", key = "HD-1183", url = "https://halvorn.example/browse/HD-1183" });
+        await IssueAsync("desk", "HD-1207", "performance", "medium",
+            T("The customer list opens slowly", "Lista klientów otwiera się powoli"),
+            T("With more than 20 000 customers the list needs about 15 seconds to open.", "Przy ponad 20 000 klientów lista otwiera się około 15 sekund."),
+            null,
+            ("4.2.1", "affected", T("Measured on a copy of a large database.", "Zmierzone na kopii dużej bazy.")));
+        await IssueAsync("gateway", "HG-88", "integration", "high",
+            T("Messages with an empty subject are not forwarded", "Wiadomości bez tematu nie są przekazywane"),
+            T("Gateway accepts such a message and never sends it on. The log shows no error.", "Gateway przyjmuje taką wiadomość i nigdy jej nie wysyła. Dziennik nie pokazuje błędu."),
+            T("Ask the partner to send a subject.", "Poprosić partnera o wysyłanie tematu."),
+            ("1.6.0", "affected", T("Reproduced in the lab.", "Błąd odtworzony w laboratorium.")),
+            ("1.6.1", "fixed", T("Fixed and checked with the partner.", "Naprawione i sprawdzone z partnerem.")));
+    }
+
+    private async Task<Guid> IssueAsync(string product, string number, string category, string severity, string title, string symptoms, string? workaround,
+        params (string Version, string Outcome, string Reason)[] decisions)
+    {
+        var id = G((await Post(_operator, "known-issues", new
+        {
+            productId = _products[product],
+            externalId = number,
+            content = new { category, severity, title, symptoms, workaround = workaround is null ? "none" : "available", workaroundText = workaround },
+        }))["id"]);
+        await Put(_security, $"known-issues/{id}/assessments", new
+        {
+            approve = true,
+            items = decisions.Select(d => new { releaseId = _releases[$"{product}-{d.Version}"].Id, revision = 0, outcome = d.Outcome, reason = d.Reason }),
+        });
+        await DrainAsync();
+        return id;
     }
 
     private async Task IntakeAsync()

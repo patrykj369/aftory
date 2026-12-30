@@ -47,6 +47,7 @@ public sealed class AuditObjects(AftoryDbContext db)
         ["offline_report_key"] = new("source", (db, ids) => db.OfflineReportKeys.Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Name, x.SourceId))),
         ["observation"] = new("source", (db, ids) => db.Observations.Where(x => ids.Contains(x.Id))
             .Join(db.Sources, x => x.SourceId, s => s.Id, (x, s) => new Row(x.Id, s.Name, s.Id))),
+        ["known_issue"] = new("known_issue", (db, ids) => db.KnownIssues.Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.ExternalId, x.Id))),
         ["campaign"] = new("campaign", (db, ids) => db.Set<Campaign>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Title, x.Id))),
         ["campaign_task"] = new("campaign", (db, ids) => db.Set<CampaignTask>().Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Title, x.CampaignId))),
         ["campaign_plan"] = new("campaign", (db, ids) => db.Set<CampaignPlan>().Where(x => ids.Contains(x.Id))

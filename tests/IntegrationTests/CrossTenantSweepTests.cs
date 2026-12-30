@@ -165,6 +165,22 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             await Json(await sm.SendAsync(approve));
         }
 
+        // PSCP-176: a known issue with an approved decision and a link.
+        var issue = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/known-issues"), new
+        {
+            productId = product,
+            externalId = "ISO-B-1",
+            content = new { category = "functional", severity = "high", title = $"{Marker} issue", symptoms = $"{Marker} symptoms of the issue" },
+        }), HttpStatusCode.Created));
+        ids["known-issues:issueId"] = issue;
+        await Json(await admin.PutAsJsonAsync(U($"/api/v1/known-issues/{issue}/assessments"), new
+        {
+            approve = true,
+            items = new[] { new { releaseId = releases["lab-app-b101"], revision = 0, outcome = "affected", reason = $"{Marker} decision" } },
+        }));
+        ids["references:referenceId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/known-issues/{issue}/references"),
+            new { system = "other", key = "ISO-B", url = "https://tickets.example.com/ISO-B" }), HttpStatusCode.Created));
+
         var customer = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "iso-b-cust", name = $"{Marker} customer" }),
             HttpStatusCode.Created));
         ids["customers:customerId"] = customer;

@@ -295,6 +295,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/installations/{installationId:guid}/exposure` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/fleet` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/history` | all roles | w swoich produktach | odczyt |
+| GET | `/api/v1/installations/{installationId:guid}/known-issues` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/lifecycle` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/node-evidence` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/installations/{installationId:guid}/nodes` | all roles | w swoich produktach | odczyt |
@@ -323,6 +324,21 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | POST | `/api/v1/jira-links/{linkId:guid}/unlink` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/jobs/{jobId:guid}` | all roles | nie | odczyt |
 | POST | `/api/v1/jobs/{jobId:guid}/retry` | administrator, security-manager, operator | nie | — |
+| GET | `/api/v1/known-issues` | all roles | w swoich produktach | odczyt |
+| POST | `/api/v1/known-issues` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/known-issues/{issueId:guid}` | all roles | w swoich produktach | odczyt |
+| PUT | `/api/v1/known-issues/{issueId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
+| POST | `/api/v1/known-issues/{issueId:guid}/approve` | administrator, security-manager | w swoich produktach | — |
+| PUT | `/api/v1/known-issues/{issueId:guid}/assessments` | administrator, security-manager, operator | w swoich produktach | — |
+| POST | `/api/v1/known-issues/{issueId:guid}/assessments/approve` | administrator, security-manager | w swoich produktach | — |
+| POST | `/api/v1/known-issues/{issueId:guid}/assessments/review` | administrator, security-manager | w swoich produktach | — |
+| GET | `/api/v1/known-issues/{issueId:guid}/history` | all roles | w swoich produktach | odczyt |
+| GET | `/api/v1/known-issues/{issueId:guid}/impact` | all roles | w swoich produktach | odczyt |
+| GET | `/api/v1/known-issues/{issueId:guid}/impact/export` | all roles | w swoich produktach | odczyt |
+| POST | `/api/v1/known-issues/{issueId:guid}/references` | administrator, security-manager, operator | w swoich produktach | — |
+| DELETE | `/api/v1/known-issues/{issueId:guid}/references/{referenceId:guid}` | administrator, security-manager, operator | w swoich produktach | — |
+| GET | `/api/v1/known-issues/{issueId:guid}/releases` | all roles | w swoich produktach | odczyt |
+| POST | `/api/v1/known-issues/{issueId:guid}/withdraw` | administrator, security-manager | w swoich produktach | — |
 | GET | `/api/v1/license` | administrator | nie | odczyt |
 | PATCH | `/api/v1/license` | administrator | nie | — |
 | PUT | `/api/v1/license/key` | administrator | nie | — |
@@ -387,6 +403,7 @@ Generowana z `EndpointDataSource` działającej aplikacji. „all roles” = ka�
 | GET | `/api/v1/releases/{releaseId:guid}/finding-imports` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/releases/{releaseId:guid}/finding-imports` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/releases/{releaseId:guid}/findings` | all roles | w swoich produktach | odczyt |
+| GET | `/api/v1/releases/{releaseId:guid}/known-issues` | all roles | w swoich produktach | odczyt |
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-imports` | all roles | w swoich produktach | odczyt |
 | POST | `/api/v1/releases/{releaseId:guid}/sbom-imports` | administrator, security-manager, operator | w swoich produktach | — |
 | GET | `/api/v1/releases/{releaseId:guid}/sbom-revisions` | all roles | w swoich produktach | odczyt |
@@ -561,6 +578,14 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `jira_links` | `guard_identity_columns` | row | UPDATE |
 | `jira_links` | `reject_registry_change` | row | DELETE |
 | `jira_links` | `reject_registry_change` | statement | TRUNCATE |
+| `known_issue_assessments` | `guard_identity_columns` | row | UPDATE |
+| `known_issue_assessments` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `known_issue_references` | `guard_identity_columns` | row | UPDATE |
+| `known_issue_references` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `known_issue_revisions` | `guard_identity_columns` | row | UPDATE |
+| `known_issue_revisions` | `reject_registry_change` | statement | DELETE, TRUNCATE |
+| `known_issues` | `guard_identity_columns` | row | UPDATE |
+| `known_issues` | `reject_registry_change` | statement | DELETE, TRUNCATE |
 | `license_keys` | `reject_registry_change` | row | UPDATE, DELETE |
 | `license_keys` | `reject_registry_change` | statement | TRUNCATE |
 | `node_evaluations` | `reject_change_except_compaction` | row | UPDATE, DELETE |
@@ -627,5 +652,5 @@ Generowany z `pg_trigger` po migracjach. `reject_*` odrzuca operację w całośc
 | `vulnerability_reports` | `reject_registry_change` | row | UPDATE, DELETE |
 | `vulnerability_reports` | `reject_registry_change` | statement | TRUNCATE |
 
-73 tabel, 142 wyzwalaczy.
+77 tabel, 150 wyzwalaczy.
 <!-- append-only:end -->
