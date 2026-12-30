@@ -20,6 +20,7 @@ Kolejność jest od najgorszego. Klient ma stan swojej najgorszej instalacji, wi
 - **Które podatności.** Te, które osoba oceniła jako podatne w co najmniej jednym wydaniu produktu (także gdy ocena czeka na ponowny przegląd), i te, dla których trwa kampania. Podatności połączone przez osobę liczą się raz, pod głównym numerem.
 - **„Brak znanych” nie znaczy „bezpieczna”.** Ekran mówi, ile podatności uwzględniono i że wynik nie dowodzi, że innych nie ma. Brak danych nigdy nie daje tego stanu.
 - **Granica.** Najwyżej 200 podatności na produkt, od najnowszych numerów. Reszta jest policzona w `more` i pokazana na ekranie.
+- **Takie same decyzje liczą się raz.** Wiele podatności ma te same oceny dla wydań, które działają w danej instalacji. `InstallationExposures.StatesAsync` liczy wtedy stan raz i przypisuje go im wszystkim. Test porównuje ten wynik z liczeniem każdej podatności osobno.
 
 ## 2. Gdzie to widać
 
@@ -44,8 +45,18 @@ Gdy nikt nie został, alert proponuje zamknięcie z gotowym uzasadnieniem. Zamyk
 
 ## 4. API
 
-`GET /api/v1/fleet?vulnerabilities=true` dodaje stan do wierszy i sumy `vulnerabilities` dla całego zakresu. `vulnerability=affected|undecided|to_assess|none` zawęża listę, nigdy sum. Bez pytania pola mają `null`, bo liczenie każdej podatności kosztuje więcej niż reszta odpowiedzi. `GET /api/v1/installations/{id}/fleet` ma ten stan zawsze. Osoba ograniczona do produktów widzi tylko swoje ([docs/104](104_PRODUCT_PERMISSIONS.md)).
+`GET /api/v1/fleet?vulnerabilities=true` dodaje stan do wierszy i sumy `vulnerabilities` dla całego zakresu. `vulnerability=affected|undecided|to_assess|none` zawęża listę, nigdy sum. Bez pytania pola mają `null`, bo liczenie stanów kosztuje więcej niż reszta odpowiedzi. `GET /api/v1/installations/{id}/fleet` ma ten stan zawsze. Osoba ograniczona do produktów widzi tylko swoje ([docs/104](104_PRODUCT_PERMISSIONS.md)).
 
 ## 5. Testy
 
-T-STAND-01 i T-STAND-02: `FleetTests`, `AlertTests`, `Installations.test.tsx`, `Overview.test.tsx`, `SecurityAlerts.test.tsx`. Bez pomiaru czasu dla tysięcy instalacji i setek podatności naraz.
+T-STAND-01 i T-STAND-02: `FleetTests`, `AlertTests`, `Installations.test.tsx`, `Overview.test.tsx`, `SecurityAlerts.test.tsx`.
+
+Pomiar z 2026-12-30 na 2000 instalacji (4000 serwerów, 200 klientów), z jedną oceną i jednym alertem na podatność. Czas od wejścia na ekran do gotowej treści, w sekundach:
+
+| Podatności | Przegląd przed | Przegląd po | Instalacje przed | Instalacje po | Alerty przed | Alerty po |
+|---|---|---|---|---|---|---|
+| 20 | 1,3 | 1,1 | 1,0 | 0,7 | 0,7 | 0,3 |
+| 100 | 5,4 | 0,8 | 3,8 | 0,9 | 2,9 | 0,2 |
+| 200 | 9,4 | 0,9 | 6,1 | 0,7 | 6,0 | 0,5 |
+
+„Przed” to pierwsza wersja tego PR, liczona osobno dla każdej podatności. Pojedyncze przebiegi na jednym komputerze, więc liczby pokazują rząd wielkości. Gdy oceny podatności bardzo się różnią między wydaniami, zysk jest mniejszy. Tego przypadku nie mierzono.
