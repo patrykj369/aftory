@@ -196,15 +196,15 @@ export function AppShell({
                 ref={accountButton}
                 type="button"
                 className="account__button"
-                aria-label={`${t('topbar.signedInAs')} ${userLabel}`}
                 aria-expanded={accountOpen}
                 aria-controls="account-menu"
                 onClick={() => setAccountOpen((o) => !o)}
               >
+                <span className="visually-hidden">{`${t('topbar.signedInAs')} ${userLabel}`}</span>
                 <span className="account__avatar" aria-hidden="true">
                   {initials(userLabel)}
                 </span>
-                <span className="account__name">{userLabel}</span>
+                <span className="account__name" aria-hidden="true">{userLabel}</span>
                 <span className="account__chevron" aria-hidden="true" />
               </button>
               {accountOpen && (

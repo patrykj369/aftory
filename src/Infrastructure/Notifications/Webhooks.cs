@@ -336,11 +336,21 @@ public sealed class WebhookService(AftoryDbContext db, WebhookOptions options, I
             return new(WebhookOutcome.Conflict, null, Detail: "Only a failed or skipped delivery can be sent again.");
         }
 
-        delivery.Status = WebhookDeliveryStatus.Queued;
-        await jobs.EnqueueAsync(Tenant, WebhookDeliveryHandler.JobType, new { deliveryId = delivery.Id },
-            $"webhook:{delivery.Id:N}:{delivery.Attempts.ToString(CultureInfo.InvariantCulture)}", options.MaxAttempts, ct);
+        // Only one of two clicks at once takes the delivery back to the queue, so the job needs a key of its own: one made of the
+        // attempts would name the finished job of a delivery that was skipped before its first attempt.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await db.WebhookDeliveries.Where(d => d.Id == deliveryId && (d.Status == WebhookDeliveryStatus.Failed || d.Status == WebhookDeliveryStatus.Skipped))
+                .ExecuteUpdateAsync(u => u.SetProperty(d => d.Status, WebhookDeliveryStatus.Queued), ct) == 0)
+        {
+            return new(WebhookOutcome.Conflict, null, Detail: "Only a failed or skipped delivery can be sent again.");
+        }
+
+        await jobs.EnqueueAsync(Tenant, WebhookDeliveryHandler.JobType, new { deliveryId = delivery.Id }, $"webhook:{delivery.Id:N}:again:{Guid.NewGuid():N}",
+            options.MaxAttempts, ct);
         audit.Add("webhook.delivery_retried", Tenant, objectType: "webhook", objectId: id.ToString(), details: new { deliveryId });
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        await db.Entry(delivery).ReloadAsync(ct);
         return new(WebhookOutcome.Ok, delivery);
     }
 

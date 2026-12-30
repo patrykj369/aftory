@@ -378,8 +378,7 @@ internal sealed class CampaignDetails(CampaignService campaigns, EvidencePolicie
         var exceptions = await db.CampaignExceptions.AsNoTracking().Where(e => e.CampaignId == campaignId).OrderByDescending(e => e.GrantedAt).ToListAsync(ct);
         var check = CampaignClosure.Check(view, exceptions, now);
         var closed = CampaignClosure.IsClosed(view.Campaign.Status);
-        var reviewRequired = closed && !(check.Holds
-            && (view.Campaign.Status == CampaignStatus.ClosedWithExceptions || check.Result == CampaignStatus.VerifiedClosed));
+        var reviewRequired = closed && !CampaignClosure.StillHolds(view.Campaign.Status, check);
         var closure = new CampaignEndpoints.ClosureDto(check.Result is { } result ? SnakeEnumPublic.ToWire(result) : null, reviewRequired,
             check.Units.Count(u => u.Verdict == ClosureVerdicts.Verified), check.Units.Count(u => u.Verdict == ClosureVerdicts.Exception),
             [.. check.Units.Where(u => u.Verdict == ClosureVerdicts.Blocking).Select(CampaignEndpoints.ToDto)], check.NewInstallationIds);

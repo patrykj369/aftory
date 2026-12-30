@@ -17,7 +17,8 @@ export type CheckReason =
   | 'review_required'
   | 'assessment_unknown'
   | 'other_library_version'
-  | 'identifier_not_confirmed';
+  | 'identifier_not_confirmed'
+  | 'too_many_installations';
 
 export interface Named {
   id: string;

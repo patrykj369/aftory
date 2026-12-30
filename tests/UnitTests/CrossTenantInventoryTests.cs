@@ -35,6 +35,7 @@ public class CrossTenantInventoryTests
         ["Infrastructure/Licensing/Licenses.cs"] = 1,              // the licence covers the instance: one total of active installations
         ["Infrastructure/Notifications/OrganisationMail.cs"] = 1,  // a person's own address: the mailbox of an organisation they belong to
         ["Infrastructure/Notifications/WebhookSweep.cs"] = 1,      // sweep: which tenants have webhooks; old signals and deliveries
+        ["Infrastructure/Platform/DeniedAccess.cs"] = 1,             // one entry for refusals that were only counted; most have no tenant
         ["Infrastructure/Platform/Jobs.cs"] = 2,                     // claiming a job, dead-lettering abandoned ones
         ["Infrastructure/Platform/Operations.cs"] = 1,               // instance-wide queue and ingest counts
         ["Infrastructure/Platform/Outbox.cs"] = 1,                   // claiming an outbox message

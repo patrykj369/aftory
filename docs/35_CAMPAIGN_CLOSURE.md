@@ -44,6 +44,7 @@ Każda instalacja w zakresie dostaje jeden z werdyktów:
 
 - `verified_closed`, gdy wszystkie instalacje są zweryfikowane i żadna nowa instalacja nie czeka;
 - `closed_with_exceptions`, gdy reszta jest objęta wyjątkami;
+- `closed_without_scope`, gdy w zakresie nie ma żadnej instalacji, na przykład wszystkie wyłączono. Nic nie zostało zweryfikowane i status to mówi. Pojawienie się instalacji w zakresie otwiera kampanię ponownie, jak przy innych zamknięciach;
 - w przeciwnym razie 422 z listą blokujących instalacji i nowych instalacji (T-CAM-01). Częściowa topologia albo `unknown` nigdy nie przechodzi.
 
 Instalacje wyłączone z zakresu z powodem (docs/31) nie blokują. To „zweryfikowane wyłączenie z zakresu” z docs/05 §7.

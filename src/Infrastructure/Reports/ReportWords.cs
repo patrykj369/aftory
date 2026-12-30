@@ -90,6 +90,7 @@ public sealed class ReportWords
         ["campaign.open"] = ("Open", "Otwarta"),
         ["campaign.verified_closed"] = ("Closed, verified", "Zamknięta, zweryfikowana"),
         ["campaign.closed_with_exceptions"] = ("Closed with exceptions", "Zamknięta z wyjątkami"),
+        ["campaign.closed_without_scope"] = ("Closed, nothing in scope", "Zamknięta, nic w zakresie"),
         ["campaign.reopened"] = ("Reopened", "Otwarta ponownie"),
         ["task.analysis"] = ("Analysis", "Analiza"),
         ["task.contact"] = ("Contact", "Kontakt"),

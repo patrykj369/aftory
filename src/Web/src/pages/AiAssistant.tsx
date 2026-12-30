@@ -282,7 +282,7 @@ function Steps({ program, address, token }: { program: Program; address: string;
   return (
     <>
       <p>{t(program === 'claudeCode' ? 'assistant.code.run' : 'assistant.other.paste')}</p>
-      <pre className="code-sample">
+      <pre className="code-sample" tabIndex={0} role="region" aria-label={t('assistant.sample')}>
         <code>{text}</code>
       </pre>
       <CopyText text={text} label={t('assistant.copy')} />

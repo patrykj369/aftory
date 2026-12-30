@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Membership } from '../api/identity';
 import type * as productsApi from '../api/products';
+import { holds } from './listOrder';
 import { useI18n } from '../i18n/I18nProvider';
 
 export type ProductAccessApi = Pick<typeof productsApi, 'listProducts'>;
@@ -65,7 +66,7 @@ export function ProductLimitField({
   const [q, setQ] = useState('');
   if (administrator) return <p className="hint">{t('access.administrator')}</p>;
   const all = Array.isArray(products) ? products : [];
-  const shown = all.filter((p) => p.name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase()));
+  const shown = all.filter((p) => holds(q.trim(), p.name));
   return (
     <fieldset className="product-limit">
       <legend>{t('access.title')}</legend>

@@ -83,7 +83,7 @@ Decyzja właściciela z 2026-12-26: konto lokalne ma dać się połączyć z kon
 |---|---|
 | Tożsamość | `objectGUID`, a nie nazwa. Nowa osoba z nazwą po kimś innym nie wejdzie na cudze konto; zmiana nazwiska niczego nie psuje |
 | Który z dwóch systemów | Login z hasłem w Aftory jest sprawdzany tylko w Aftory i nigdy nie idzie do domeny. Każdy inny idzie do domeny |
-| Blokady w Windows | Najwyżej 5 prób na osobę w 15 minut, mniej niż typowe 10 w zasadach domeny. Zgadywanie przez Aftory nie zablokuje więc komuś Windows |
+| Blokady w Windows | Najwyżej 4 próby na login w 15 minut. Krótki login i ten z adresem to dwa loginy jednej osoby: po jej pierwszym udanym logowaniu liczą się razem, wcześniej dają najwyżej 8, mniej niż typowe 10 w zasadach domeny. Zgadywanie przez Aftory nie zablokuje więc komuś Windows |
 | Zaufana domena | Konto z innej domeny o tej samej krótkiej nazwie jest odrzucane |
 | Odejście z firmy | Wyłączone konto domenowe nie zaloguje się. Otwarta sesja trwa najwyżej 12 godzin; natychmiast kończy dostęp „Odbierz dostęp” |
 | Kontroler nie odpowiada | Aftory próbuje następnego. Gdy nie odpowie żaden, mówi to wprost i nie liczy tego jako złego hasła |

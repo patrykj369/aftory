@@ -295,4 +295,28 @@ public class WebhookTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
         count.Parameters.AddWithValue("t", lab.Tenant);
         Assert.Equal(0L, (long)(await count.ExecuteScalarAsync())!);
     }
+
+    [Fact]
+    public async Task A_delivery_skipped_while_the_webhook_was_off_goes_out_when_sent_again()
+    {
+        var lab = await LabAsync();
+        var path = FakeWebhookReceiver.NewPath();
+        var hook = await CreateAsync(lab, path, ["reports"]);
+        Assert.Equal(HttpStatusCode.Created, (await lab.Admin.PostAsJsonAsync(U("/api/v1/fleet-reports"), new { productId = lab.Product })).StatusCode);
+        // The delivery and its job exist; the webhook goes off before the job runs.
+        await factory.Services.GetRequiredService<OutboxDispatcher>().DispatchAsync(50, CancellationToken.None);
+        await lab.Admin.PatchAsJsonAsync(U($"/api/v1/webhooks/{hook.Webhook.Id}"), new { enabled = false });
+        await DrainAsync();
+        var skipped = Assert.Single(await DeliveriesAsync(lab, hook.Webhook.Id));
+        await lab.Admin.PatchAsJsonAsync(U($"/api/v1/webhooks/{hook.Webhook.Id}"), new { enabled = true });
+
+        // Two clicks at once send it once.
+        var retry = U($"/api/v1/webhooks/{hook.Webhook.Id}/deliveries/{skipped.Id}/retry");
+        var clicks = await Task.WhenAll(lab.Admin.PostAsync(retry, null), lab.Admin.PostAsync(retry, null));
+        Assert.Single(clicks, c => c.IsSuccessStatusCode);
+        await DrainAsync();
+
+        Assert.Equal("delivered", Assert.Single(await DeliveriesAsync(lab, hook.Webhook.Id)).Status);
+        Assert.Single(FakeWebhookReceiver.Instance.For(path));
+    }
 }

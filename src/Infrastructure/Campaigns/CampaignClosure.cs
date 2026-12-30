@@ -76,7 +76,14 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web);
 
-    public static bool IsClosed(CampaignStatus status) => status is CampaignStatus.VerifiedClosed or CampaignStatus.ClosedWithExceptions;
+    public static bool IsClosed(CampaignStatus status) => status is CampaignStatus.VerifiedClosed or CampaignStatus.ClosedWithExceptions or CampaignStatus.ClosedWithoutScope;
+
+    /// <summary>Whether a closed campaign may stay closed: verified must not have come to rest on an exception since.</summary>
+    public static bool StillHolds(CampaignStatus status, ClosureCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return check.Holds && (status != CampaignStatus.VerifiedClosed || check.Result != CampaignStatus.ClosedWithExceptions);
+    }
 
     /// <summary>The closure check of a campaign against its live evaluation and the exceptions in force now.</summary>
     public async Task<(CampaignView View, ClosureCheck Check, IReadOnlyList<CampaignWaiver> Exceptions)?> CheckAsync(Guid campaignId, CancellationToken ct)
@@ -105,6 +112,7 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         }).ToList();
         var fresh = view.NewInstallations.Select(n => n.Installation.Installation.Id).ToList();
         CampaignStatus? result = units.Any(u => u.Verdict == ClosureVerdicts.Blocking) || fresh.Count > 0 ? null
+            : units.Count == 0 ? CampaignStatus.ClosedWithoutScope
             : units.Any(u => u.Verdict == ClosureVerdicts.Exception) ? CampaignStatus.ClosedWithExceptions
             : CampaignStatus.VerifiedClosed;
         var first = view.Exposure.Count > 0 ? view.Exposure[0] : null;
@@ -191,7 +199,7 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
     /// </summary>
     public async Task<int> ReviewAsync(Guid? productId, CancellationToken ct)
     {
-        var closed = await db.Campaigns.Where(c => (c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions)
+        var closed = await db.Campaigns.Where(c => (c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope)
                 && (productId == null || c.ProductId == productId))
             .Select(c => c.Id).ToListAsync(ct);
         var reopened = 0;
@@ -204,7 +212,7 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
             }
 
             var (_, check, exceptions) = (await CheckAsync(id, ct))!.Value;
-            if (check.Holds && (campaign.Status == CampaignStatus.ClosedWithExceptions || check.Result == CampaignStatus.VerifiedClosed))
+            if (StillHolds(campaign.Status, check))
             {
                 continue;
             }
@@ -482,7 +490,7 @@ public sealed class CampaignReviewSweep(IServiceScopeFactory scopes)
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             tenants = await db.Campaigns.IgnoreQueryFilters()
-                .Where(c => c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions)
+                .Where(c => c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope)
                 .Select(c => c.TenantId).Distinct().ToListAsync(ct);
         }
 

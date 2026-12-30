@@ -22,10 +22,10 @@ Konfiguracja `Ai:Providers` (lista; w Compose jeden lokalny slot `AFTORY_AI_LOCA
 | `Model` | Model albo deployment (≤200 znaków). |
 | `ApiKey` | Z konfiguracji/środowiska, nigdy z UI. Wymagany dla usług zewnętrznych, opcjonalny dla lokalnych (Bearer). Nigdy nie pokazywany ani logowany. |
 | `Location` | `local` lub `external`; domyślnie `local` dla `ollama`/`openai_compatible`, a `openai`, `azure_openai`, `anthropic`, `gemini` są zawsze `external`. |
-| `ApiVersion` | Azure: puste = API v1 (`/openai/v1/chat/completions`, model w treści); podane = dawna ścieżka deploymentu z `api-version`. |
+| `ApiVersion` | Azure: puste = API v1 (`/openai/v1/chat/completions`, model w treści); podane = dawna ścieżka deploymentu z `api-version`. API v1 dostaje `max_completion_tokens`, dawna ścieżka `max_tokens`. |
 | `StructuredOutput` | `json_schema` (domyślnie), `json_object` lub `none` dla serwerów zgodnych z OpenAI. |
 | `TimeoutSeconds` | 1–600; domyślnie `Ai:TimeoutSeconds`. Lease zadania = najdłuższy timeout + 60 s. |
-| `MaxOutputTokens`, `Temperature` | Limit odpowiedzi (16–32768, domyślnie 1024) i temperatura. |
+| `MaxOutputTokens`, `Temperature` | Limit odpowiedzi (16–32768, domyślnie 1024, a dla `external` 8192, bo ich modele liczą też to, co przemyślą przed odpowiedzią) i temperatura. Bez wartości własny serwer dostaje temperaturę 0, a usługa zewnętrzna nie dostaje jej wcale, bo nowsze modele ją odrzucają. |
 
 Profil z błędem **nie zatrzymuje startu**: nie jest rejestrowany ani wywoływany, a status AI pokazuje go w `providerProblems` (nazwa i opis błędu, bez adresu i klucza). `Ai:LocalNetworks` z literówką też trafia do `providerProblems`; błędny wpis niczego nie dopuszcza.
 

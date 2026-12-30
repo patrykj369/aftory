@@ -38,11 +38,11 @@ public class DomainRulesTests
     public void A_login_reads_the_way_people_write_it_in_Windows(string? typed, string? sent) => Assert.Equal(sent, DomainDirectory.BindName(typed, "firma.local"));
 
     [Fact]
-    public void One_person_has_five_attempts_in_a_quarter_of_an_hour_whichever_way_the_name_is_written()
+    public void One_person_has_four_attempts_in_a_quarter_of_an_hour_whichever_way_the_name_is_written()
     {
         var attempts = new DomainAttempts();
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        foreach (var name in new[] { "jan@firma.local", "FIRMA\\Jan", "JAN@firma.pl", "jan@firma.local" })
+        foreach (var name in new[] { "jan@firma.local", "FIRMA\\Jan", "JAN@firma.pl" })
         {
             Assert.True(attempts.Begin(DomainAttempts.Key(name), now));
         }
@@ -54,6 +54,24 @@ public class DomainRulesTests
         Assert.True(attempts.Begin("ewa", now));
         Assert.True(attempts.Begin("jan", now.AddMinutes(15)));
         attempts.Succeeded("jan");
-        Assert.All(Enumerable.Range(0, 5), _ => Assert.True(attempts.Begin("jan", now.AddMinutes(15))));
+        Assert.All(Enumerable.Range(0, DomainAttempts.Limit), _ => Assert.True(attempts.Begin("jan", now.AddMinutes(15))));
+    }
+
+    [Fact]
+    public void Two_names_the_domain_has_shown_to_be_one_person_share_their_attempts()
+    {
+        var attempts = new DomainAttempts();
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        attempts.Same(DomainAttempts.Key("jan.kowalski@firma.local"), DomainAttempts.Key("FIRMA\\jkowal"));
+
+        for (var i = 0; i < DomainAttempts.Limit; i++)
+        {
+            Assert.True(attempts.Begin(i % 2 == 0 ? "jan.kowalski" : "jkowal", now));
+        }
+
+        Assert.False(attempts.Begin("jan.kowalski", now));
+        Assert.False(attempts.Begin("jkowal", now));
+        attempts.Succeeded("jan.kowalski");
+        Assert.True(attempts.Begin("jkowal", now));
     }
 }

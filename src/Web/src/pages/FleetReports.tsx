@@ -326,7 +326,7 @@ export function FleetReports({ tenant, client = defaultClient }: { tenant: Membe
                             key={f}
                             type="button"
                             className="button-quiet"
-                            aria-label={t(`reports.format.${f}` as MessageKey)}
+                            title={t(`reports.format.${f}` as MessageKey)}
                             onClick={() => download(r, f)}
                           >
                             {f.toUpperCase()}

@@ -76,7 +76,8 @@ public sealed class InstalledBaseRegistry(AftoryDbContext db, ITenantScope scope
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = SqlPattern.Holding(search);
-            all = all.Where(c => EF.Functions.ILike(c.Name, pattern, SqlPattern.Escape) || EF.Functions.ILike(c.ExternalId, pattern, SqlPattern.Escape));
+            var plain = SqlPattern.Plain(pattern);
+            all = all.Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Name), plain, SqlPattern.Escape) || EF.Functions.ILike(c.ExternalId, pattern, SqlPattern.Escape));
         }
 
         var query = all;

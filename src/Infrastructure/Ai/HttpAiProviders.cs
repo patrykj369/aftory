@@ -149,6 +149,17 @@ public abstract class HttpAiProvider : IAiProvider, IDisposable
     /// <summary>The text and usage from the service's envelope, or null when it has none (e.g. refused for safety).</summary>
     protected abstract AiResponse? Read(JsonElement root);
 
+    protected JsonObject WithTemperature(JsonObject settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (Profile.EffectiveTemperature is { } temperature)
+        {
+            settings["temperature"] = temperature;
+        }
+
+        return settings;
+    }
+
     protected static StringContent Json(JsonNode body) => new(body.ToJsonString(), Encoding.UTF8, "application/json");
 
     protected static int? Number(JsonElement e, params string[] path)
@@ -240,7 +251,7 @@ public sealed class OllamaProvider(AiProviderProfile profile, HttpMessageHandler
                 ["model"] = Profile.Model,
                 ["stream"] = false,
                 ["format"] = AiPrompt.Schema(request),
-                ["options"] = new JsonObject { ["temperature"] = Profile.Temperature, ["num_predict"] = Profile.MaxOutputTokens },
+                ["options"] = WithTemperature(new JsonObject { ["num_predict"] = Profile.EffectiveMaxOutputTokens }),
                 ["messages"] = new JsonArray(
                     new JsonObject { ["role"] = "system", ["content"] = AiPrompt.System(request) },
                     new JsonObject { ["role"] = "user", ["content"] = AiPrompt.Data(request) }),
@@ -271,13 +282,13 @@ public sealed class OpenAiChatProvider(AiProviderProfile profile, HttpMessageHan
         var body = new JsonObject
         {
             ["model"] = Profile.Model,
-            ["temperature"] = Profile.Temperature,
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = AiPrompt.System(request) },
                 new JsonObject { ["role"] = "user", ["content"] = AiPrompt.Data(request) }),
         };
+        WithTemperature(body);
         // OpenAI's current name for the limit; servers that offer the protocol accept the older one.
-        body[Profile.Type == AiProviderTypes.OpenAi ? "max_completion_tokens" : "max_tokens"] = Profile.MaxOutputTokens;
+        body[Profile.Type == AiProviderTypes.OpenAi ? "max_completion_tokens" : "max_tokens"] = Profile.EffectiveMaxOutputTokens;
         var structured = Profile.StructuredOutput ?? "json_schema";
         if (structured == "json_schema")
         {
@@ -329,13 +340,14 @@ public sealed class AzureOpenAiProvider(AiProviderProfile profile, HttpMessageHa
             : $"{BaseUrl}/openai/deployments/{Uri.EscapeDataString(Profile.Model)}/chat/completions?api-version={Uri.EscapeDataString(Profile.ApiVersion!)}";
         var body = new JsonObject
         {
-            ["temperature"] = Profile.Temperature,
-            ["max_tokens"] = Profile.MaxOutputTokens,
+            // The newer models know only this name; a dated version serves the older models, some of which know only the other.
+            [v1 ? "max_completion_tokens" : "max_tokens"] = Profile.EffectiveMaxOutputTokens,
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = AiPrompt.System(request) },
                 new JsonObject { ["role"] = "user", ["content"] = AiPrompt.Data(request) }),
         };
+        WithTemperature(body);
         if (v1)
         {
             body["model"] = Profile.Model;
@@ -358,14 +370,13 @@ public sealed class AnthropicProvider(AiProviderProfile profile, HttpMessageHand
     {
         var message = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/v1/messages")
         {
-            Content = Json(new JsonObject
+            Content = Json(WithTemperature(new JsonObject
             {
                 ["model"] = Profile.Model,
-                ["max_tokens"] = Profile.MaxOutputTokens,
-                ["temperature"] = Profile.Temperature,
+                ["max_tokens"] = Profile.EffectiveMaxOutputTokens,
                 ["system"] = AiPrompt.System(request),
                 ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = AiPrompt.Data(request) }),
-            }),
+            })),
         };
         message.Headers.Add("x-api-key", Profile.ApiKey);
         message.Headers.Add("anthropic-version", ApiVersion);
@@ -399,12 +410,11 @@ public sealed class GeminiProvider(AiProviderProfile profile, HttpMessageHandler
                     ["role"] = "user",
                     ["parts"] = new JsonArray(new JsonObject { ["text"] = AiPrompt.Data(request) }),
                 }),
-                ["generationConfig"] = new JsonObject
+                ["generationConfig"] = WithTemperature(new JsonObject
                 {
-                    ["temperature"] = Profile.Temperature,
-                    ["maxOutputTokens"] = Profile.MaxOutputTokens,
+                    ["maxOutputTokens"] = Profile.EffectiveMaxOutputTokens,
                     ["responseMimeType"] = "application/json",
-                },
+                }),
             }),
         };
         message.Headers.Add("x-goog-api-key", Profile.ApiKey);

@@ -9,6 +9,7 @@ using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Identity;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -337,5 +338,24 @@ public class SourceTests(PostgresApiFactory factory) : IClassFixture<PostgresApi
         var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
 
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+    }
+
+    [Fact]
+    public async Task A_flood_of_requests_without_a_key_is_counted_instead_of_filling_the_audit()
+    {
+        // Its own process, so refusals of other tests are not in the count.
+        await using var fresh = factory.WithWebHostBuilder(_ => { });
+        var client = fresh.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        for (var i = 0; i < 60; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(new Uri("/api/v1/integration/source", UriKind.Relative))).StatusCode);
+        }
+
+        await fresh.Services.GetRequiredService<DeniedAccess>().FlushAsync(all: true, CancellationToken.None);
+
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var query = new NpgsqlCommand("SELECT count(*) FROM aftory.audit_events WHERE action = 'integration.denied' AND tenant_id IS NULL AND details->>'more' = '50'", connection);
+        Assert.Equal(1L, (long)(await query.ExecuteScalarAsync())!);
     }
 }

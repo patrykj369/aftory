@@ -137,4 +137,23 @@ public class CustomerScanTests
     [InlineData("curl", "Acme.Json", false)]
     [InlineData("OpenSSL", "Microsoft.Data.SqlClient", false)]
     public void Any_word_in_common_counts_as_listed_in_the_SBOM(string scanned, string listed, bool may) => Assert.Equal(may, ScanAnswerRules.MayInclude(scanned, listed));
+
+    [Theory]
+    [InlineData("Bouncy Castle", "bcprov-jdk18on", "org.bouncycastle", null, true)]
+    [InlineData("Bouncy Castle", "bcprov-jdk18on", null, "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.77", true)]
+    [InlineData("Spring Framework", "beans", null, "pkg:maven/org.springframework/beans@6.1.0?type=jar", true)]
+    [InlineData("github cli", "yaml", null, "pkg:golang/github.com/goccy/yaml@1.0.0", false)]
+    [InlineData("OpenSSL", "Acme.Json", null, "pkg:nuget/Acme.Json@1.2.0", false)]
+    public void The_publisher_of_a_library_says_what_it_is_too(string scanned, string name, string? group, string? purl, bool may) =>
+        Assert.Equal(may, ScanAnswerRules.MayInclude(ScanAnswerRules.Words(scanned), ScanAnswerRules.Words(name, group, purl)));
+
+    [Fact]
+    public void A_customer_with_more_installations_than_were_read_never_gets_good_news()
+    {
+        var good = ScanAnswerRules.Combine([Site(ScanAnswerKind.Fixed), Site(ScanAnswerKind.NotIncluded)], more: true);
+        Assert.Equal((ScanAnswerKind.Checking, ScanCheckReasons.TooManyInstallations), (good.Kind, good.Reason));
+
+        var bad = ScanAnswerRules.Combine([Site(ScanAnswerKind.Affected)], more: true);
+        Assert.Equal((ScanAnswerKind.Affected, true, true), (bad.Kind, bad.Partial, bad.OthersOpen));
+    }
 }

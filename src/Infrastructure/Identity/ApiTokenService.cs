@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 using Aftory.Domain.Identity;
-using Aftory.Domain.Platform;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Platform;
@@ -49,7 +48,7 @@ public sealed record ApiTokenAuthResult(ApiTokenIdentity? Identity, ApiTokenAuth
 /// Personal API tokens (PSCP-087, docs/56). Issuing, listing and revoking run in the request's tenant scope. The bearer
 /// lookup runs before the tenant is known, so it is the one cross-tenant read here, by the SHA-256 of the token only.
 /// </summary>
-public sealed class ApiTokenService(AftoryDbContext db, TenantScope scope, AuditLog audit, IClock clock)
+public sealed class ApiTokenService(AftoryDbContext db, TenantScope scope, AuditLog audit, DeniedAccess denied, IClock clock)
 {
     /// <summary>Last-use stamps are written at most this often; the audit records every use regardless.</summary>
     private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
@@ -219,15 +218,14 @@ public sealed class ApiTokenService(AftoryDbContext db, TenantScope scope, Audit
     {
         if (token is null)
         {
-            await audit.AppendAsync("api_token.denied", null, AuditOutcome.Denied,
-                details: new { reason = Persistence.Configurations.SnakeEnumPublic.ToWire(failure) }, ct: ct);
+            await denied.RecordAsync(audit, "api_token.denied", Persistence.Configurations.SnakeEnumPublic.ToWire(failure), ct: ct);
         }
         else
         {
             // The token's organisation is known, so its administrators see the refusal; the row is written in that scope.
             scope.Enter(token.TenantId);
-            await audit.AppendAsync("api_token.denied", token.TenantId, AuditOutcome.Denied, objectType: "api_token", objectId: token.Id.ToString(),
-                details: new { reason = Persistence.Configurations.SnakeEnumPublic.ToWire(failure), prefix = token.Prefix }, ct: ct);
+            await denied.RecordAsync(audit, "api_token.denied", Persistence.Configurations.SnakeEnumPublic.ToWire(failure), token.TenantId, "api_token",
+                token.Id.ToString(), token.Prefix, ct);
         }
 
         return new ApiTokenAuthResult(null, failure);

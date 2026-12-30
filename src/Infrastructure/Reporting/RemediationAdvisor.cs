@@ -124,7 +124,7 @@ public sealed class RemediationAdvisor(AftoryDbContext db, Exposure exposure, Ca
         var affectedProducts = units.Where(Affected).Select(e => e.Installation.Installation.ProductId).Distinct().ToList();
         var running = await db.Campaigns.AsNoTracking()
             .Where(x => same.Contains(x.VulnerabilityId) && affectedProducts.Contains(x.ProductId)
-                && x.Status != CampaignStatus.VerifiedClosed && x.Status != CampaignStatus.ClosedWithExceptions)
+                && x.Status != CampaignStatus.VerifiedClosed && x.Status != CampaignStatus.ClosedWithExceptions && x.Status != CampaignStatus.ClosedWithoutScope)
             .Select(x => x.ProductId).ToListAsync(ct);
         var without = units.Where(e => affectedProducts.Contains(e.Installation.Installation.ProductId) && !running.Contains(e.Installation.Installation.ProductId))
             .Select(e => Record("product", e.Installation.Installation.ProductId, e.Installation.ProductName)).Distinct().ToList();

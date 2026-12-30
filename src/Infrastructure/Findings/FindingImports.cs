@@ -213,7 +213,8 @@ public sealed class FindingImports(AftoryDbContext db, ITenantScope scope, RawDo
         if (!string.IsNullOrWhiteSpace(query))
         {
             var pattern = SqlPattern.Holding(query);
-            filtered = filtered.Where(f => EF.Functions.ILike(f.ComponentName, pattern, SqlPattern.Escape) || (f.ComponentPurl != null && EF.Functions.ILike(f.ComponentPurl, pattern, SqlPattern.Escape))
+            var plain = SqlPattern.Plain(pattern);
+            filtered = filtered.Where(f => EF.Functions.ILike(SqlPattern.Plain(f.ComponentName), plain, SqlPattern.Escape) || (f.ComponentPurl != null && EF.Functions.ILike(f.ComponentPurl, pattern, SqlPattern.Escape))
                 || db.Vulnerabilities.Any(v => v.Id == f.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape)));
         }
 

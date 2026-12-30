@@ -558,4 +558,18 @@ public class CampaignTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         {
         }
     }
+
+    [Fact]
+    public async Task A_campaign_with_nobody_left_in_scope_closes_without_claiming_a_verification()
+    {
+        var lab = await LabAsync();
+        var d = await Expect<Detail>(await CreateAsync(lab.Admin, lab), HttpStatusCode.Created);
+        var url = $"/api/v1/campaigns/{d.Campaign.Id}";
+        Assert.Equal(HttpStatusCode.OK, (await lab.Security.PostAsJsonAsync(U($"{url}/scope/exclude"),
+            new { scopeRevision = 1, installationIds = lab.Installations, reason = "Not ours any more" })).StatusCode);
+
+        Assert.Equal("closed_without_scope", (await GetAsync(lab.Security, d.Campaign.Id)).Closure.Result);
+        Assert.Equal(HttpStatusCode.OK, (await lab.Security.PostAsJsonAsync(U($"{url}/close"), new { reason = "Nobody left" })).StatusCode);
+        Assert.Equal("closed_without_scope", (await GetAsync(lab.Security, d.Campaign.Id)).Campaign.Status);
+    }
 }

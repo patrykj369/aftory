@@ -105,6 +105,9 @@ a:hover {
 }
 /* Inside a sentence colour alone does not show a link (WCAG 1.4.1). In lists and tables its place does. */
 .panel p > a:not([class]),
+.observation__sub > a:not([class]),
+.library-use p > a:not([class]),
+.page-header .lead > a:not([class]),
 .page-header .hint:not(:first-child) > a:not([class]),
 .panel h3 > a:not([class]) {
   text-decoration: underline;
@@ -647,6 +650,7 @@ input[type='time']:focus-within {
 }
 .details > summary {
   width: fit-content;
+  min-height: 24px;
   color: var(--muted);
   cursor: pointer;
 }
@@ -1207,6 +1211,10 @@ button:disabled {
   color: var(--muted);
   white-space: nowrap;
   vertical-align: middle;
+}
+/* A long state among facts wraps on a narrow phone instead of widening the page. */
+.facts .tag {
+  white-space: normal;
 }
 td > .tag:first-child {
   margin-left: 0;
@@ -2218,6 +2226,7 @@ tr[aria-selected='true'] {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .segmented__option + .segmented__option {
   border-left: 1px solid var(--border);
@@ -2558,8 +2567,14 @@ tr[aria-selected='true'] {
 .report-formats {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
+}
+/* Targets under a finger or a pointer are at least 24 px high (WCAG 2.5.8). */
+.report-formats > a,
+td > a.block {
+  min-height: 24px;
 }
 /* Metric card (docs/11, docs/63 §6): one strip of counts, each cell label above, value and denominator below. */
 .metric-strip__items {

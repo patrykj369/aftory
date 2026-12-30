@@ -125,13 +125,18 @@ public sealed partial class DomainDirectory(DomainOptions options, IClock clock,
             limit.CancelAfter(options.Timeout);
             try
             {
-                var person = await AskAsync(controller, name, password, limit.Token);
-                if (person is null)
+                var asked = await AskAsync(controller, name, password, limit.Token);
+                if (asked is not var (person, principalName))
                 {
                     return new DomainCheck(DomainAnswer.Refused);
                 }
 
                 _attempts.Succeeded(key);
+                foreach (var other in new[] { name, principalName })
+                {
+                    _attempts.Same(DomainAttempts.Key(other ?? name), DomainAttempts.Key(person.Account));
+                }
+
                 return new DomainCheck(DomainAnswer.Confirmed, person);
             }
             catch (Exception e) when (IsConnectionProblem(e) && !ct.IsCancellationRequested)
@@ -169,7 +174,7 @@ public sealed partial class DomainDirectory(DomainOptions options, IClock clock,
         return results;
     }
 
-    private async Task<DomainPerson?> AskAsync(DomainController controller, string name, string password, CancellationToken ct)
+    private async Task<(DomainPerson Person, string? PrincipalName)?> AskAsync(DomainController controller, string name, string password, CancellationToken ct)
     {
         await using var ldap = await LdapConnection.ConnectAsync(controller.Host, controller.Port, options.TrustedRoot, ct);
         if (!await ldap.BindAsync(name, password, ct))
@@ -195,7 +200,7 @@ public sealed partial class DomainDirectory(DomainOptions options, IClock clock,
         }
 
         var found = await ldap.SearchAsync(root.DomainName, wholeSubtree: true, LdapFilter.And(LdapFilter.Equal("objectClass", "user"), LdapFilter.Equal("sAMAccountName", account)),
-            ["objectGUID", "displayName", "mail"], 2, ct);
+            ["objectGUID", "displayName", "mail", "userPrincipalName"], 2, ct);
         if (found is not [var entry] || entry.Bytes("objectGUID") is not { Length: 16 } guid)
         {
             throw new LdapException("The directory does not show the person their own entry.");
@@ -203,8 +208,8 @@ public sealed partial class DomainDirectory(DomainOptions options, IClock clock,
 
         var groups = await ldap.SearchAsync(root.DomainName, wholeSubtree: true, LdapFilter.And(LdapFilter.Equal("objectClass", "group"),
             LdapFilter.Matching(InChain, "member", entry.DistinguishedName)), ["sAMAccountName"], 1000, ct);
-        return new DomainPerson(new Guid(guid), $"{netBios}\\{account}", entry.Text("displayName"), entry.Text("mail"),
-            [.. groups.Select(g => g.Text("sAMAccountName")).OfType<string>()]);
+        return (new DomainPerson(new Guid(guid), $"{netBios}\\{account}", entry.Text("displayName"), entry.Text("mail"),
+            [.. groups.Select(g => g.Text("sAMAccountName")).OfType<string>()]), entry.Text("userPrincipalName"));
     }
 
     private static async Task<(string DomainName, string Configuration)> RootAsync(LdapConnection ldap, CancellationToken ct)
@@ -240,17 +245,20 @@ public sealed partial class DomainDirectory(DomainOptions options, IClock clock,
 }
 
 /// <summary>
-/// Wrong passwords per name, so that guessing through Aftory cannot lock somebody's Windows account: five in a quarter of
-/// an hour, below the domain policy's usual ten. Kept in memory: a restart forgives, and the domain still counts itself.
+/// Wrong passwords per name, so that guessing through Aftory cannot lock somebody's Windows account: four in a quarter of
+/// an hour. A person can have two names in the domain, the short one and the one before the @. Until their first sign-in Aftory does
+/// not know that both are theirs, and even then twice four stays below the domain policy's usual ten. Kept in memory: a restart
+/// forgives, and the domain still counts itself.
 /// </summary>
 internal sealed class DomainAttempts
 {
-    public const int Limit = 5;
+    public const int Limit = 4;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
     private const int MaxNames = 20_000;
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, (int Count, DateTimeOffset Since)> _names = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _same = new(StringComparer.Ordinal);
 
     /// <summary>One person whichever way the login was written: jan, JAN@firma.local, FIRMA\jan.</summary>
     public static string Key(string bindName)
@@ -260,11 +268,26 @@ internal sealed class DomainAttempts
         return (at > 0 ? name[..at] : name).ToLowerInvariant();
     }
 
+    /// <summary>The domain has just shown that both names are one person's: from now on they share their attempts.</summary>
+    public void Same(string name, string account)
+    {
+        lock (_lock)
+        {
+            if (name != account && (_same.Count < MaxNames || _same.ContainsKey(name)))
+            {
+                _same[name] = account;
+            }
+        }
+    }
+
+    private string One(string key) => _same.GetValueOrDefault(key, key);
+
     /// <summary>Counts an attempt before the domain is asked, so attempts sent at once cannot slip past the limit.</summary>
     public bool Begin(string key, DateTimeOffset now)
     {
         lock (_lock)
         {
+            key = One(key);
             if (_names.Count >= MaxNames)
             {
                 foreach (var old in _names.Where(n => now - n.Value.Since >= Window).Select(n => n.Key).ToList())
@@ -289,6 +312,7 @@ internal sealed class DomainAttempts
     {
         lock (_lock)
         {
+            key = One(key);
             if (_names.TryGetValue(key, out var entry))
             {
                 _names[key] = (Math.Max(0, entry.Count - 1), entry.Since);
@@ -300,7 +324,7 @@ internal sealed class DomainAttempts
     {
         lock (_lock)
         {
-            _names.Remove(key);
+            _names.Remove(One(key));
         }
     }
 }
