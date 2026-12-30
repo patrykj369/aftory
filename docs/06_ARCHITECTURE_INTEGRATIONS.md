@@ -162,3 +162,20 @@ Polityka cyklu życia wydań (wsparcie, EOL, kanały, terminy, rewizje) i jej oc
 ## 9. Opcjonalna warstwa AI / LLM (ADR-028, plan P0)
 
 [docs/67](67_AI_LLM_INTEGRATION.md) opisuje PSCP-093–098 po PSCP-090–092. Odrębny gateway aplikacyjny i adaptery infrastruktury provider-agnostic, kontekst wyłącznie z autoryzowanych usług odczytu, typowany kontrakt, walidacja wyników, lokalna ograniczona kolejka/job scheduler z niższym priorytetem niż bezpieczeństwo. Nie uzależniać domeny od LLM/SDK ani dodawać obowiązkowej usługi cloud, bazy wektorowej, GPU lub orkiestracji agentowej. Domyślnie Disabled, Local only preferowany (Ollama i lokalne kompatybilne API), External allowed wyłącznie po jawnej zgodzie i z poświadczeniem organizacji (BYOK). Operator allowlist i polityka egress, egzekwowanie autoryzacji per obiekt/tenant/job/wynik, sekrety poza promptem, redakcja i audyt zgodnie z docs/07/67. Nie przesyłać bez zgody danych do zewnętrznych usług, także przy awarii lokalnego modelu. Wyniki AI tylko pomocnicze, powiązane ze źródłami i czasem; niezależny deterministyczny silnik oraz istniejące bramki akceptacji (FR-086–087). Brak nowego obowiązkowego runtime w Compose: lokalny serwer inferencji opcjonalnie w środowisku użytkownika z instrukcją, nie automatycznie instalowany. Kontrakty i zależności techniczne do weryfikacji w oddzielnych PR; to plan, nie deklaracja gotowej integracji.
+
+## 10. Planowane obszary M6 w modularnym monolicie (ADR-047–049, niezaimplementowane)
+
+Trzy moduły w `Domain` i `Infrastructure`, bez nowej usługi, kolejki, bazy, runtime ani obowiązkowego połączenia z internetem. Zależą od siebie w jedną stronę:
+
+```text
+rejestry i dowody ──▶ KnownIssues ───────────────┐
+        │                  ▲ (warunki)            ▼
+        └──▶ Upgrades (środowisko, ścieżki) ──▶ PatchStrategies ──▶ Campaigns
+```
+
+- `KnownIssues` podaje oceny do istniejącego `Exposure`. Nie ma drugiego silnika wpływu.
+- `Upgrades` czyta politykę z docs/42 i potwierdzone wydania. Przeszukiwanie grafu jest czystą funkcją w `Domain`.
+- `PatchStrategies` jest czystą funkcją nad wynikami dwóch poprzednich i szacunkami osoby. Nie używa `PlanSolver`.
+- `Campaigns` przyjmuje jeden z dwóch tematów i nie wie, skąd wziął się cel instalacji.
+
+Integracje: rodzaj źródła `environment` i czwarty plik importu (PSCP-182), temat webhooka `known_issues` (PSCP-179), zwykłe odnośniki do Jiry i Azure DevOps bez pobierania. Nowe ścieżki trafiają do OpenAPI razem z implementacją, nie wcześniej. SaaS, on-premise i hybryda różnią się tylko źródłem danych. Specyfikacje: [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md), [docs/116](116_PATCH_STRATEGY.md).

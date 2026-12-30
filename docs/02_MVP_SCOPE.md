@@ -68,3 +68,11 @@ PSCP-090–092 to P0/MUST dla bieżącego rozszerzenia, decyzja właściciela 20
 ## 8. AI & LLM Integration — P0 / NEXT po PSCP-090–092 (ADR-028)
 
 Decyzja właściciela 2026-12-18: po monitoringu podatności, alertach i kampaniach wykonać PSCP-093–098 jako kolejne P0/MUST bieżącego rozszerzenia, zgodnie z kolejnością w NEXT. P0 dotyczy dostarczenia opcjonalnych funkcji integracji, nie obowiązku podłączenia lub używania LLM przez organizację. Domyślnie AI Disabled, preferowane Local only, opcjonalne zewnętrzne BYOK wyłącznie po świadomym włączeniu i kontroli danych. Uniwersalny gateway, adaptery, polityki i audyt, wyjaśnianie wyników monitoringu, redakcja szkiców komunikatów, autoryzowany asystent odczytu i raporty/rekomendacje; [docs/67](67_AI_LLM_INTEGRATION.md), FR-088–100. Dotychczasowe MUST, reguły deterministyczne oraz bramka wydania G3 pozostają nienaruszone; autonomiczni agenci, zdalne wykonywanie poleceń, automatyczna akceptacja oceny i wysyłka bez jawnego zlecenia pozostają poza zakresem. AI nie staje się źródłem dowodów. Specyfikacja i backlog to plan, nie stan implementacji.
+
+## 9. Planowane po MVP: znane problemy, ścieżki aktualizacji, strategia poprawek (ADR-047–049)
+
+**Planowane, niezaimplementowane, poza MVP.** Decyzja właściciela z 2026-12-30: trzy obszary w etapie M6 z priorytetem P1, w kolejności [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md), [docs/116](116_PATCH_STRATEGY.md).
+
+- **Nie blokują pierwszego publicznego wydania.** Zależności PSCP-112 i bramka G3 się nie zmieniają.
+- Wyłączenia z §4 obowiązują: bez wdrażania poprawek, zdalnych poleceń, migracji baz, własnej dystrybucji i inwentaryzacji infrastruktury. Dane o środowisku to kilka wersji podanych przez producenta, import albo autoryzowane źródło.
+- Contextual Exposure Intelligence oraz śledzenie konfiguracji i aktywności funkcji nie wchodzą w zakres.

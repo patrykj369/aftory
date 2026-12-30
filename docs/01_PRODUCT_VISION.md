@@ -75,3 +75,21 @@ Aftory = **Post-Release Intelligence Platform**: Fleet Intelligence (instalacje,
 Wartość codzienna: monitorowanie i raportowanie stanu floty również bez aktywnej kampanii CVE. Collector SDK .NET jest opcjonalnym sposobem pozyskiwania obserwacji, obok API, importów i pomiarów operatorskich. Role Product Security/PSIRT opisują odpowiedzialność, nie wymagane stanowisko; administrator, DevOps lub programista mogą łączyć role zgodnie z RBAC.
 
 Strategia: najpierw self-hosted; SaaS dopiero po odrębnej decyzji. Konkurujemy dostępnością cenową, source-available, kontrolą danych, prostym onboardingiem, niezależnością od dystrybucji i charakterystyczną komunikacją produktową. Przewaga cenowa jest hipotezą do pomiaru TCO, nie stwierdzeniem, że każdy konkurent jest droższy. CRA jest katalizatorem oraz kierunkiem roadmapy przed 11.12.2027, nie obietnicą automatycznej zgodności. Zachować pełny MVP i walidację, również dla planera. Szczegóły docs/15.
+
+## 9. Trzy planowane obszary (decyzja właściciela 2026-12-30)
+
+**Planowane, niezaimplementowane.** Dziś Aftory odpowiada, kogo dotyczy podatność i czy poprawka naprawdę działa. Producent ma jeszcze trzy pytania, na które odpowiada arkuszem albo przeczuciem:
+
+| Pytanie | Obszar | Specyfikacja |
+|---|---|---|
+| Kogo dotyczy ten błąd produktu i kto ma już poprawkę? | Known Issue Intelligence | [docs/114](114_KNOWN_ISSUES.md) |
+| Czy ten klient może przejść na nowe wydanie i co musi wcześniej zrobić? | Upgrade Intelligence | [docs/115](115_UPGRADE_INTELLIGENCE.md) |
+| W których gałęziach wydać poprawkę i kto zostanie bez niej? | Patch Strategy Engine | [docs/116](116_PATCH_STRATEGY.md) |
+
+Korzyść biznesowa: Aftory staje się potrzebne przy każdym wydaniu, a nie tylko przy podatności, i dla wsparcia oraz wdrożeń, nie tylko dla bezpieczeństwa. To hipoteza (H-06), nie wynik badań. Obszary korzystają z tej samej bazy instalacji i tych samych dowodów, więc nie są osobnymi produktami.
+
+| ID | Hipoteza | Sposób sprawdzenia |
+|---|---|---|
+| H-06 | Producenci użyją analizy wpływu także dla zwykłych błędów i aktualizacji | Pytania i zgłoszenia firm po pierwszym wydaniu (PSCP-112); użycie po PSCP-179, za zgodą firmy |
+
+Granice pozycjonowania z §4 zostają: Aftory nie jest helpdeskiem, ITSM, backlogiem programistów ani systemem dystrybucji i nie wykonuje aktualizacji.

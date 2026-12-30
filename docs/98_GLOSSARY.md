@@ -71,6 +71,30 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | klient z najgorszą instalacją `affected`, `undecided` | Podatni klienci, klienci do sprawdzenia | Affected customers, customers to verify | (nowe) |
 | alert rules i webhooki | Alerty i powiadomienia | Alerts and notifications | Reguły alertów; Powiadomienia |
 
+### 1a. Słowa dla planowanych funkcji (M6, jeszcze nie na ekranach)
+
+Propozycja do docs/114–116. Wchodzi do tabeli wyżej razem z funkcją.
+
+| Kod lub pojęcie domenowe | Po polsku | Po angielsku | Nie używać |
+|---|---|---|---|
+| `known_issue` | Znany problem | Known issue | incydent, ticket, usterka |
+| `workaround` | Obejście | Workaround | rozwiązanie tymczasowe |
+| `in_scope` | Objęta problemem | In scope | dotknięta, doświadczyła |
+| `possibly_in_scope` | Może być objęta | Possibly in scope | |
+| `out_of_scope` | Poza zakresem | Out of scope | bezpieczna |
+| `insufficient_data` | Za mało danych | Not enough data | |
+| `statement` | Co powiedział klient | Customer’s statement | dowód |
+| `environment_fact` | Środowisko (sekcja), dane o środowisku | Environment | telemetria |
+| `declared` (klasa danych) | Podane ręcznie | Entered by hand | potwierdzone |
+| `transition` | Przejście | Upgrade step | |
+| `upgrade_path` | Ścieżka aktualizacji | Upgrade path | gwarantowana ścieżka |
+| `direct` | Można od razu | Can upgrade now | zgodna, bezpieczna |
+| `environment_first` | Najpierw środowisko | Environment first | |
+| `no_confirmed_path` | Brak potwierdzonej ścieżki | No confirmed path | niemożliwa |
+| `patch_strategy` | Strategia poprawek | Patch strategy | plan (to słowo ma Planer luk) |
+| `backport` | Backport | Backport | |
+| `trade_off` | Kompromis | Trade-off | remis |
+
 Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.
 
 Kampania bez żadnej instalacji w zakresie jest „Zamknięta, nic w zakresie” („Closed, nothing in scope”), nigdy „zweryfikowana”.
