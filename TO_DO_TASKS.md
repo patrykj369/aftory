@@ -53,14 +53,13 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-175 | P1 | Strona publiczna zna nowości z końca grudnia: podstrona „Funkcje”, integracje i „Skany od klientów” na podstronie „Produkt” | 127, 164, 165, 166, 168, 169 | Prośba właściciela, 2026-12-30: „to uzupełnij to czego brakuje”. Opisy zgodne z docs/104, 106–108, 111 i 112, PL i EN; zrzuty i obrazy zapasowe z nowymi podpisami. Tego samego dnia właściciel poprosił o „Funkcje” w menu i lepszy wygląd tej podstrony. Otwarte: akceptacja PR |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
 
 ### Post-Release Intelligence: znane problemy, ścieżki aktualizacji, strategia poprawek (decyzja właściciela 2026-12-30)
 
-**Planowane, żadne z zadań PSCP-176–192 nie jest rozpoczęte.** Decyzja: [docs/16](docs/16_DECISION_RECORD.md) §6g, ADR-047–049. **Nie blokują PSCP-112:** pierwsze publiczne wydanie i zadania P0 idą pierwsze.
+**W realizacji od 2026-12-30** na polecenie właściciela, wyjątkowo w jednym PR dla wszystkich zadań PSCP-176–192; bieżący stan w `IMPLEMENTATION_PROGRESS.md`. Decyzja: [docs/16](docs/16_DECISION_RECORD.md) §6g, ADR-047–049. **Nie blokują PSCP-112:** pierwsze publiczne wydanie i zadania P0 idą pierwsze.
 
 Kolejność: PSCP-176 → 177 → 178 → 179 → 180 → 181 → 182 → 183 → 184 → 185 → 186 → 187 → 188 → 189 → 190 → 191 → 192. Zadania 176 i 182 nie zależą od żadnego innego. PSCP-176 i 177 dają listę klientów bez zmian w kampaniach; uogólnienie kampanii (178) przychodzi dopiero wtedy, gdy jest potrzebne. Po PSCP-179 i PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu rynku.
 
@@ -68,7 +67,6 @@ Wspólne AC każdego zadania: osobny branch i PR; RLS, wpis w `ProductScopes.cs`
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-193 | P1 | Specyfikacja trzech obszarów i podział na zadania | — | Prośba właściciela z 2026-12-30. docs/114–116, ADR-047–049, FR-105–130, zadania PSCP-176–192, bez kodu aplikacji. Otwarte: akceptacja PR |
 | PSCP-176 | P1 | Rejestr znanych problemów i oceny wydań | — | FR-105, 106, 111; [docs/114](docs/114_KNOWN_ISSUES.md) §4, §7. Szczegóły niżej |
 | PSCP-177 | P1 | Których klientów dotyczy znany problem | 176 | FR-107; [docs/114](docs/114_KNOWN_ISSUES.md) §5. Szczegóły niżej |
 | PSCP-178 | P1 | Kampania przyjmuje temat: podatność albo znany problem | 176 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §3, §6. Szczegóły niżej |

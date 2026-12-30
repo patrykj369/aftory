@@ -149,6 +149,8 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-173 | Poprawki po poszerzonym audycie: wybór z ponad 50 klientów, produktów i instalacji z szukaniem, zakres źródła z limitem, długie listy po 20, polskie powody odmowy z serwera, kanały alertów bez adresu, menu osoby bez organizacji | 2026-12-30 | PR #160, merge aa95658 | Polecenie właściciela, 2026-12-30: „Popraw wszystko”. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §18, [docs/25](docs/25_EVIDENCE_SOURCES.md), T-LIST-01, T-LIST-02. Dowody: opis PR #160 |
 | PSCP-135 | Poprawka bezpieczeństwa wydana bez nowych funkcji: workflow Release buduje też z gałęzi `release/x.y` | 2026-12-28 | PR #149, merge 5e1743c | Zmiana ADR-037 przyjęta przez scalenie. [docs/49 §7a](docs/49_SELF_HOSTED.md). Dowody: opis PR #149. Pierwsze prawdziwe użycie dopiero po pierwszym wydaniu |
 | PSCP-174 | Układ na szerokim ekranie: treść na środku, do 1760 px, górny pasek w tych samych krawędziach | 2026-12-30 | PR #161, merge e94e43b | Dowody i ograniczenia: opis PR #161 i [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §19. Akceptacja i merge: właściciel, 2026-12-30 |
+| PSCP-175 | Strona publiczna zna nowości z końca grudnia; „Funkcje” w menu | 2026-12-30 | PR #162, merge e99f358 | Zakres i wyniki kontroli w PR #162. Akceptacja i merge: właściciel, 2026-12-30 |
+| PSCP-193 | Specyfikacja znanych problemów, ścieżek aktualizacji i strategii poprawek | 2026-12-30 | PR #163, merge 34d1c58 | Sama dokumentacja: docs/114–116, ADR-047–049, FR-105–130, podział na PSCP-176–192. Akceptacja uproszczeń i merge: właściciel, 2026-12-30 |
 
 ## Kontekst prac R&D poprzedzających MVP
 
