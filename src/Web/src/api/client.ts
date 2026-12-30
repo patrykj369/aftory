@@ -11,8 +11,23 @@ export class ApiError extends Error {
     readonly errors?: Record<string, string[]>,
     /** A stable machine-readable cause some problems carry, for example "unauthorized" from an integration or "key_revoked". */
     readonly code?: string,
+    /** What the server itself wrote, in English, for code that looks for a cause in the text; detail and errors may be translated. */
+    readonly said: string = [detail ?? '', ...Object.values(errors ?? {}).flat()].join(' '),
   ) {
     super(`API responded ${status}`);
+  }
+}
+
+/** The error of a refused request, in the language of the screen. The words are loaded only when something is refused. */
+export async function refusal(status: number, detail?: string, errors?: Record<string, string[]>, code?: string): Promise<ApiError> {
+  const plain = new ApiError(status, detail, errors, code);
+  if (document.documentElement.lang !== 'pl' || (!detail && !errors)) return plain;
+  try {
+    const { serverText } = await import('../i18n/serverMessages');
+    const translated = errors && Object.fromEntries(Object.entries(errors).map(([field, texts]) => [field, texts.map((x) => serverText(x))]));
+    return new ApiError(status, detail && serverText(detail), translated, code, plain.said);
+  } catch {
+    return plain;
   }
 }
 
@@ -79,7 +94,7 @@ export async function api<T>(
     }
     // Some refusals name their cause as "reason" (an ingest or offline report refusal, docs/60) instead of "code".
     const code = typeof problem.code === 'string' ? problem.code : typeof problem.reason === 'string' ? problem.reason : undefined;
-    throw new ApiError(response.status, problem.detail, problem.errors, code);
+    throw await refusal(response.status, problem.detail, problem.errors, code);
   }
   // 204, and a 202 that only says the request was queued, carry no body.
   if (response.status === 204 || response.headers.get('Content-Length') === '0') return undefined as T;

@@ -3,21 +3,7 @@
 
 Release notes shown in the application (Settings → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`)- Customer scans: a reply no longer says a library is not in the product when your own scanner reported the same vulnerability there under another name. Up to 2000 installations of a customer are read, and when there are more, Aftory says so.
-- A campaign with no installation left in scope now closes as "Closed, nothing in scope" instead of verified.
-- Sending a skipped webhook delivery again now really sends it.
-- The search field of every list ignores accents too: "swierk" finds "Świerk".
-- AI: newer models of outside services answer again. Aftory no longer sends them a temperature unless you set one.
-- A flood of requests without a valid token no longer fills the audit trail: after ten entries the rest is counted in one.
-- Windows domain: a person's two sign-in names now share one limit of four wrong passwords in 15 minutes.
- and in Polish (`### pl`)- Skany klientów: odpowiedź nie mówi już, że biblioteki nie ma w produkcie, gdy Twój skaner zgłosił w nim tę samą podatność pod inną nazwą. Aftory czyta do 2000 instalacji klienta, a gdy jest ich więcej, mówi o tym.
-- Kampania bez żadnej instalacji w zakresie zamyka się teraz jako „Zamknięta, nic w zakresie”, a nie jako zweryfikowana.
-- Ponowne wysłanie pominiętej wiadomości webhooka naprawdę ją wysyła.
-- Pole szukania na każdej liście też nie zważa na polskie znaki: „swierk” znajduje „Świerk”.
-- AI: nowsze modele usług zewnętrznych znów odpowiadają. Aftory nie wysyła im temperatury, jeśli jej nie ustawisz.
-- Zalew żądań bez ważnego tokenu nie zapycha już dziennika audytu: po dziesięciu wpisach reszta jest policzona w jednym.
-- Domena Windows: dwa loginy jednej osoby mają teraz wspólny limit czterech błędnych haseł na 15 minut.
-, one `- ` line per change, written for the people who use and run Aftory.
+(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
@@ -25,6 +11,18 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Choosing one of many: where there are more than 50 customers, products or installations, the field now searches as you type. Before, such lists ended at the first 50 without saying so.
+- The scope of a data source: search, choose everything found at once, and see how many you have chosen. One source covers at most 1000 installations and servers.
+- Long lists open at once: the installations of a campaign and the alerts show 20 at a time, and a campaign can be searched by installation or customer.
+- The Polish interface now also gives the reasons of the server in Polish when it refuses something.
+- My alert channels: a channel without an address no longer looks like an unconfirmed one, and a refused number stays in the field to be corrected.
+- Customer scans: a reply no longer says a library is not in the product when your own scanner reported the same vulnerability there under another name. Up to 2000 installations of a customer are read, and when there are more, Aftory says so.
+- A campaign with no installation left in scope now closes as "Closed, nothing in scope" instead of verified.
+- Sending a skipped webhook delivery again now really sends it.
+- The search field of every list ignores accents too: "swierk" finds "Świerk".
+- AI: newer models of outside services answer again. Aftory no longer sends them a temperature unless you set one.
+- A flood of requests without a valid token no longer fills the audit trail: after ten entries the rest is counted in one.
+- Windows domain: a person's two sign-in names now share one limit of four wrong passwords in 15 minutes.
 - Who is affected, at a glance: the installation list and every customer show the state of known vulnerabilities, and the overview counts affected customers, customers to verify and customers with something to assess. "No known" never means safe, and missing data never gives it.
 - Alerts in the order of work: an alert says how many customers are affected, late ones stand first within a priority, and one that concerns no customer stands last with a proposal to close it.
 - One gap planner: the planner in a campaign is now the same as the one in the menu, narrowed to that campaign. Plans saved earlier can still be read.
@@ -72,6 +70,18 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Wybór z wielu: gdy klientów, produktów albo instalacji jest ponad 50, pole szuka w trakcie pisania. Wcześniej takie listy kończyły się na pierwszych 50 i nic o tym nie mówiły.
+- Zakres źródła danych: można szukać, zaznaczyć naraz wszystko, co znaleziono, i widać, ile wybrano. Jedno źródło obejmuje najwyżej 1000 instalacji i serwerów.
+- Długie listy otwierają się od razu: instalacje kampanii i alerty widać po 20, a w kampanii można szukać po instalacji albo kliencie.
+- Polski interfejs podaje teraz po polsku także powody, dla których serwer czegoś odmówił.
+- Moje kanały alertów: kanał bez adresu nie wygląda już jak niepotwierdzony, a odrzucony numer zostaje w polu do poprawienia.
+- Skany klientów: odpowiedź nie mówi już, że biblioteki nie ma w produkcie, gdy Twój skaner zgłosił w nim tę samą podatność pod inną nazwą. Aftory czyta do 2000 instalacji klienta, a gdy jest ich więcej, mówi o tym.
+- Kampania bez żadnej instalacji w zakresie zamyka się teraz jako „Zamknięta, nic w zakresie”, a nie jako zweryfikowana.
+- Ponowne wysłanie pominiętej wiadomości webhooka naprawdę ją wysyła.
+- Pole szukania na każdej liście też nie zważa na polskie znaki: „swierk” znajduje „Świerk”.
+- AI: nowsze modele usług zewnętrznych znów odpowiadają. Aftory nie wysyła im temperatury, jeśli jej nie ustawisz.
+- Zalew żądań bez ważnego tokenu nie zapycha już dziennika audytu: po dziesięciu wpisach reszta jest policzona w jednym.
+- Domena Windows: dwa loginy jednej osoby mają teraz wspólny limit czterech błędnych haseł na 15 minut.
 - Kto jest podatny, od razu widać: lista instalacji i strona klienta pokazują stan znanych podatności, a Przegląd liczy podatnych klientów, klientów do sprawdzenia i tych z podatnością do oceny. „Brak znanych” nigdy nie znaczy, że jest bezpiecznie, a brak danych nigdy nie daje tego stanu.
 - Alerty w kolejności pracy: alert mówi, ilu klientów jest podatnych, spóźnione stoją pierwsze w swoim priorytecie, a ten, który nie dotyczy żadnego klienta, stoi na końcu z propozycją zamknięcia.
 - Jeden planer luk: planer w kampanii to teraz ten sam co w menu, zawężony do niej. Wcześniej zapisane plany nadal można przeczytać.

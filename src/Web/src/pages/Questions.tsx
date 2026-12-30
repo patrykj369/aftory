@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
+import { Pick as PickOne } from '../components/PickField';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AiTaskDetail } from '../api/ai';
 import * as campaignsApi from '../api/campaigns';
@@ -94,14 +96,8 @@ export function Questions({
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    client.listProducts(tenant.tenantId, false, null, signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
-    client.listCustomers(tenant.tenantId, false, null, signal).then(
-      (p) => setCustomers(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, signal, undefined, largestPage)).then(setProducts, () => undefined);
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, signal, undefined, largestPage)).then(setCustomers, () => undefined);
     client.listCampaigns(tenant.tenantId, signal).then(
       (p) => setCampaigns(p.items),
       () => undefined,
@@ -205,27 +201,23 @@ export function Questions({
           {has('productId') && (
             <label className="field">
               <span>{t('base.product')}</span>
-              <select value={draft.scope.productId ?? ''} onChange={(e) => set('productId', e.target.value)}>
-                <option value="">{needs.includes('productId') ? t('questions.pick') : t('impact.allProducts')}</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <PickOne
+                value={draft.scope.productId ?? ''}
+                all={needs.includes('productId') ? t('questions.pick') : t('impact.allProducts')}
+                options={products.map((p) => ({ value: p.id, label: p.name }))}
+                onChange={(v) => set('productId', v)}
+              />
             </label>
           )}
           {has('customerId') && (
             <label className="field">
               <span>{t('base.customer')}</span>
-              <select value={draft.scope.customerId ?? ''} onChange={(e) => set('customerId', e.target.value)}>
-                <option value="">{t('impact.allCustomers')}</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <PickOne
+                value={draft.scope.customerId ?? ''}
+                all={t('impact.allCustomers')}
+                options={customers.map((c) => ({ value: c.id, label: c.name, hint: c.externalId }))}
+                onChange={(v) => set('customerId', v)}
+              />
             </label>
           )}
           {has('installationId') && draft.scope.installationId && (

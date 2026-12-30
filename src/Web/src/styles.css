@@ -5152,3 +5152,98 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
     display: flex;
   }
 }
+
+/* One record out of many, found by typing (docs/63 §18). */
+.pick {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.pick > input {
+  width: 100%;
+}
+.pick__popup {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 4px);
+  left: 0;
+  display: block;
+  width: max(100%, 260px);
+  max-width: min(420px, 86vw);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+.pick__list {
+  display: block;
+  max-height: 288px;
+  overflow-y: auto;
+}
+.pick__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 10px;
+  font-size: 0.9375rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.field .pick,
+.field .pick__option > span:first-child {
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+.pick > input::placeholder {
+  color: var(--text);
+  opacity: 1;
+}
+.pick > input:focus::placeholder {
+  color: var(--muted);
+}
+.pick__option.is-active {
+  background: var(--row-hover);
+}
+.pick__option[aria-selected='true'] {
+  font-weight: 600;
+}
+.pick__note {
+  display: block;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-s, 0.8125rem);
+  color: var(--muted);
+}
+.list-tools__filter .pick > input {
+  max-width: 220px;
+}
+.list-tools__filter.is-set .pick > input {
+  border-color: var(--accent);
+  background: var(--elevated);
+}
+.show-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pick::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.pick > input {
+  padding-right: 28px;
+  text-overflow: ellipsis;
+}

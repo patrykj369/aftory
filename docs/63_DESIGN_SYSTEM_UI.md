@@ -228,6 +228,20 @@ Polecenie właściciela z 2026-12-30: „popraw wszystkie wykryte problemy”.
 | Ustawienia w menu | Zawsze widoczne na dole, także w niskim oknie |
 | Teksty | Ekran nie odsyła do numerów plików w `docs/` |
 
-## 18. Dalej
+## 18. Wybór z wielu i długie listy (PSCP-173)
+
+Polecenie właściciela z 2026-12-30: „Popraw wszystko” po poszerzonym audycie na 2000 instalacji.
+
+| Temat | Decyzja |
+|---|---|
+| Wybór jednego rekordu | `Pick` (`components/PickField.tsx`). Do 50 pozycji to zwykła lista przeglądarki, powyżej pole z szukaniem po nazwie i identyfikatorze, sterowane też klawiaturą |
+| Wszystkie strony | Lista do wyboru wczytuje wszystkie strony (`everyPage`). Lista, która kończy się na pierwszej stronie i nic o tym nie mówi, jest błędem |
+| Długa lista wczytana w całości | `useShown`: 20 wierszy (10 na telefonie), „Pokaż więcej” i „Widać X z Y”. Inny filtr zaczyna od góry. Szukanie i liczby obejmują całość, nie tylko widoczne wiersze |
+| Wybór wielu naraz | Zakres źródła: szukanie, „Zaznacz wszystkie znalezione”, licznik i limit. To, co już jest w zakresie, stoi pierwsze |
+| Powody z serwera | Serwer odpowiada po angielsku. Polski ekran pokazuje polskie zdanie z `i18n/serverMessages.ts`. Test czyta źródła serwera i nie przechodzi, gdy nowe zdanie nie ma tłumaczenia. Kod, który rozpoznaje powód po tekście, używa `ApiError.said` |
+| Odrzucony wpis | Zostaje w polu, żeby go poprawić |
+| Osoba bez organizacji | Nie widzi menu, bo każda pozycja prowadziłaby do tego samego komunikatu. Konto i wylogowanie zostają |
+
+## 19. Dalej
 
 Pliki kanoniczne w `assets/` nadal w starej palecie (decyzja właściciela z docs/10). Kolejne w strumieniu design: PSCP-072/074/073 (strona i Afi), poza aplikacją.

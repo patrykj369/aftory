@@ -38,7 +38,7 @@ export function passwordProblem(e: unknown): MessageKey {
   if (e.code === 'wrong_password') return 'password.currentWrong';
   if (e.errors?.login) return 'password.loginInvalid';
   if (e.errors?.displayName) return 'password.nameInvalid';
-  if (e.errors?.password) return e.errors.password.some((m) => m.startsWith('Too easy')) ? 'password.guessable' : 'password.length';
+  if (e.errors?.password) return e.said.includes('Too easy') ? 'password.guessable' : 'password.length';
   if (e.status === 400) return 'password.linkInvalid';
   return 'session.error';
 }

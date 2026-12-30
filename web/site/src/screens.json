@@ -1,13 +1,13 @@
 {
   "overview": "/",
-  "alert": "/security-alerts/01a2c6bb-b980-7b41-81af-07d9347463c7",
+  "alert": "/security-alerts/01a2c726-776a-7cc7-94a8-a9eab8030abe",
   "impact": "/vulnerabilities?vulnerabilityId=CVE-2024-0056",
-  "installation": "/installations/01a2c6bb-9047-7854-a94e-acb812ab6ff1",
+  "installation": "/installations/01a2c726-4aff-71a6-acd4-43f42aeadf24",
   "planner": "/planner",
   "teams": "/teams",
   "flows": "/flows",
   "drill": "/drill?ecosystem=Maven&name=org.apache.logging.log4j:log4j-core",
-  "notice": "/customer-notices/01a2c6bb-d698-7569-a643-e9f3a90f1116",
-  "customer": "/customers/01a2c6bb-901e-77c4-b511-916254ff2ed8/customer-view",
-  "cra": "/cra/01a2c6bc-0088-72d9-af1b-843139f76f05"
+  "notice": "/customer-notices/01a2c726-96de-76a5-8bcf-2740af93e04d",
+  "customer": "/customers/01a2c726-4ad3-73f4-81b0-21daa7ebc9c8/customer-view",
+  "cra": "/cra/01a2c726-bdf6-7512-ab06-2e835e7c37c1"
 }

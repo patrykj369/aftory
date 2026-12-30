@@ -180,6 +180,58 @@ describe('SourceDetail', () => {
     await waitFor(() => expect(c.setSourceScope).toHaveBeenCalledWith('t1', 's1', ['i1'], []));
   });
 
+  it('finds installations beyond the first page, chooses all found, and says when there are too many', async () => {
+    onTab('scope');
+    const many = Array.from({ length: 1200 }, (_, i) => ({
+      id: `i${i}`,
+      externalId: `inst-${i}`,
+      customerName: i < 30 ? 'Hospital North' : 'Other',
+      productName: 'Lab App',
+    }));
+    const paged = {
+      ...installations,
+      listInstallations: vi.fn((_t: string, _f: unknown, cursor: string | null) => {
+        const from = Number(cursor ?? 0);
+        return Promise.resolve({ items: many.slice(from, from + 200), page: { total: 1200, nextCursor: from + 200 < 1200 ? String(from + 200) : null } });
+      }),
+    } as unknown as InstallationsClient;
+    const c = detailClient(detail());
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={paged} />);
+
+    expect(await screen.findByText('Shown 20 of 1200.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose all found (1200)' }));
+    expect(screen.getByText(/^Chosen 1200\. One source covers at most 1000/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save scope' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all found (1200)' }));
+
+    fireEvent.change(screen.getByRole('searchbox', { name: /Installation, customer or product/ }), { target: { value: 'hospital' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose all found (30)' }));
+    expect(screen.getByText('Chosen 30 of at most 1000.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save scope' }));
+    await waitFor(() =>
+      expect(c.setSourceScope).toHaveBeenCalledWith(
+        't1',
+        's1',
+        many.slice(0, 30).map((i) => i.id),
+        [],
+      ),
+    );
+  });
+
+  it('asks for the servers of one installation at a time when a source covers several', async () => {
+    onTab('scope');
+    const entry = (n: number) => ({ installationId: `i${n}`, installationExternalId: `inst-${n}`, nodeId: null, nodeExternalId: null });
+    const c = detailClient(detail({ scope: [entry(1), entry(2)] }));
+    const listNodes = vi.fn().mockResolvedValue({ items: [{ id: 'n2', externalId: 'node-B', installationId: 'i2' }], page: { total: 1, nextCursor: null } });
+    wrap(<SourceDetail tenant={tenant(['administrator'])} sourceId="s1" client={c} installations={{ ...installations, listNodes }} />);
+
+    fireEvent.click(await screen.findByText('Map a server name'));
+    expect(listNodes).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Installation'), { target: { value: 'i2' } });
+    expect(await screen.findByRole('option', { name: 'node-B' })).toBeTruthy();
+    expect(listNodes.mock.calls.map((x) => x[1])).toEqual(['i2']);
+  });
+
   it('lets an administrator make a CRM source apply imports and shows how it sends the installed base', async () => {
     onTab('setup');
     const c = detailClient(detail({ source: source({ type: 'other', allowedKinds: ['installed-base'], status: 'active' }) }));

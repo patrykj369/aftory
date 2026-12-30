@@ -50,13 +50,15 @@ export interface Overview {
     state: InstallationState;
     validUntil: string;
   }[];
-  sources: {
-    id: string;
-    name: string;
-    status: string;
-    issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent' | 'quarantining' | 'degraded';
-    lastSeenAt: string | null;
-  }[] | null;
+  sources:
+    | {
+        id: string;
+        name: string;
+        status: string;
+        issue: 'not_activated' | 'suspended' | 'never_seen' | 'silent' | 'quarantining' | 'degraded';
+        lastSeenAt: string | null;
+      }[]
+    | null;
   /** Null, like the sources, for a person limited to chosen products: these belong to the whole organisation (PSCP-149). */
   jobs: { failing: number; deadLettered: number } | null;
   evaluatedAt: string;

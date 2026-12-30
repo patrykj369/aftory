@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { pageSize } from '../components/ShowMore';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState } from 'react';
 import * as fleetApi from '../api/fleet';
 import { consistencyStates, freshnessStates, installationSorts, standingStates, supportStates, updateStates } from '../api/fleet';
@@ -96,7 +98,6 @@ const keys = [
 type Filters = Partial<Record<(typeof keys)[number], string>>;
 
 /** Half as many at a time on a phone, where every installation is a card. */
-const pageSize = () => (window.matchMedia?.('(max-width: 760px)').matches ? 10 : 20);
 
 const asked = (f: Filters): FleetQuery =>
   ({
@@ -126,14 +127,8 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
-    client.listCustomers(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setCustomers(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProducts, () => undefined);
+    everyPage((c) => client.listCustomers(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setCustomers, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -288,7 +283,7 @@ export function Installations({ tenant, client = defaultClient }: { tenant: Memb
             label={t('base.customer')}
             all={t('dash.allCustomers')}
             value={filters.customerId ?? ''}
-            options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            options={customers.map((c) => ({ value: c.id, label: c.name, hint: c.externalId }))}
             onChange={(customerId) => setFilters({ customerId })}
           />
           <FilterSelect

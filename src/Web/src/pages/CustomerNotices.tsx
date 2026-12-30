@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AiTaskDetail } from '../api/ai';
 import type { AlertPriority } from '../api/alerts';
@@ -106,11 +108,11 @@ const knownProblems: [string, MessageKey][] = [
 
 function problemText(err: unknown, t: (key: MessageKey) => string): string {
   if (err instanceof ApiError) {
-    const text = [err.detail ?? '', ...Object.values(err.errors ?? {}).flat()].join(' ');
-    const known = knownProblems.find(([part]) => text.includes(part));
+    const known = knownProblems.find(([part]) => err.said.includes(part));
     if (known) return t(known[1]);
     if (err.status === 403) return t('notices.problem.forbidden');
-    if (err.status === 400 && text.trim() !== '') return text.trim();
+    const text = [err.detail ?? '', ...Object.values(err.errors ?? {}).flat()].join(' ').trim();
+    if (err.status === 400 && text !== '') return text;
     if (err.status === 409) return t('notices.problem.changed');
   }
   return t('notices.actionFailed');
@@ -274,10 +276,7 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listProducts(tenant.tenantId, false, null, controller.signal).then(
-      (p) => setProducts(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listProducts(tenant.tenantId, false, c, controller.signal, undefined, largestPage)).then(setProducts, () => undefined);
     return () => controller.abort();
   }, [client, tenant.tenantId]);
 
@@ -301,14 +300,13 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
         <div className="form-row form-row--even">
           <label className="field">
             <span>{t('notices.product')}</span>
-            <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-              <option value="">{t('base.chooseProduct')}</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PickOne
+              value={productId}
+              required
+              all={t('base.chooseProduct')}
+              options={products.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => setProductId(v)}
+            />
           </label>
           <label className="field">
             <span>{t('notices.vulnerability')}</span>

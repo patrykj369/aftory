@@ -178,6 +178,23 @@ describe('CampaignDetail', () => {
     );
   });
 
+  it('shows a large scope twenty at a time and finds one installation in it', async () => {
+    const included = Array.from({ length: 60 }, (_, i) => ({
+      exposure: row(`inst-${i}`, { installationId: `id-${i}`, customer: { ...row('x').customer, name: `Customer ${i}` } }),
+      inclusionReason: 'initial_scope' as const,
+      includedInRevision: 1,
+      includedAt: '',
+    }));
+    renderPage(['viewer'], client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations: included, newInstallations: [], tasks: [] }))) }));
+    const scope = await screen.findByRole('region', { name: 'Installations in scope' });
+    expect(within(scope).getAllByRole('row')).toHaveLength(21);
+    fireEvent.click(within(scope).getByRole('button', { name: 'Show more' }));
+    expect(within(scope).getAllByRole('row')).toHaveLength(41);
+    fireEvent.change(within(scope).getByRole('searchbox'), { target: { value: 'customer 57' } });
+    await waitFor(() => expect(within(scope).getAllByRole('row')).toHaveLength(2));
+    expect(within(scope).getByRole('link', { name: 'inst-57' })).toBeTruthy();
+  });
+
   it('shows every installation once with its state, the reason and what comes next; viewers change nothing', async () => {
     renderPage(['viewer']);
 

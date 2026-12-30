@@ -236,7 +236,7 @@ export function SecurityContactsPanel({
 
 function contactError(err: unknown, t: (key: MessageKey) => string) {
   if (err instanceof ApiError) {
-    if (err.status === 409 && (err.detail ?? '').includes('already')) return t('contacts.duplicate');
+    if (err.status === 409 && err.said.includes('already')) return t('contacts.duplicate');
     if (err.status === 409) return t('notices.problem.changed');
     if (err.status === 400) return t('contacts.invalid');
   }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { useShown } from '../components/ShowMore';
 import { useEffect, useState, type FormEvent } from 'react';
 import * as alertApi from '../api/alerts';
 import { nobodyLeft } from '../api/alerts';
@@ -143,6 +144,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
     }[filters.sort ?? ''],
     desc,
   );
+  const { shown, more } = useShown(items, JSON.stringify(filters));
 
   return (
     <>
@@ -282,7 +284,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
                 </tr>
               </thead>
               <tbody>
-                {items.map((a) => (
+                {shown.map((a) => (
                   <tr key={a.id}>
                     <td data-label={t('alerts.priority')}>
                       <PriorityTag alert={a} />
@@ -319,6 +321,7 @@ export function SecurityAlerts({ tenant, client = alertApi }: { tenant: Membersh
             </table>
           </div>
         )}
+        {more}
       </section>
     </>
   );

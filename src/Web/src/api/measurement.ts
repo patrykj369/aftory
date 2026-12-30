@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one-off measurement of a server (PSCP-164, docs/39): the files to download and the result sent back. The result goes
 // to the ordinary ingest with the token of a source, exactly as aftory-emit sends it: the server decides what it is worth.
-import { api, ApiError } from './client';
+import { api, refusal } from './client';
 import type { ObservationValidation, QuarantineReason } from './sources';
 
 export type MeasurementPlatform = 'win-x64' | 'win-x86' | 'linux-x64';
@@ -38,7 +38,7 @@ export async function sendMeasurement(token: string, measurement: string): Promi
   });
   if (!response.ok) {
     const problem = (await response.json().catch(() => ({}))) as { detail?: string; errors?: Record<string, string[]> };
-    throw new ApiError(response.status, problem.detail, problem.errors);
+    throw await refusal(response.status, problem.detail, problem.errors);
   }
   return (await response.json()) as MeasurementReceipt;
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage, largestPage } from '../api/everyPage';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
@@ -309,8 +310,8 @@ function PolicyEditor({
 
   useEffect(() => {
     const controller = new AbortController();
-    client.listInstallations(tenant.tenantId, { productId }, null, controller.signal).then(
-      (p) => setInstallations(p.items),
+    everyPage((c) => client.listInstallations(tenant.tenantId, { productId, limit: largestPage }, c, controller.signal)).then(
+      setInstallations,
       () => undefined,
     );
     return () => controller.abort();

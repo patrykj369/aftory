@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { everyPage } from '../api/everyPage';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import * as fleetApi from '../api/fleet';
@@ -113,10 +114,7 @@ export function InstallationDetail({
       (value) => setInstallation({ kind: 'ready', value }),
       (e: unknown) => !signal.aborted && setInstallation({ kind: e instanceof ApiError && e.status === 404 ? 'missing' : 'failed' }),
     );
-    client.listNodes(tenant.tenantId, installationId, null, signal).then(
-      (p) => setNodes(p.items),
-      () => undefined,
-    );
+    everyPage((c) => client.listNodes(tenant.tenantId, installationId, c, signal)).then(setNodes, () => undefined);
     client.listNodeEvidence(tenant.tenantId, installationId, signal).then(
       (items) => setEvidence(new Map(items.map((e) => [e.nodeId, e]))),
       () => undefined,

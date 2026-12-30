@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { Pick as PickOne } from '../components/PickField';
+import { everyPage, largestPage } from '../api/everyPage';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { alertPriorities, type AlertAudience, type AlertPriority } from '../api/alerts';
 import { ApiError } from '../api/client';
@@ -105,7 +107,7 @@ export function Flows({ tenant, client = defaultClient }: { tenant: Membership; 
     Promise.all([
       client.listFlows(tenant.tenantId, s),
       client.listMembers(tenant.tenantId, s),
-      client.listProducts(tenant.tenantId, false, null, s),
+      everyPage((c) => client.listProducts(tenant.tenantId, false, c, s, undefined, largestPage)),
       client.listTeams(tenant.tenantId, s),
       canEdit ? client.listWebhooks(tenant.tenantId, s) : null,
     ]).then(
@@ -117,7 +119,7 @@ export function Flows({ tenant, client = defaultClient }: { tenant: Membership; 
             triggers: flows.triggers,
             maxFlows: flows.maxFlows,
             members: members.filter((m) => m.status === 'active'),
-            products: products.items.map((p) => ({ id: p.id, name: p.name })),
+            products: products.map((p) => ({ id: p.id, name: p.name })),
             teams: teams.items.map((x) => ({ id: x.id, name: x.name })),
             webhooks: webhooks?.items.map((x) => ({ id: x.id, name: x.name })) ?? null,
           },
@@ -404,14 +406,7 @@ function FlowForm({
     ) : (
       <label className="field field--narrow">
         <span>{t(label)}</span>
-        <select value={value ?? ''} onChange={(e) => change(e.target.value)} required>
-          <option value="">{t('flows.choose')}</option>
-          {from.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
+        <PickOne value={value ?? ''} required all={t('flows.choose')} options={from.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => change(v)} />
       </label>
     );
   const checks = (legend: MessageKey, from: Named[], key: 'productIds' | 'teamIds') =>
