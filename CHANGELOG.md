@@ -11,6 +11,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### en
 
+- Large screens: the content now stands in the middle and is wider, instead of keeping to the left with the rest of the screen empty.
 - Choosing one of many: where there are more than 50 customers, products or installations, the field now searches as you type. Before, such lists ended at the first 50 without saying so.
 - The scope of a data source: search, choose everything found at once, and see how many you have chosen. One source covers at most 1000 installations and servers.
 - Long lists open at once: the installations of a campaign and the alerts show 20 at a time, and a campaign can be searched by installation or customer.
@@ -70,6 +71,7 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 
 ### pl
 
+- Duże ekrany: treść stoi na środku i jest szersza. Wcześniej trzymała się lewej strony, a reszta ekranu była pusta.
 - Wybór z wielu: gdy klientów, produktów albo instalacji jest ponad 50, pole szuka w trakcie pisania. Wcześniej takie listy kończyły się na pierwszych 50 i nic o tym nie mówiły.
 - Zakres źródła danych: można szukać, zaznaczyć naraz wszystko, co znaleziono, i widać, ile wybrano. Jedno źródło obejmuje najwyżej 1000 instalacji i serwerów.
 - Długie listy otwierają się od razu: instalacje kampanii i alerty widać po 20, a w kampanii można szukać po instalacji albo kliencie.

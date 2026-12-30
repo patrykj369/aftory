@@ -54,6 +54,8 @@
   --radius-s: 8px;
   --radius-m: 12px;
   --sidebar-w: 232px;
+  /* Widest the content gets, padding included; on wider screens it stands in the middle (docs/63 §19). */
+  --content-max: 1760px;
   color-scheme: light dark;
 }
 :root[data-theme='light'] {
@@ -401,7 +403,8 @@ input[type='time']:focus-within {
   justify-content: space-between;
   gap: 16px;
   min-height: 56px;
-  padding: 8px 32px;
+  /* The bar runs across the window, its contents keep the edges of the content below. */
+  padding: 8px max(32px, calc((100% - var(--content-max)) / 2 + 32px));
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   position: sticky;
@@ -548,7 +551,8 @@ input[type='time']:focus-within {
   gap: 24px;
   align-content: start;
   width: 100%;
-  max-width: 1440px;
+  max-width: var(--content-max);
+  margin-inline: auto;
 }
 .main:focus {
   outline: none;

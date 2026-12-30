@@ -53,8 +53,7 @@ Bez stałych cykli wydań: funkcje powstają po kolei, każda jako osobne zadani
 
 | ID | P | Zadanie | Zależności | AC / wymagania |
 |---|---|---|---|---|
-| PSCP-172 | P1 | Poprawki po audycie wizualnym i UX: stan znanych podatności na liście instalacji, klienci w alertach i ich kolejność, liczby na Przeglądzie, jeden planer luk, pytanie przed usunięciem, dodawanie w nagłówku, tabele na laptopie, krótsze ekrany na telefonie | 171, 139, 143, 149 | Polecenie właściciela, 2026-12-30: „popraw wszystkie wykryte problemy”. [docs/113](docs/113_KNOWN_VULNERABILITIES.md), [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §17, [docs/99](docs/99_GAP_PLANNER.md), T-STAND-01, T-STAND-02. Otwarte: akceptacja PR |
-| PSCP-173 | P1 | Poprawki po poszerzonym audycie: wybór z ponad 50 klientów, produktów i instalacji z szukaniem, zakres źródła z limitem, długie listy po 20, polskie powody odmowy z serwera, kanały alertów bez adresu, menu osoby bez organizacji | 172 | Polecenie właściciela, 2026-12-30: „Popraw wszystko”. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §18, [docs/25](docs/25_EVIDENCE_SOURCES.md), T-LIST-01, T-LIST-02. Otwarte: akceptacja PR |
+| PSCP-174 | P1 | Układ na szerokim ekranie: treść na środku, do 1760 px, górny pasek w tych samych krawędziach | 173 | Uwaga właściciela, 2026-12-30, ze zrzutem okna 3432 px: „jakoś dziwnie to wygląda na dużym ekranie”. [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §19. Otwarte: akceptacja PR |
 
 
 Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-12-15). Sekcja P1 funkcji jest zamknięta (PSCP-064 w DONE, 2026-12-16). 2026-12-17 właściciel wybrał PSCP-070/071 (design system w aplikacji, docs/63); etap 1 scalony (PR #66), etapy 2–4 w PR #67; oba wiersze są w DONE_TASKS.md.
