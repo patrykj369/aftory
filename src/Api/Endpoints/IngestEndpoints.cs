@@ -24,11 +24,14 @@ internal sealed class IngestRateLimiter(IngestOptions options) : IDisposable
         RateLimitPartition.GetTokenBucketLimiter(source, _ => new TokenBucketRateLimiterOptions
         {
             TokenLimit = Math.Max(1, options.EventsPerMinute),
-            TokensPerPeriod = Math.Max(1, options.EventsPerMinute / 60),
-            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            TokensPerPeriod = PerPeriod(options),
+            // A limit below 60 gives one event back every few seconds; one a second would let 60 a minute through.
+            ReplenishmentPeriod = TimeSpan.FromMinutes((double)PerPeriod(options) / Math.Max(1, options.EventsPerMinute)),
             QueueLimit = 0,
             AutoReplenishment = true,
         }));
+
+    private static int PerPeriod(IngestOptions options) => Math.Max(1, options.EventsPerMinute / 60);
 
     /// <summary>Null when the event may go ahead; otherwise how long to wait.</summary>
     public TimeSpan? TryAcquire(Guid sourceId)
