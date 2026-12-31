@@ -50,10 +50,11 @@ export const menuGroups: MenuGroup[] = [
       {
         key: 'nav.vulnerabilities',
         href: '/vulnerabilities',
-        prefixes: ['/evidence/'],
+        prefixes: ['/evidence/', '/known-issues/'],
         icon: 'vulnerabilities',
         tabs: [
           { key: 'nav.tab.vulnerabilities', href: '/vulnerabilities' },
+          { key: 'nav.knownIssues', href: '/known-issues' },
           { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
         ],
       },

@@ -31,6 +31,7 @@ import { InstallationLifecyclePanel, type LifecycleClient } from '../components/
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { MissingData } from '../components/MissingData';
 import { StandingPanel } from '../components/Standing';
+import { InstallationIssuesPanel } from '../components/KnownIssuePanels';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
@@ -64,7 +65,7 @@ const defaultClient: Api = { ...baseApi, listReleases: productsApi.listReleases 
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
-const tabs = ['servers', 'updates', 'history'] as const;
+const tabs = ['servers', 'issues', 'updates', 'history'] as const;
 type Tab = (typeof tabs)[number];
 
 /** Value for a datetime-local input, in the browser's time zone. */
@@ -305,6 +306,8 @@ export function InstallationDetail({
           {!decommissioned && <ExposurePanel tenant={tenant} installationId={i.id} client={client} />}
         </>
       )}
+
+      {tab === 'issues' && <InstallationIssuesPanel tenant={tenant} installationId={i.id} />}
 
       {tab === 'updates' &&
         (decommissioned ? (

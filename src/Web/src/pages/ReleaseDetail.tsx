@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
+import { ReleaseIssuesPanel } from '../components/KnownIssuePanels';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
@@ -22,7 +23,7 @@ type Api = Pick<typeof productsApi, 'getRelease' | 'getProduct'>;
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; release: Release; product: Product | null };
 
 /** One immutable release: identity, digest and every artifact with its MVID (FR-011). */
-const tabs = ['vulnerabilities', 'sbom', 'vex', 'files'] as const;
+const tabs = ['vulnerabilities', 'issues', 'sbom', 'vex', 'files'] as const;
 type Tab = (typeof tabs)[number];
 
 export function ReleaseDetail({
@@ -135,6 +136,8 @@ export function ReleaseDetail({
           <FindingsPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={findingsClient} />
         </>
       )}
+
+      {tab === 'issues' && <ReleaseIssuesPanel tenant={tenant} releaseId={r.id} />}
 
       {tab === 'sbom' && <SbomPanel tenant={tenant} releaseId={r.id} canImport={canEditRegistry(tenant)} onImported={imported} client={sbomClient} />}
 

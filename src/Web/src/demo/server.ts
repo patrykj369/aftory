@@ -193,6 +193,15 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         })),
       ],
       [
+        'known_issue',
+        all('known-issues')
+          .map((i) => i.issue as Item)
+          .map((i) => {
+            const title = (i.content as { title: string }).title;
+            return { id: i.id, title, context: [i.externalId, nameIn(i.product)], by: [i.externalId] };
+          }),
+      ],
+      [
         'installation',
         all('installations?includeDecommissioned=true').map((i) => ({
           id: i.id,
@@ -208,7 +217,10 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         'campaign',
         all('campaigns')
           .map((c) => c.campaign as Item)
-          .map((c) => ({ id: c.id, title: c.title, context: [c.vulnerabilityId, c.productName], by: [c.vulnerabilityId] })),
+          .map((c) => {
+            const about = (c.subject as { identifier: string }).identifier;
+            return { id: c.id, title: c.title, context: [about, c.productName], by: [about] };
+          }),
       ],
     ];
     const groups = kinds.flatMap(([kind, records]) => {

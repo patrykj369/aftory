@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Membership } from '../api/identity';
 import * as noticeApi from '../api/notices';
 import type { CustomerNoticeSummary } from '../api/notices';
+import type { SubjectRef } from '../api/knownIssues';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate } from '../router';
@@ -11,21 +12,22 @@ import { hasAnyRole } from '../session/SessionProvider';
 export type NoticeLinkClient = Pick<typeof noticeApi, 'listNotices' | 'createNotice'>;
 
 /**
- * The customer notice of one product and vulnerability (PSCP-092), from an alert or a campaign: a link to it, or a way
+ * The customer notice of one product and vulnerability or known issue (PSCP-092), from an alert or a campaign: a link to it, or a way
  * to start one as a draft. Starting one sends nothing.
  */
 export function CustomerNoticeLink({
   tenant,
   productId,
-  vulnerabilityId,
+  subject,
   client = noticeApi,
 }: {
   tenant: Membership;
   productId: string;
-  vulnerabilityId: string;
+  subject: SubjectRef;
   client?: NoticeLinkClient;
 }) {
   const { t } = useI18n();
+  const { kind, id, identifier } = subject;
   const [found, setFound] = useState<CustomerNoticeSummary | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -34,18 +36,26 @@ export function CustomerNoticeLink({
   useEffect(() => {
     const controller = new AbortController();
     client.listNotices(tenant.tenantId, [], controller.signal).then(
-      (r) => setFound(r.items.find((i) => i.notice.productId === productId && i.notice.vulnerabilityId === vulnerabilityId) ?? null),
+      (r) =>
+        setFound(
+          r.items.find(
+            (i) =>
+              i.notice.productId === productId &&
+              i.notice.subject.kind === kind &&
+              (kind === 'known_issue' ? i.notice.subject.id === id : i.notice.subject.identifier === identifier),
+          ) ?? null,
+        ),
       () => !controller.signal.aborted && setFound(undefined),
     );
     return () => controller.abort();
-  }, [client, tenant.tenantId, productId, vulnerabilityId]);
+  }, [client, tenant.tenantId, productId, kind, id, identifier]);
 
   if (found === undefined) return null;
 
   const start = () => {
     setBusy(true);
     setFailed(false);
-    client.createNotice(tenant.tenantId, productId, vulnerabilityId).then(
+    client.createNotice(tenant.tenantId, productId, kind === 'known_issue' ? { knownIssueId: id } : { vulnerabilityId: identifier }).then(
       (d) => navigate(`/customer-notices/${d.notice.id}`),
       () => {
         setBusy(false);

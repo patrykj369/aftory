@@ -29,6 +29,9 @@ import { Cra, CraCaseDetail } from './pages/Cra';
 import { FleetReports } from './pages/FleetReports';
 import { Guide } from './pages/Guide';
 import { InstallationDetail } from './pages/InstallationDetail';
+import { AddKnownIssue } from './pages/AddKnownIssue';
+import { KnownIssuePage } from './pages/KnownIssueDetail';
+import { KnownIssues } from './pages/KnownIssues';
 import { InstallationImport } from './pages/InstallationImport';
 import { Installations } from './pages/Installations';
 import { LicensePage } from './pages/License';
@@ -111,6 +114,7 @@ export function App() {
   const customerViewId = /^\/customers\/([0-9a-f-]{36})\/customer-view$/i.exec(path)?.[1];
   const installationId = /^\/installations\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const sourceId = /^\/integrations\/sources\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const knownIssueId = /^\/known-issues\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const evidenceId = /^\/evidence\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const campaignId = /^\/campaigns\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const craCaseId = /^\/cra\/([0-9a-f-]{36})$/i.exec(path)?.[1];
@@ -143,6 +147,9 @@ export function App() {
   else if (path === '/fleet') page = <Moved to={`/installations${currentSearch()}`} />;
   else if (path === '/fleet/reports') page = <FleetReports key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/vulnerabilities') page = <Vulnerabilities key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/known-issues') page = <KnownIssues key={tenant.tenantId} tenant={tenant} />;
+  else if (path === '/known-issues/new') page = <AddKnownIssue key={tenant.tenantId} tenant={tenant} />;
+  else if (knownIssueId) page = <KnownIssuePage key={`${tenant.tenantId}:${knownIssueId}`} tenant={tenant} issueId={knownIssueId} />;
   else if (evidenceId) page = <Evidence key={`${tenant.tenantId}:${evidenceId}`} tenant={tenant} evidenceId={evidenceId} />;
   else if (path === '/planner') page = <GapPlannerPage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/teams') page = <Teams key={tenant.tenantId} tenant={tenant} userId={me.user.id} />;

@@ -16,7 +16,10 @@ import { stateTag } from '../components/Exposure';
 import { LibraryUseLine } from '../components/LibraryUse';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
+import type { SubjectRef } from '../api/knownIssues';
+import { subjectWords } from '../components/subjectWords';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
+import { SubjectLink } from '../components/SubjectField';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Tabs } from '../components/Tabs';
@@ -142,6 +145,7 @@ export function CampaignDetail({
   const openTasks = detail.tasks.filter((x) => !finalTaskStatuses.includes(x.status)).length;
   const inForce = detail.exceptions.filter((x) => x.inForce);
   const exceptionEnds = new Map(inForce.map((x) => [x.installationId, x.expiresAt]));
+  const words = subjectWords(c.subject.kind, t);
   const nextOf = (r: ExposureRow) => {
     const until = exceptionEnds.get(r.installationId);
     if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
@@ -213,10 +217,7 @@ export function CampaignDetail({
             </span>
           </p>
           <p className="hint">
-            <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="mono">
-              {c.vulnerabilityId}
-            </Link>{' '}
-            · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
+            <SubjectLink subject={c.subject} /> · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
           </p>
         </div>
         <ClosureAction tenant={tenant} detail={detail} open={panel === 'closure'} onOpen={() => toggle('closure')} />
@@ -267,6 +268,7 @@ export function CampaignDetail({
               <h2 id="campaign-new">{t('campaign.new.title')}</h2>
               <p>{t('campaign.new.lead').replace('{count}', String(detail.newInstallations.length))}</p>
               <ScopeTable
+                subject={c.subject.kind}
                 rows={detail.newInstallations}
                 canEdit={canEdit}
                 busy={busy}
@@ -288,7 +290,7 @@ export function CampaignDetail({
                   onClick={() => setGroup(g)}
                 >
                   <span className="count-filter__n">{g === 'all' ? detail.installations.length : count(g)}</span>
-                  {t(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
+                  {words(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
                 </button>
               ))}
             </div>
@@ -296,6 +298,7 @@ export function CampaignDetail({
               <p className="hint">{t('campaign.noScope')}</p>
             ) : (
               <ScopeTable
+                subject={c.subject.kind}
                 listKey={group}
                 rows={groupOrder
                   .filter((g) => group === 'all' || group === g)
@@ -321,7 +324,9 @@ export function CampaignDetail({
                         <Link href={`/installations/${x.installationId}`} className="mono">
                           {x.installationExternalId}
                         </Link>
-                        <span className="observation__sub">{x.reason}</span>
+                        <span className="observation__sub">
+                          {x.reason && excludedReasons.has(x.reason) ? t(`campaign.excluded.${x.reason}` as MessageKey) : x.reason}
+                        </span>
                         <span className="hint observation__sub">{t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}</span>
                       </span>
                       {canEdit && (
@@ -396,7 +401,7 @@ export function CampaignDetail({
 
       {tab === 'communication' && (
         <>
-          <CustomerNoticeLink tenant={tenant} productId={c.productId} vulnerabilityId={c.vulnerabilityId} />
+          <CustomerNoticeLink tenant={tenant} productId={c.productId} subject={c.subject} />
           <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
         </>
       )}
@@ -457,7 +462,11 @@ function TargetRelease({
   );
 }
 
+/** Written by Aftory and not by a person: a condition of a known issue that is not met there. */
+const excludedReasons = new Set(['condition_not_met', 'condition_no_longer_excludes']);
+
 function ScopeTable({
+  subject,
   rows,
   listKey,
   next,
@@ -468,6 +477,7 @@ function ScopeTable({
   onInclude,
   onExclude,
 }: {
+  subject: SubjectRef['kind'];
   rows: ExposureRow[];
   /** Another list, such as another state, starts from its first rows. */
   listKey?: string;
@@ -483,6 +493,7 @@ function ScopeTable({
   onExclude: (installationId: string, reason: string) => Promise<boolean>;
 }) {
   const { t, formatDateTime } = useI18n();
+  const words = subjectWords(subject, t);
   const [excluding, setExcluding] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [q, setQ] = useState('');
@@ -535,10 +546,12 @@ function ScopeTable({
                     {groupOf(r.state) === 'undecided' ? (
                       <span className="tag tag--review tag--flush">{t('impact.undecided')}</span>
                     ) : (
-                      <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                      <span className={`${subject === 'known_issue' && r.state === 'affected' ? 'tag tag--fault' : stateTag(r.state)} tag--flush`}>
+                        {words(`exposure.state.${r.state}` as MessageKey)}
+                      </span>
                     )}
                     {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
-                    <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
+                    <span className="observation__sub">{words(`exposure.reason.${r.reason}` as MessageKey)}</span>
                     {/* Only where it helps to choose whom to call first. */}
                     {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} />}
                   </td>

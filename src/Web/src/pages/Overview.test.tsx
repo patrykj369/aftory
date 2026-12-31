@@ -67,6 +67,7 @@ describe('Overview', () => {
           status: 'verified_closed',
           productName: 'Lab App',
           vulnerabilityId: 'CVE-2021-44228',
+          subject: { kind: 'vulnerability', id: 'v1', identifier: 'CVE-2021-44228', title: null },
           installations: 3,
           totals: { affected: 1, fixed: 1, partial: 1 },
           blocking: 2,
@@ -80,10 +81,12 @@ describe('Overview', () => {
       truncated: false,
       closedCampaigns: 4,
       totals: { affected: 1, fixed: 1, partial: 1 },
+      issueReviews: [],
       expiring: [
         {
           campaignId: 'c1',
           vulnerabilityId: 'CVE-2021-44228',
+          subject: { kind: 'vulnerability', id: 'v1', identifier: 'CVE-2021-44228', title: null },
           installationId: 'i1',
           installationExternalId: 'north-prod',
           customerName: 'North',
@@ -135,6 +138,7 @@ describe('Overview', () => {
     const quiet = {
       campaigns: [],
       sources: [],
+      issueReviews: [],
       expiring: [],
       totals: {},
       closedCampaigns: 1,
@@ -189,6 +193,7 @@ describe('Overview', () => {
     const quiet = {
       campaigns: [],
       sources: [],
+      issueReviews: [],
       expiring: [],
       totals: {},
       closedCampaigns: 0,
@@ -262,6 +267,7 @@ describe('Overview', () => {
     const quiet = {
       campaigns: [],
       sources: [],
+      issueReviews: [],
       expiring: [],
       totals: {},
       closedCampaigns: 2,

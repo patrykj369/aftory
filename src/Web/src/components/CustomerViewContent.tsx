@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import type { CustomerView, Impact, ImpactRow, ViewFile, ViewRelease } from '../api/customerView';
+import type { CustomerView, Impact, ImpactRow, IssueStanding, ViewFile, ViewKnownIssue, ViewRelease } from '../api/customerView';
 import { useI18n } from '../i18n/core';
 import type { MessageKey } from '../i18n/messages';
 
@@ -49,6 +49,75 @@ function ImpactList({ rows }: { rows: ImpactRow[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+const standingTag: Record<IssueStanding, string> = {
+  release_with_fault: 'tag tag--flush tag--fault',
+  may_occur: 'tag tag--flush tag--review',
+  not_confirmed: 'tag tag--flush tag--unknown',
+  release_with_fix: 'tag tag--flush tag--verified',
+  release_without_fault: 'tag tag--flush tag--verified',
+  conditions_not_met: 'tag tag--flush tag--info',
+};
+const standings = Object.keys(standingTag) as IssueStanding[];
+
+/** Faults the customer was told about (docs/114 §8): apart from security notices, in the words they were sent with. */
+function KnownIssuesSection({ view, issues }: { view: CustomerView; issues: ViewKnownIssue[] }) {
+  const { t, locale, formatDate } = useI18n();
+  return (
+    <section className="panel" aria-labelledby="cview-issues">
+      <h2 id="cview-issues">
+        {t('cview.issues')}
+        <span className="count">{issues.length}</span>
+      </h2>
+      <p className="hint">{t('cview.issuesLead').replace('{organisation}', view.organisation)}</p>
+      {issues.map((n) => (
+        <details key={`${n.product}:${n.number}`} className="cview__notice">
+          <summary>
+            <span className="cview__notice-title">{n[locale].subject}</span>
+            <span className="cview__notice-tags">
+              {standings
+                .map((s) => ({ s, count: n.installations.filter((i) => i.standing === s).length }))
+                .filter((x) => x.count > 0)
+                .map(({ s, count }) => (
+                  <span key={s} className={standingTag[s]}>
+                    {t(`cview.issue.${s}` as MessageKey)}
+                    {n.installations.length > 1 && `: ${count}`}
+                  </span>
+                ))}
+            </span>
+            <span className="hint">
+              {n.product}, <span className="mono">{n.number}</span>, {t(n.followUp ? 'cview.updated' : 'cview.sent')}{' '}
+              <time dateTime={n.sentAt}>{formatDate(new Date(n.sentAt))}</time>
+            </span>
+          </summary>
+          <div className="cview__notice-body">
+            {n.installations.length > 0 && (
+              <div>
+                <h4>{t('cview.now')}</h4>
+                <ul className="plain-list cview__impacts">
+                  {n.installations.map((i) => (
+                    <li key={i.installationExternalId}>
+                      <span className="mono">{i.installationExternalId}</span>
+                      <span className={standingTag[i.standing]}>{t(`cview.issue.${i.standing}` as MessageKey)}</span>
+                      {i.standing !== 'not_confirmed' && i.validUntil && (
+                        <span className="hint">{t('cview.evidenceUntil').replace('{date}', formatDate(new Date(i.validUntil)))}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div>
+              <h4>{t('cview.text')}</h4>
+              <p className="cview__text">{n[locale].body}</p>
+            </div>
+          </div>
+        </details>
+      ))}
+      <p className="hint">{t('cview.issueHint')}</p>
+    </section>
   );
 }
 
@@ -142,6 +211,8 @@ export function CustomerViewContent({
         ))}
         {messages.length > 0 && <p className="hint">{t('cview.impactHint')}</p>}
       </section>
+
+      {view.knownIssues && view.knownIssues.length > 0 && <KnownIssuesSection view={view} issues={view.knownIssues} />}
 
       <section className="panel" aria-labelledby="cview-installations">
         <h2 id="cview-installations">

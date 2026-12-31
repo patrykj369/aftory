@@ -25,6 +25,7 @@ const campaign = (over: Partial<Campaign> = {}): Campaign => ({
   productId: 'p1',
   productName: 'Lab App',
   vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
+  subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'GHSA-5crp-9r3c-p9vr', title: null },
   title: 'GHSA-5crp-9r3c-p9vr in Lab App',
   ownerRef: 'security-lead',
   targetReleaseId: null,
@@ -88,12 +89,14 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
       inclusionReason: 'initial_scope',
       includedInRevision: 1,
       includedAt: '',
+      targetRelease: null,
     },
     {
       exposure: row('inst-2'),
       inclusionReason: 'added_by_user',
       includedInRevision: 2,
       includedAt: '',
+      targetRelease: null,
     },
   ],
   excluded: [
@@ -184,6 +187,7 @@ describe('CampaignDetail', () => {
       inclusionReason: 'initial_scope' as const,
       includedInRevision: 1,
       includedAt: '',
+      targetRelease: null,
     }));
     renderPage(['viewer'], client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations: included, newInstallations: [], tasks: [] }))) }));
     const scope = await screen.findByRole('region', { name: 'Installations in scope' });
@@ -224,7 +228,13 @@ describe('CampaignDetail', () => {
 
   it('names the installations where the library was seen loaded, and says nothing on the others (PSCP-166)', async () => {
     const use = (state: 'loaded' | 'not_seen', reason: string) => ({ state, reason, watchedDays: 9, seenAt: '2026-12-01T10:00:00Z', observationId: 'o-1' });
-    const scoped = (exposure: ExposureRow) => ({ exposure, inclusionReason: 'initial_scope' as const, includedInRevision: 1, includedAt: '' });
+    const scoped = (exposure: ExposureRow) => ({
+      exposure,
+      inclusionReason: 'initial_scope' as const,
+      includedInRevision: 1,
+      includedAt: '',
+      targetRelease: null,
+    });
     const installations = [
       scoped(row('inst-1', { state: 'affected', reason: 'node_affected', libraryUse: use('loaded', 'seen_loaded') })),
       scoped(row('inst-2', { state: 'affected', reason: 'node_affected', libraryUse: use('not_seen', 'not_seen_loaded') })),

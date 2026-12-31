@@ -23,7 +23,7 @@ const unit = (over: Partial<ClosureUnit> = {}): ClosureUnit => ({
 
 const detail = (over: Partial<Detail> = {}): Detail =>
   ({
-    campaign: { id: 'c1', status: 'open', scopeRevision: 1 },
+    campaign: { id: 'c1', status: 'open', scopeRevision: 1, subject: { kind: 'vulnerability' } },
     installations: [
       { exposure: { installationId: 'i1', installationExternalId: 'north-prod' } },
       { exposure: { installationId: 'i2', installationExternalId: 'south-prod' } },
@@ -106,7 +106,7 @@ describe('closing a campaign', () => {
       ),
     });
     const closed = detail({
-      campaign: { id: 'c1', status: 'verified_closed', scopeRevision: 1 } as Detail['campaign'],
+      campaign: { id: 'c1', status: 'verified_closed', scopeRevision: 1, subject: { kind: 'vulnerability' } } as Detail['campaign'],
       closure: { result: null, reviewRequired: true, verified: 0, excepted: 0, blocking: [unit()], newInstallationIds: [] },
     });
     wrap(<ClosureAction tenant={tenant(['operator'])} detail={closed} open={false} onOpen={vi.fn()} />);

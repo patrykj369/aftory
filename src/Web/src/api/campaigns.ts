@@ -4,6 +4,7 @@ import { api } from './client';
 import type { ExploitSources, Exploitation } from './exploitData';
 import type { ExposureRow } from './impact';
 import type { InstallationState } from './installedBase';
+import type { SubjectRef } from './knownIssues';
 
 export type CampaignStatus = 'open' | 'verified_closed' | 'closed_with_exceptions' | 'closed_without_scope' | 'reopened';
 export type TaskType = 'analysis' | 'contact' | 'update' | 'verification';
@@ -16,7 +17,10 @@ export interface Campaign {
   id: string;
   productId: string;
   productName: string;
-  vulnerabilityId: string;
+  /** A vulnerability or a known issue of the product (docs/114 §6). */
+  subject: SubjectRef;
+  /** Null when the campaign is about a known issue. */
+  vulnerabilityId: string | null;
   title: string;
   ownerRef: string;
   targetReleaseId: string | null;
@@ -67,6 +71,8 @@ export interface ScopeRow {
   inclusionReason: 'initial_scope' | 'added_by_user';
   includedInRevision: number;
   includedAt: string;
+  /** Where this installation goes, when that is not the target of the campaign (docs/116 §7). */
+  targetRelease: { id: string; externalId: string; versionLabel: string } | null;
 }
 
 export interface CampaignDetail {
@@ -146,7 +152,9 @@ export interface StatusEvent {
 
 export interface CampaignInput {
   productId: string;
-  vulnerabilityId: string;
+  /** One of the two. */
+  vulnerabilityId?: string;
+  knownIssueId?: string;
   ownerRef: string;
   title?: string;
   dueAt?: string;
@@ -180,6 +188,10 @@ export const changeScope = (
     tenantId,
     body: { scopeRevision, installationIds, ...(reason ? { reason } : {}) },
   });
+
+/** Where chosen installations go, when that is not the target of the campaign; "" returns them to it. */
+export const setInstallationTargets = (tenantId: string, campaignId: string, installationIds: string[], targetReleaseId: string) =>
+  api<CampaignDetail>(`/campaigns/${enc(campaignId)}/scope/target`, { method: 'POST', tenantId, body: { installationIds, targetReleaseId } });
 
 export const createTask = (tenantId: string, campaignId: string, input: { type: TaskType; title: string; installationId?: string; ownerRef?: string }) =>
   api<CampaignTask>(`/campaigns/${enc(campaignId)}/tasks`, { method: 'POST', tenantId, body: input });

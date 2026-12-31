@@ -22,6 +22,7 @@ export const shortcuts: { key: MessageKey; href: string }[] = [
 
 const address: Record<RecordKind, (r: FoundRecord) => string> = {
   vulnerability: (r) => `/vulnerabilities?vulnerabilityId=${encodeURIComponent(r.id)}`,
+  known_issue: (r) => `/known-issues/${r.id}`,
   installation: (r) => `/installations/${r.id}`,
   customer: (r) => `/customers/${r.id}`,
   product: (r) => `/products/${r.id}`,
@@ -32,6 +33,7 @@ const address: Record<RecordKind, (r: FoundRecord) => string> = {
 /** Where all matches of a kind are listed, when that list can be searched for the same text. */
 const list: Partial<Record<RecordKind, string>> = {
   vulnerability: '/vulnerabilities',
+  known_issue: '/known-issues',
   installation: '/installations',
   customer: '/customers',
   product: '/products',

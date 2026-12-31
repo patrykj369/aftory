@@ -3,12 +3,16 @@
 // except those of the customer's own page, which must not carry the rest of the product along.
 
 import { customerView } from './customerView';
+import { environment } from './environment';
+import { knownIssues } from './knownIssues';
 import type { Locale } from './core';
 
 export { locales, type Locale } from './core';
 
 const en = {
   ...customerView.en,
+  ...environment.en,
+  ...knownIssues.en,
   'guide.button': 'Guide',
   'guide.title': 'Guide',
   'guide.lead': 'Step-by-step instructions that lead you through the real screens. You see the ones your role can carry out.',
@@ -4669,6 +4673,8 @@ export type MessageKey = keyof typeof en;
 
 const pl: Record<MessageKey, string> = {
   ...customerView.pl,
+  ...environment.pl,
+  ...knownIssues.pl,
   'guide.button': 'Instrukcja',
   'guide.title': 'Instrukcja',
   'guide.lead': 'Instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany. Widzisz te, które możesz wykonać w swojej roli.',

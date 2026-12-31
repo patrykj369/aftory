@@ -22,6 +22,7 @@ const notice = (over: Partial<CustomerNoticeDetail['notice']> = {}): CustomerNot
   productId: 'p1',
   productName: 'Billing',
   vulnerabilityId: 'CVE-2026-0001',
+  subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'CVE-2026-0001', title: null },
   advisoryId: null,
   campaignId: null,
   state: 'in_review',

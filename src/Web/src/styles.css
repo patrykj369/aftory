@@ -878,6 +878,7 @@ a.button-secondary {
 }
 .metric--review .metric__value,
 .metric--review .metric__value a,
+.count-filter--fault:not(.is-zero) .count-filter__n,
 .count-filter--undecided:not(.is-zero) .count-filter__n {
   color: var(--review-text);
 }
@@ -1225,6 +1226,7 @@ td > .tag:first-child {
 }
 .tag--verified,
 .tag--affected,
+.tag--fault,
 .tag--review,
 .tag--unknown,
 .tag--info {
@@ -1232,6 +1234,7 @@ td > .tag:first-child {
 }
 .tag--verified::before,
 .tag--affected::before,
+.tag--fault::before,
 .tag--review::before,
 .tag--unknown::before,
 .tag--info::before,
@@ -1248,7 +1251,8 @@ td > .tag:first-child {
 .status-ok {
   --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.4l2.8 2.8L16.2 9.8'/%3E%3C/svg%3E");
 }
-.tag--affected {
+.tag--affected,
+.tag--fault {
   --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.6 2.6 19.8h18.8z'/%3E%3Cpath d='M12 9.8v4.4M12 17.1v.1'/%3E%3C/svg%3E");
 }
 .tag--review,
@@ -1273,6 +1277,13 @@ td > .tag:first-child {
   border-color: var(--critical);
   background: var(--critical);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 24%, transparent);
+  font-weight: 600;
+}
+/* A fault of the product (docs/114): it needs work, but red stays for vulnerable and overdue. */
+.tag--fault {
+  color: var(--review-text);
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 18%, transparent);
   font-weight: 600;
 }
 .tag--review {
@@ -1960,6 +1971,11 @@ button.tile[aria-pressed='true'] {
 .sev--low {
   border-color: var(--border);
   color: var(--muted);
+}
+.sev--fault {
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 18%, transparent);
+  color: var(--review-text);
 }
 .sev--unknown {
   border: 1px dashed var(--muted);
@@ -5250,4 +5266,28 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
 .pick > input {
   padding-right: 28px;
   text-overflow: ellipsis;
+}
+
+/* Known issues (docs/114). Four counts in one cell of a list. */
+.issue-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.issue-counts .count-filter__n {
+  font-size: 15px;
+  line-height: 20px;
+}
+.fault-text {
+  margin: 0;
+  max-width: 75ch;
+  white-space: pre-line;
+}
+.facts--wide {
+  grid-template-columns: minmax(0, 1fr);
 }

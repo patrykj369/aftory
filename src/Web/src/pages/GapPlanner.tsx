@@ -241,7 +241,7 @@ function StepTable({ view, point, steps }: { view: CompanyPlanner; point: Compan
   const { t } = useI18n();
   const [all, setAll] = useState(false);
   const gaps = useMemo(() => new Map(view.gaps.map((g) => [g.id, g])), [view]);
-  const names = useMemo(() => new Map(view.campaigns.map((c) => [c.id, c.vulnerabilityIdentifier])), [view]);
+  const names = useMemo(() => new Map(view.campaigns.map((c) => [c.id, c.subject.identifier])), [view]);
   const seen = new Set<string>();
   const rows = steps.map((c) => {
     const fresh = c.gapIds.filter((g) => !seen.has(g));

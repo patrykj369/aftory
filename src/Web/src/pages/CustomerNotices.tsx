@@ -30,6 +30,7 @@ import { AddForm } from '../components/AddForm';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { MetricStrip } from '../components/Metric';
+import { SubjectField, subjectBody, type SubjectChoice } from '../components/SubjectField';
 import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
@@ -159,7 +160,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
 
   const [{ q = '' }, setFilters] = useFilters(['q'] as const);
   const items = load.kind === 'ready' ? load.value : [];
-  const found = items.filter((i) => holds(q, i.notice.vulnerabilityId, i.notice.productName));
+  const found = items.filter((i) => holds(q, i.notice.subject.identifier, i.notice.subject.title ?? '', i.notice.productName));
   const waiting = items.filter((i) => i.notice.state === 'in_review').length;
   const approved = items.filter((i) => i.notice.state === 'approved').length;
   const missing = items.reduce((n, i) => n + (i.missingContacts > 0 ? 1 : 0), 0);
@@ -232,7 +233,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
                   <tr key={n.id}>
                     <td data-label={t('notices.vulnerability')}>
                       <Link href={`/customer-notices/${n.id}`} className="mono">
-                        {n.vulnerabilityId}
+                        {n.subject.identifier}
                       </Link>
                       <span className="hint block">
                         {t(n.origin === 'proposed' ? 'notices.origin.proposed' : 'notices.origin.manual')}
@@ -270,7 +271,7 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
   const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
   const [productId, setProductId] = useState('');
-  const [vulnerabilityId, setVulnerabilityId] = useState('');
+  const [about, setAbout] = useState<SubjectChoice>({ kind: 'vulnerability', value: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -284,11 +285,13 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
     e.preventDefault();
     setBusy(true);
     setError(null);
-    client.createNotice(tenant.tenantId, productId, vulnerabilityId.trim()).then(
+    client.createNotice(tenant.tenantId, productId, subjectBody(about)).then(
       (d) => navigate(`/customer-notices/${d.notice.id}`),
       (err: unknown) => {
         setBusy(false);
-        setError(err instanceof ApiError && err.status === 400 ? t('notices.unknownVulnerability') : t('notices.actionFailed'));
+        setError(
+          about.kind === 'vulnerability' && err instanceof ApiError && err.status === 400 ? t('notices.unknownVulnerability') : t('notices.actionFailed'),
+        );
       },
     );
   };
@@ -305,20 +308,13 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
               required
               all={t('base.chooseProduct')}
               options={products.map((p) => ({ value: p.id, label: p.name }))}
-              onChange={(v) => setProductId(v)}
+              onChange={(v) => {
+                setProductId(v);
+                if (about.kind === 'known_issue') setAbout({ kind: 'known_issue', value: '' });
+              }}
             />
           </label>
-          <label className="field">
-            <span>{t('notices.vulnerability')}</span>
-            <input
-              className="mono"
-              value={vulnerabilityId}
-              onChange={(e) => setVulnerabilityId(e.target.value)}
-              maxLength={128}
-              placeholder="CVE-2026-1234"
-              required
-            />
-          </label>
+          <SubjectField tenant={tenant} productId={productId} choice={about} onChange={setAbout} vulnerabilityLabel={t('notices.vulnerability')} />
         </div>
         {error && (
           <p className="notice" role="alert">
@@ -326,7 +322,7 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
           </p>
         )}
         <div>
-          <button type="submit" className="button-primary" disabled={busy || productId === '' || vulnerabilityId.trim() === ''}>
+          <button type="submit" className="button-primary" disabled={busy || productId === '' || about.value.trim() === ''}>
             {t('notices.startSubmit')}
           </button>
         </div>
@@ -590,7 +586,7 @@ export function CustomerNoticeDetailPage({
           <Link href="/customer-notices">{t('notices.title')}</Link>
         </nav>
         <h1>
-          {t('notices.titleOf').replace('{vulnerability}', '')} <span className="mono-title">{n.vulnerabilityId}</span>
+          {t('notices.titleOf').replace('{vulnerability}', '')} <span className="mono-title">{n.subject.identifier}</span>
         </h1>
         <p className="lead">
           {t('notices.detailLead').replace('{product}', n.productName)}
@@ -804,7 +800,7 @@ export function CustomerNoticeDetailPage({
       </section>
 
       <Tabs
-        label={n.vulnerabilityId}
+        label={n.subject.identifier}
         items={tabs.map((x) => ({
           href: x === 'content' ? `/customer-notices/${n.id}` : `/customer-notices/${n.id}?tab=${x}`,
           label: t(`notices.tab.${x}` as MessageKey),
@@ -823,6 +819,7 @@ export function CustomerNoticeDetailPage({
           aiPollMs={aiPollMs}
           content={d.content}
           canWrite={canWrite && editable(n.state)}
+          aiDraft={n.subject.kind === 'vulnerability'}
           busy={busy}
           onSave={(content, why, aiTaskId) => revise({ content, note: why || undefined, aiTaskId })}
           onTemplate={() => void revise({ useTemplate: true })}
@@ -830,7 +827,9 @@ export function CustomerNoticeDetailPage({
 
         <PreviewPanel tenant={tenant} client={client} detail={d} />
 
-        <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+        {n.subject.kind === 'vulnerability' && (
+          <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+        )}
       </div>
 
       {tab === 'recipients' && (
@@ -1187,6 +1186,7 @@ function ContentPanel({
   aiPollMs,
   content,
   canWrite,
+  aiDraft,
   busy,
   onSave,
   onTemplate,
@@ -1197,6 +1197,8 @@ function ContentPanel({
   aiPollMs?: number;
   content: NoticeContent;
   canWrite: boolean;
+  /** Drafts by a model are written about vulnerabilities only. */
+  aiDraft: boolean;
   busy: boolean;
   onSave: (content: NoticeContent, note: string, aiTaskId?: string) => Promise<boolean>;
   onTemplate: () => void;
@@ -1265,7 +1267,7 @@ function ContentPanel({
           <pre className="mail-preview__body">{content[language].body}</pre>
         </article>
       )}
-      {canWrite && (
+      {canWrite && aiDraft && (
         <AiAssist
           key={language}
           tenant={tenant}

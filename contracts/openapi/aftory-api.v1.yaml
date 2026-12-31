@@ -11966,7 +11966,7 @@ components:
             type: object
             required: [kind, total, items]
             properties:
-              kind: { enum: [vulnerability, installation, customer, product, release, campaign] }
+              kind: { enum: [vulnerability, known_issue, installation, customer, product, release, campaign] }
               total: { type: integer, minimum: 1, description: All matches of the kind, also those not in `items`. }
               items:
                 type: array

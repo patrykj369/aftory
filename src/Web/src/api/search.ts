@@ -2,7 +2,7 @@
 // One search over the records of the organisation (PSCP-139). It finds them by name and says nothing about their state.
 import { api } from './client';
 
-export type RecordKind = 'vulnerability' | 'installation' | 'customer' | 'product' | 'release' | 'campaign';
+export type RecordKind = 'vulnerability' | 'known_issue' | 'installation' | 'customer' | 'product' | 'release' | 'campaign';
 
 export interface FoundRecord {
   /** Of a vulnerability: its identifier, such as a CVE number. */
