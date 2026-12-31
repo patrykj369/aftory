@@ -60,9 +60,9 @@ public sealed class AuditObjects(AftoryDbContext db)
         ["patch_comparison"] = new(null, (db, ids) => db.PatchComparisons.Where(x => ids.Contains(x.Id)).Select(x => new Row(x.Id, x.Title, null))),
         ["patch_decision"] = new("campaign", (db, ids) => db.PatchDecisions.Where(x => ids.Contains(x.Id))
             .Join(db.Set<Campaign>(), x => x.CampaignId, c => c.Id, (x, c) => new Row(x.Id, c.Title, c.Id))),
-        ["upgrade_plan"] = new("customer", (db, ids) => db.UpgradePlans.Where(x => ids.Contains(x.Id))
+        ["upgrade_plan"] = new("upgrade_plan", (db, ids) => db.UpgradePlans.Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new { x, c.Name })
-            .Join(db.Releases, x => x.x.TargetReleaseId, r => r.Id, (x, r) => new Row(x.x.Id, x.Name + ": " + r.VersionLabel, x.x.CustomerId))),
+            .Join(db.Releases, x => x.x.TargetReleaseId, r => r.Id, (x, r) => new Row(x.x.Id, x.Name + ": " + r.VersionLabel, x.x.Id))),
         ["customer_access_link"] = new("customer", (db, ids) => db.Set<CustomerAccessLink>().Where(x => ids.Contains(x.Id))
             .Join(db.Customers, x => x.CustomerId, c => c.Id, (x, c) => new Row(x.Id, c.Name + ": " + x.Label, c.Id))),
         ["customer_scan"] = new("customer_scan", (db, ids) => db.CustomerScans.Where(x => ids.Contains(x.Id))

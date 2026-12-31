@@ -15726,7 +15726,7 @@ components:
             - type: object
               required: [type, id]
               properties:
-                type: { enum: [product, release, customer, installation, source, campaign, customer_notice, public_advisory, cra_case, security_alert, vulnerability_report] }
+                type: { enum: [product, release, customer, installation, source, campaign, customer_notice, customer_scan, public_advisory, cra_case, security_alert, vulnerability_report, known_issue, upgrade_plan] }
                 id: { $ref: '#/components/schemas/Id' }
 
     DependencyTrackConnection:

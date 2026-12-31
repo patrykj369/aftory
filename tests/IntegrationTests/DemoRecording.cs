@@ -1172,7 +1172,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             "evidence-policy", "advisory-monitoring", "exploit-data", "alerting", "alert-rules", "response-targets", "teams", "alert-flows", "alerting/preferences", "me/alert-contacts", "webhooks", "api-tokens", "assistant-access", "license",
             "ai/status", "ai/profiles", "ai/tasks", "tenant/members", "tenant/invitations", "tenant/mailbox", "tenant/audit", "tenant/idp-role-mapping", "cra-cases", "cra-candidates",
             "vulnerability-reports", "vulnerability-intake", "vulnerability-intake/security-txt", "vulnerability-intake/policy?language=en", "vulnerability-intake/policy?language=pl", "customer-notices", "customer-notice-settings", "public-advisories", "public-advisory-settings",
-            "fleet-report-schedules", "fleet-reports",
+            "fleet-report-schedules", "fleet-reports", "known-issues", "environment-components",
         })
         {
             await KeepAsync(path);
@@ -1216,7 +1216,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var r in _releases.Values)
         {
-            foreach (var tail in new[] { "", "/assessments", "/finding-imports", "/findings", "/sbom-imports", "/sbom-revisions", "/technical-file", "/vex/imports" })
+            foreach (var tail in new[] { "", "/assessments", "/finding-imports", "/findings", "/sbom-imports", "/sbom-revisions", "/technical-file", "/vex/imports", "/known-issues" })
             {
                 await KeepAsync($"releases/{r.Id}{tail}");
             }
@@ -1255,7 +1255,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var c in _customers.Values)
         {
-            foreach (var tail in new[] { "", "/history", "/security-contacts", "/access-links", "/customer-view", "/evidence-packs" })
+            foreach (var tail in new[] { "", "/history", "/security-contacts", "/access-links", "/customer-view", "/evidence-packs", "/upgrade-plans" })
             {
                 await KeepAsync($"customers/{c}{tail}");
             }
@@ -1286,7 +1286,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var i in _installations.Values)
         {
-            foreach (var tail in new[] { "", "/history", "/nodes?limit=200", "/topology-observations", "/node-evidence", "/declared-versions", "/lifecycle", "/fleet" })
+            foreach (var tail in new[] { "", "/history", "/nodes?limit=200", "/topology-observations", "/node-evidence", "/declared-versions", "/lifecycle", "/fleet", "/known-issues", "/environment", "/links" })
             {
                 await KeepAsync($"installations/{i}{tail}");
             }
@@ -1327,7 +1327,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var c in await IdsAsync("campaigns"))
         {
-            foreach (var tail in new[] { "", "/coverage", "/plans", "/communications", "/status-history", "/scope-history", "/jira-links", "/remediation-advice", "/reports" })
+            foreach (var tail in new[] { "", "/coverage", "/plans", "/communications", "/status-history", "/scope-history", "/jira-links", "/remediation-advice", "/reports", "/patch-decisions" })
             {
                 await KeepAsync($"campaigns/{c}{tail}");
             }
@@ -1399,6 +1399,8 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             await KeepAsync($"public-advisories/{a}");
         }
 
+        await RecordNextLineAsync(vulnerabilities, customers);
+
         // The evidence trail: every observation an answer names.
         var observations = new HashSet<string>(StringComparer.Ordinal);
         foreach (var answer in _get.Values)
@@ -1421,6 +1423,73 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             .Append("\n}\n");
         await File.WriteAllTextAsync(Out!, file.ToString());
         Assert.True(refused.Length == 0, refused);
+    }
+
+    /// <summary>Known issues, ways to a release and strategies: every question their screens ask about the invented company.</summary>
+    private async Task RecordNextLineAsync(string[] vulnerabilities, Guid?[] customers)
+    {
+        var issues = (await KeepAsync("known-issues"))!["items"]!.AsArray().Select(i => i!["issue"]!).ToArray();
+        foreach (var issue in issues)
+        {
+            foreach (var tail in new[] { "", "/releases", "/history", "/statements" })
+            {
+                await KeepAsync($"known-issues/{S(issue["id"])}{tail}");
+            }
+
+            foreach (var c in S(issue["status"]) == "approved" ? customers : [])
+            {
+                await KeepAsync($"known-issues/{S(issue["id"])}/impact{(c is null ? "" : $"?customerId={c}")}");
+            }
+        }
+
+        foreach (var (name, product) in _products)
+        {
+            foreach (var r in _releases.Where(r => r.Key.StartsWith(name + "-", StringComparison.Ordinal)).Select(r => r.Value.Id))
+            {
+                foreach (var unsupported in new[] { "", "&allowUnsupported=true" })
+                {
+                    // A release after its end of support is refused as a target until somebody means it, and the demo refuses the same.
+                    if (await AnswersAsync($"products/{product}/upgrade-readiness?targetReleaseId={r}{unsupported}"))
+                    {
+                        await KeepAsync($"products/{product}/upgrade-readiness?targetReleaseId={r}{unsupported}");
+                        foreach (var i in (await KeepAsync($"installations?productId={product}"))!["items"]!.AsArray())
+                        {
+                            await KeepAsync($"installations/{S(i!["id"])}/upgrade-path?targetReleaseId={r}{unsupported}");
+                        }
+                    }
+                }
+            }
+
+            foreach (var (kind, subject) in vulnerabilities.Select(v => ("vulnerabilityId", v))
+                .Concat(issues.Where(i => G(i["product"]!["id"]) == product && S(i["status"]) == "approved").Select(i => ("knownIssueId", S(i["id"])))))
+            {
+                foreach (var saved in (await KeepAsync($"patch-strategies?productId={product}&{kind}={subject}"))!.AsArray())
+                {
+                    await KeepAsync($"patch-strategies/{S(saved!["id"])}");
+                }
+
+                // The first question, before a person says anything about hours: which channels there are and who runs what.
+                using var first = await _operator.PostAsJsonAsync(U("patch-strategies/preview"), new Dictionary<string, string> { ["productId"] = product.ToString(), [kind] = subject });
+                if (first.IsSuccessStatusCode)
+                {
+                    _get[$"patch-strategies/preview?productId={product}&{kind}={subject}"] = JsonNode.Parse(await first.Content.ReadAsStringAsync());
+                }
+            }
+        }
+
+        foreach (var c in _customers.Values)
+        {
+            foreach (var plan in (await KeepAsync($"customers/{c}/upgrade-plans"))!.AsArray())
+            {
+                await KeepAsync($"upgrade-plans/{S(plan!["id"])}");
+            }
+        }
+    }
+
+    private async Task<bool> AnswersAsync(string path)
+    {
+        using var response = await _admin.GetAsync(U(path));
+        return response.IsSuccessStatusCode;
     }
 
     private static string Lines(IEnumerable<KeyValuePair<string, JsonNode?>> entries) =>

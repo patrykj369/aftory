@@ -281,7 +281,14 @@ public class KnownIssueTests(PostgresApiFactory factory) : IClassFixture<Postgre
         // A relation is written on one side and read on both.
         Assert.Equal(own, G((await Get(lab.Admin, $"known-issues/{hidden}"))["related"]![0]!["id"]));
 
+        // The search over all records finds an issue by its number and its title, and only where the person may look (PSCP-139).
+        async Task<string[]> FoundAsync(HttpClient who, string q) => [.. (await Get(who, $"search?q={q}"))["groups"]!.AsArray().Where(g => S(g!["kind"]) == "known_issue").SelectMany(g => g!["items"]!.AsArray()).Select(i => S(i!["title"]))];
+        Assert.Equal(["A better title", "The same fault in the other product"], (await FoundAsync(lab.Viewer, "ki-7")).Order(StringComparer.Ordinal));
+        Assert.Equal(["A better title"], await FoundAsync(limited, "ki-7"));
+        Assert.Empty(await FoundAsync(limited, "same%20fault"));
+
         var foreign = await CreateAsync(factory);
+        Assert.Empty(await FoundAsync(foreign.Admin, "ki-7"));
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Get, $"known-issues/{own}");
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Post, $"known-issues/{own}/withdraw", new { reason = "Not mine" });
     }

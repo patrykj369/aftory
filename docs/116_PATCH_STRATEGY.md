@@ -3,7 +3,7 @@
 
 [← Ścieżki aktualizacji](115_UPGRADE_INTELLIGENCE.md) · [Znane problemy](114_KNOWN_ISSUES.md) · [Planer luk](99_GAP_PLANNER.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Decyzje, ADR-049](09_DECISIONS_RISKS.md)
 
-**Status: planowane, niezaimplementowane.** Decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Zadania PSCP-189–192, wymagania FR-122–130, testy T-PS-01–08. Szczegóły modelu i API są propozycją do akceptacji w PR.
+**Status: zbudowane** w PSCP-189–192, czeka na odbiór PR przez właściciela. Kierunek: decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Wymagania FR-122–130, testy T-PS-01–08. Różnice wobec pierwszej wersji opisu wymienia §14.
 
 ## 1. Po co
 
@@ -37,7 +37,7 @@ Przejmujemy z planera sprawdzone wzory: skrót danych wejściowych, zatwierdzeni
 | Moce zespołu | Godziny na tydzień: programowanie, testy, wdrożenia, serwis | Czas nieznany |
 | Termin | Termin kampanii, terminy reakcji ([docs/102](102_RESPONSE_TIMES.md)) albo termin podany przez osobę | Bez oceny terminu |
 
-**Gałąź to kanał z polityki cyklu życia.** Nie dodajemy drugiego pojęcia. Producent, który potrzebuje gałęzi 4.x i 5.x osobno, zakłada osobne kanały. PSCP-189 ma to sprawdzić na trzech przykładowych układach, zanim powstanie model.
+**Gałąź to kanał z polityki cyklu życia.** Nie dodajemy drugiego pojęcia. Producent, który potrzebuje gałęzi 4.x i 5.x osobno, zakłada osobne kanały. PSCP-189 sprawdził to na trzech układach: jeden kanał, najnowszy i LTS, kilka wspieranych linii. Trzy testy jednostkowe trzymają te układy. Bez polityki cyklu życia nie ma gałęzi, więc odpowiedź to 409 `no_branches`, a ekran prowadzi do kanałów produktu.
 
 ## 4. Strategia
 
@@ -122,14 +122,19 @@ Zakładka **Strategie** w kampanii oraz wejście z podatności i znanego problem
 
 Pusty stan prowadzi do konkretnego braku: „Uzupełnij wymagania wydania 5.1” zamiast „Brak danych”.
 
-## 10. API (propozycja)
+## 10. API
 
 | Metoda i ścieżka | Kto |
 |---|---|
 | `POST /patch-strategies/preview` | Administrator, Menedżer bezpieczeństwa, Operator. Niczego nie zapisuje |
-| `POST /patch-strategies` | Te same role. Zapis porównania |
-| `GET /patch-strategies`, `GET /patch-strategies/{id}`, eksporty | Każdy członek z dostępem do produktu |
-| `POST /patch-strategies/{id}/approve` | Administrator, Menedżer bezpieczeństwa |
+| `POST /patch-strategies` | Te same role. Zapis porównania, od dwóch strategii (inaczej 409 `one_strategy`) |
+| `GET /patch-strategies?productId=&vulnerabilityId=` albo `&knownIssueId=`, `GET /patch-strategies/{comparisonId}` i `/export` | Każdy członek z dostępem do produktu |
+| `POST /patch-strategies/{comparisonId}/approve` | Administrator, Menedżer bezpieczeństwa |
+| `GET /campaigns/{campaignId}/patch-decisions` | Każdy członek z dostępem do produktu |
+| `POST /patch-decisions/{decisionId}/tasks` | Operator i wyżej. Najpierw podgląd, potem potwierdzenie |
+| `POST /campaigns/{campaignId}/scope/target` | Operator i wyżej. Cel wskazanych instalacji, który ma pierwszeństwo przed celem kampanii |
+
+Odmowy przy zatwierdzaniu: `data_changed` (dane się zmieniły), `decision_changed` (ktoś zdecydował wcześniej), `campaign_needed` (nie ma kampanii i nie podano prowadzącego).
 
 ## 11. Bezpieczeństwo i AI
 
@@ -149,3 +154,13 @@ Pusty stan prowadzi do konkretnego braku: „Uzupełnij wymagania wydania 5.1”
 ## 13. Świadomie poza zakresem
 
 Automatyczny wybór strategii, tworzenie backportów i gałęzi w repozytorium, planowanie sprintów, stawki i budżety w walucie, prawdopodobieństwa, uczenie się z historii, solver ILP, optymalizacja wielu produktów naraz.
+
+## 14. Różnice wobec pierwszej wersji opisu
+
+| Miejsce | Wykonanie i powód |
+|---|---|
+| §4, szablony | Gdy osoba dopisze własną strategię, pytanie niesie wszystkie strategie wprost, także typowe. Dzięki temu zapis zawiera dokładnie to, co było porównane |
+| §8, cel na instalację | Decyzja ustawia cel tylko na wydaniach już zarejestrowanych i czyści cele poprzedniej decyzji. Planowane wydanie dostaje zadanie, a cel ustawia się po jego rejestracji |
+| §8, zadania | Tylko dla instalacji, które były w porównaniu i do których strategia dociera |
+| §5, źródło | Ekran ma jedno pole „Skąd są te godziny” dla całego porównania. API przyjmuje osobne źródło każdego szacunku |
+| §9, wejście przed kampanią | Osobna strona `/patch-strategies` otwierana z podatności i znanego problemu. Bez pozycji w menu |

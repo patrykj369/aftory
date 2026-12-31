@@ -31,6 +31,9 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
   const open = strategies.find((s) => s.key === chosen) ?? strategies.find((s) => s.key === d.recommended) ?? strategies[0];
   const best = strategies.find((s) => s.key === d.recommended);
 
+  // What a person can do about the installations left out: each cause has its own place.
+  const waits = new Set(open?.open.map((o) => o.reason));
+
   const amount = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
   const span = (from: number, to: number) => (from === to ? amount(from) : `${amount(from)}–${amount(to)}`);
   const missing = (k: PatchEffortKey) => (k.branch ? `${t(`strategy.item.${k.item}`)} (${k.branch})` : t(`strategy.item.${k.item}`));
@@ -169,6 +172,25 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
             </div>
           )}
           <OpenInstallations strategy={open} />
+          {waits.size > 0 && (
+            <ul className="strategy-notes">
+              {waits.has('path_not_described') && (
+                <li>
+                  {t('strategy.next.path')} <Link href={`/products/${d.product.id}?tab=upgrades`}>{t('readiness.openPolicy')}</Link>
+                </li>
+              )}
+              {waits.has('release_unknown') && (
+                <li>
+                  {t('strategy.next.measure')} <Link href="/planner">{t('nav.planner')}</Link>
+                </li>
+              )}
+              {waits.has('data_missing') && (
+                <li>
+                  {t('strategy.next.data')} <Link href={`/installations/upgrades?product=${d.product.id}`}>{t('readiness.title')}</Link>
+                </li>
+              )}
+            </ul>
+          )}
         </div>
       )}
       <details className="details">

@@ -3,7 +3,7 @@
 
 [← Znane problemy](114_KNOWN_ISSUES.md) · [Strategia poprawek →](116_PATCH_STRATEGY.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Klienci i instalacje](21_INSTALLED_BASE.md) · [Import](22_CSV_IMPORT.md) · [Decyzje, ADR-048](09_DECISIONS_RISKS.md)
 
-**Status: planowane, niezaimplementowane.** Decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Zadania PSCP-182 i PSCP-184–188, wymagania FR-113–121, testy T-UP-01–09. Szczegóły modelu i API są propozycją do akceptacji w PR.
+**Status: zbudowane** w PSCP-182 i PSCP-184–188, czeka na odbiór PR przez właściciela. Kierunek: decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Wymagania FR-113–121, testy T-UP-01–09. Różnice wobec pierwszej wersji opisu wymienia §15.
 
 ## 1. Po co
 
@@ -40,7 +40,7 @@ Obowiązkowe przystanki i kontrola wymagań przed aktualizacją są znane z inny
 | Dane z arkusza i CMDB | Import i `installed-base` ([docs/22](22_CSV_IMPORT.md), [docs/62](62_INSTALLED_BASE_SYNC_RELEASE_DISCOVERY.md)) | Czwarty rodzaj pliku |
 | Zadania i eksport | Zadania kampanii, generatory CSV, HTML i PDF | Bez nowego systemu zadań |
 
-Sprawdzone w kodzie: nie ma dziś modelu wymagań, przejść ani danych o środowisku. Te trzy części są nowe.
+Model wymagań, przejść i danych o środowisku powstał od nowa. Reszta korzysta z tego, co było.
 
 ## 4. Dane o środowisku instalacji (PSCP-182)
 
@@ -81,7 +81,7 @@ Jedna rewizja na produkt, zapis z `If-Match`. Zapisują Administrator i Menedże
 
 | Element | Znaczenie |
 |---|---|
-| `componentKey` i zakres | Od–do albo lista wersji |
+| `componentKey` i zakres | Od podanej wersji włącznie, poniżej podanej wersji bez niej, albo lista wersji |
 | `anyOf` | Grupa zamienników, np. PostgreSQL od 15 albo SQL Server od 2019. Bez dowolnych wyrażeń logicznych |
 | `appliesTo` | Cała instalacja albo serwery o podanej roli |
 | Stan opisu | `complete` albo `incomplete`. Tylko osoba może uznać listę za kompletną. Pusta lista bez tej decyzji to „nie wiadomo”, nie „bez wymagań” |
@@ -180,18 +180,22 @@ Bez nowych pozycji w menu.
 
 Ścieżkę pokazuje lista kroków, a rysunek jest dodatkiem. Klasa danych ma słowo i ikonę, nie sam kolor.
 
-## 11. API (propozycja)
+## 11. API
 
 | Metoda i ścieżka | Kto |
 |---|---|
-| `GET`/`PUT /environment-components` | Odczyt: każdy członek. Zapis: Administrator, Menedżer bezpieczeństwa |
-| `GET`/`POST /installations/{id}/environment` | Odczyt: dostęp do produktu. Zapis: Operator i wyżej |
-| `POST /ingest/environment` | Poświadczenie źródła z odrębnym rodzajem `environment` |
-| `GET`/`PUT /products/{id}/upgrade-policy` | Jak polityka cyklu życia |
-| `GET /installations/{id}/upgrade-path?targetReleaseId=` | Dostęp do produktu |
-| `GET /products/{id}/upgrade-readiness?targetReleaseId=` | Dostęp do produktu |
-| `POST /products/{id}/upgrade-simulations` | Administrator, Menedżer bezpieczeństwa, Operator |
-| `POST`/`GET /customers/{id}/upgrade-plans`, eksporty | Tworzenie: Operator i wyżej. Odczyt i eksport: dostęp do produktu |
+| `GET`/`PUT /environment-components` (`If-Match`) | Odczyt: każdy członek. Zapis: Administrator, Menedżer bezpieczeństwa |
+| `GET`/`POST /installations/{installationId}/environment` | Odczyt: dostęp do produktu. Zapis: Operator i wyżej |
+| `POST /ingest/environment` | Poświadczenie źródła z rodzajem danych `environment` |
+| `GET`/`PUT /products/{productId}/upgrade-policy` (`If-Match`) | Odczyt: dostęp do produktu. Zapis: Administrator, Menedżer bezpieczeństwa |
+| `GET /installations/{installationId}/upgrade-path?targetReleaseId=` | Dostęp do produktu |
+| `GET /products/{productId}/upgrade-readiness?targetReleaseId=` i `/export` (CSV: instalacje albo działania) | Dostęp do produktu |
+| `POST /products/{productId}/upgrade-simulations` | Administrator, Menedżer bezpieczeństwa, Operator |
+| `GET`/`POST /installations/{installationId}/links`, `DELETE …/links/{linkId}` | Odczyt: dostęp do produktu. Zapis: Operator i wyżej |
+| `GET`/`POST /customers/{customerId}/upgrade-plans`, `GET /upgrade-plans/{upgradePlanId}` i `/export` | Tworzenie: Operator i wyżej. Odczyt i eksport: dostęp do produktu |
+| `POST /upgrade-plans/{upgradePlanId}/tasks` | Operator i wyżej. Pierwsze żądanie pokazuje zadania, drugie z `previewSha256` je tworzy |
+
+Wydanie po końcu wsparcia jest celem tylko z `allowUnsupported=true`, inaczej odpowiedź to 409 `target_support_ended`. Zadania po zmianie danych między podglądem a potwierdzeniem kończą się odpowiedzią 409 `preview_changed`.
 
 ## 12. Bezpieczeństwo, izolacja i wydajność
 
@@ -211,3 +215,13 @@ Bez nowych pozycji w menu.
 ## 14. Świadomie poza zakresem
 
 Wykonywanie aktualizacji, zdalne polecenia, migracja baz, dystrybucja plików, własne skrypty kontroli środowiska, wykrywanie konfiguracji, przewidywanie powodzenia, okna serwisowe i kalendarz, wspólny plan dla kilku produktów naraz, dowolne wyrażenia logiczne w wymaganiach.
+
+## 15. Różnice wobec pierwszej wersji opisu
+
+| Miejsce | Wykonanie i powód |
+|---|---|
+| §8, limit | Gotowość liczy najwyżej 2000 instalacji produktu i mówi, gdy jest ich więcej |
+| §7, uprawnienia | Osoba ograniczona do produktów, która zmienia politykę, nie widzi wymagań dotyczących innych produktów. Serwer je zachowuje i podaje tylko ich liczbę. Plan, który nazywa produkt poza jej dostępem, jest dla niej niedostępny w całości |
+| §9, zadania | Najpierw lista, potem potwierdzenie dokładnie tej samej listy. Ten sam mechanizm mają zadania z decyzji o strategii |
+| §4, ważność | Dni ważności są w ustawieniach „Środowisko klientów”, od 1 do 1825 |
+| §10, rysunek | Ścieżkę pokazuje lista kroków. Rysunku nie ma, bo nie mówił nic ponad listę |
