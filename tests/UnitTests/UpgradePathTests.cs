@@ -224,4 +224,24 @@ public class UpgradePathTests
         Assert.Equal([Id(1), Id(2), Id(3)], InstallationLinks.InCycle([(Id(1), Id(2)), (Id(2), Id(3)), (Id(3), Id(1)), (Id(4), Id(1)), (Id(5), Id(6))]).Order());
         Assert.Empty(InstallationLinks.InCycle([(Id(1), Id(2)), (Id(1), Id(3)), (Id(2), Id(3))]));
     }
+
+    [Fact]
+    public void Without_a_confirmed_list_of_servers_the_start_is_open_and_the_checksum_says_so()
+    {
+        var policy = Policy([Describes(52)], Step(51, 52));
+        var (sure, open) = (Input(52, policy, [51]), Input(52, policy, [51]) with { ServersConfirmed = false });
+        var r = UpgradePaths.Evaluate(open);
+        Assert.Equal((UpgradeOutcome.InsufficientData, true, UpgradeOutcome.Direct), (r.Outcome, r.StartUnknown, r.Paths.Single().Outcome));
+        Assert.Equal(UpgradeOutcome.InsufficientData, UpgradePaths.Evaluate(Input(52, policy, [52]) with { ServersConfirmed = false }).Outcome);
+        Assert.NotEqual(UpgradePaths.Evaluate(sure).InputSha256, r.InputSha256);
+    }
+
+    [Fact]
+    public void The_role_of_the_present_needs_is_read_whatever_its_letters()
+    {
+        var policy = Policy([Describes(51, new ReleaseNeed([Range("12", "16")], "DB")), Describes(52, new ReleaseNeed([Range("15")], "db"))], Step(51, 52));
+        var input = Input(52, policy, [], Fact("14.0")) with { Nodes = [new(Id(10), "db", Id(51))] };
+        var option = UpgradePaths.Evaluate(input).Paths.Single().Steps.Single().Work.Single().Options.Single();
+        Assert.Equal((WorkTiming.Before, "15", "16"), (option.Timing, option.Range.From, option.Range.Below));
+    }
 }

@@ -105,7 +105,7 @@ Wejście: instalacja, wydanie docelowe, rewizja polityki, fakty, wydania działa
 
 ### 6.1 Punkt startu
 
-Liczy się wydanie potwierdzone na wszystkich serwerach z zakresu. Gdy serwery mają różne wydania, ścieżka powstaje dla każdego, a wynikiem instalacji jest najgorszy. Gdy wydanie nie jest potwierdzone, wynikiem jest `insufficient_data`. Ekran może wtedy pokazać ścieżkę orientacyjną z wersji podanej ręcznie. Jest podpisana i nie wchodzi do sum.
+Liczy się wydanie potwierdzone na wszystkich serwerach z potwierdzonej listy. Gdy serwery mają różne wydania, ścieżka powstaje dla każdego, a wynikiem instalacji jest najgorszy. Gdy wydanie nie jest potwierdzone, wynikiem jest `insufficient_data`. Ekran może wtedy pokazać ścieżkę orientacyjną z wersji podanej ręcznie. Jest podpisana i nie wchodzi do sum.
 
 ### 6.2 Sprawdzenie kroku
 
@@ -225,3 +225,5 @@ Wykonywanie aktualizacji, zdalne polecenia, migracja baz, dystrybucja plików, w
 | §9, zadania | Najpierw lista, potem potwierdzenie dokładnie tej samej listy. Ten sam mechanizm mają zadania z decyzji o strategii |
 | §4, ważność | Dni ważności są w ustawieniach „Środowisko klientów”, od 1 do 1825 |
 | §10, rysunek | Ścieżkę pokazuje lista kroków. Rysunku nie ma, bo nie mówił nic ponad listę |
+| §6.1, lista serwerów | Punkt startu wymaga też potwierdzonej, aktualnej i pełnej listy serwerów. Bez niej wynikiem jest `insufficient_data`, bo na nieznanym serwerze może działać coś innego. To samo dotyczy powiązanej instalacji innego produktu. Pole `serverList` mówi, czego brakuje |
+| §4, serwer i cała instalacja | Fakt serwera zastępuje fakt o całej instalacji także wtedy, gdy oba są potwierdzone i różne. Plan niczego nie zamyka, a szczegół z serwera jest zwykle celowym wyjątkiem. Warunki znanych problemów są ostrożniejsze (docs/114 §14) |

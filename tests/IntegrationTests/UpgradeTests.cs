@@ -275,4 +275,63 @@ public class UpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
         await Json(await lab.Operator.DeleteAsync(U($"{links}/{G((await Get(lab.Viewer, links))["uses"]![0]!["id"])}")));
         Assert.Equal("not_linked", S(Need(await ReadyAsync(lab.Viewer))["gap"]));
     }
+
+    [Fact]
+    public async Task A_list_of_servers_nobody_confirmed_leaves_the_way_open()
+    {
+        var lab = await BaseAsync();
+        await lab.AddInstallationAsync("unlisted", "b", Servers(("web", "5.2")), confirmed: false);
+        async Task<JsonNode> WayAsync(string key) => (await Get(lab.Viewer, $"installations/{lab.Installation(key)}/upgrade-path?targetReleaseId={lab.Release("5.2")}"))["installation"]!;
+        var way = await WayAsync("unlisted");
+        Assert.Equal(("insufficient_data", "unconfirmed", true, 0), (S(way["outcome"]), S(way["serverList"]), way["startUnknown"]!.GetValue<bool>(), way["unconfirmedNodes"]!.AsArray().Count));
+        await lab.ConfirmServersAsync("unlisted", ["web"]);
+        Assert.Equal(("at_target", "confirmed"), (S((await WayAsync("unlisted"))["outcome"]), S((await WayAsync("unlisted"))["serverList"])));
+
+        // The same holds for the installation of another product that this one uses, and an archived one answers nothing.
+        await lab.AddProductAsync("hub");
+        await lab.AddReleaseAsync("h2", "hub");
+        await lab.AddInstallationAsync("hub-b", "b", Servers(("hub", "h2")), "hub", confirmed: false);
+        await Put(lab.Admin, Path(lab), new
+        {
+            releases = new[] { new { releaseId = lab.Release("5.2"), complete = true, products = new[] { new { productId = lab.Product("hub"), releaseIds = new[] { lab.Release("h2") } } } } },
+            transitions = new[] { Step(lab, "5.1", "5.2") },
+        }, 1);
+        await Post(lab.Operator, $"installations/{lab.Installation("ready")}/links", new { usesInstallationId = lab.Installation("hub-b") });
+        async Task<(string, string)> NeedAsync() => (S((await WayAsync("ready"))["outcome"]), S((await WayAsync("ready"))["paths"]![0]!["steps"]![0]!["needs"]![0]!["gap"]));
+        Assert.Equal(("insufficient_data", "dependency_unconfirmed"), await NeedAsync());
+        await lab.ConfirmServersAsync("hub-b", ["hub"]);
+        Assert.Equal(("direct", "none"), await NeedAsync());
+        await Post(lab.Admin, $"installations/{lab.Installation("hub-b")}/decommission", new { reason = "Switched off", evidence = "Letter" });
+        Assert.Equal(("insufficient_data", "not_linked"), await NeedAsync());
+    }
+
+    [Fact]
+    public async Task Tasks_need_a_running_campaign_and_an_export_never_starts_a_formula()
+    {
+        var lab = await BaseAsync();
+        var plan = G((await Post(lab.Operator, $"customers/{lab.Customer("b")}/upgrade-plans", new { targetReleaseId = lab.Release("5.2") }, HttpStatusCode.Created))["summary"]!["id"]);
+        var issue = await lab.AddIssueAsync("BUG-1", decisions: [("4.2", "not_affected"), ("4.9", "not_affected"), ("5.1", "not_affected"), ("5.2", "not_affected")]);
+        var campaign = G((await Post(lab.Security, "campaigns", new { productId = lab.Product("app"), knownIssueId = issue, ownerRef = "Support", installationIds = new[] { lab.Installation("ready") } },
+            HttpStatusCode.Created))["campaign"]!["id"]);
+        await using (var db = new Npgsql.NpgsqlConnection(factory.ConnectionString))
+        {
+            await db.OpenAsync();
+            await using var change = new Npgsql.NpgsqlCommand($"UPDATE aftory.campaigns SET status = 'verified_closed' WHERE id = '{campaign}'; UPDATE aftory.customers SET name = '=HYPERLINK(1)' WHERE id = '{lab.Customer("b")}'", db);
+            Assert.Equal(2, await change.ExecuteNonQueryAsync());
+        }
+
+        await Refused(HttpStatusCode.Conflict, lab.Operator, HttpMethod.Post, $"upgrade-plans/{plan}/tasks", new
+        {
+            campaignId = campaign,
+            lang = "en",
+            steps = new[] { new { installationId = lab.Installation("ready"), fromReleaseId = lab.Release("5.1"), toReleaseId = lab.Release("5.2"), type = "update" } },
+        });
+        var second = G((await Post(lab.Operator, $"customers/{lab.Customer("b")}/upgrade-plans", new { targetReleaseId = lab.Release("5.2") }, HttpStatusCode.Created))["summary"]!["id"]);
+        foreach (var path in new[] { $"upgrade-plans/{second}/export?format=csv", $"products/{lab.Product("app")}/upgrade-readiness/export?targetReleaseId={lab.Release("5.2")}" })
+        {
+            var csv = await lab.Viewer.GetStringAsync(U(path));
+            Assert.Contains("HYPERLINK", csv, StringComparison.Ordinal);
+            Assert.DoesNotContain(csv.Split(["\r\n", ","], StringSplitOptions.None), cell => cell.TrimStart('"').StartsWith('='));
+        }
+    }
 }

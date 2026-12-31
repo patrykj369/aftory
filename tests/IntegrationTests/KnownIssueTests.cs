@@ -292,4 +292,35 @@ public class KnownIssueTests(PostgresApiFactory factory) : IClassFixture<Postgre
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Get, $"known-issues/{own}");
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Post, $"known-issues/{own}/withdraw", new { reason = "Not mine" });
     }
+
+    [Fact]
+    public async Task Releases_and_a_draft_are_approved_together_only_as_they_were_read()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.AddReleaseAsync("4.2");
+        var issue = G((await Post(lab.Security, "known-issues", new { productId = lab.Product("app"), externalId = "KI-1", content = IssueContent() }, HttpStatusCode.Created))["id"]);
+        await Put(lab.Operator, $"known-issues/{issue}", IssueContent("Another text"), 1);
+        object Body(int? read) => new { approve = true, issueRevision = read, items = new[] { new { releaseId = lab.Release("4.2"), revision = 0, outcome = "affected", reason = "Reproduced." } } };
+        var path = $"known-issues/{issue}/assessments";
+        await Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Put, path, Body(null), field: "issueRevision");
+        await Refused(HttpStatusCode.PreconditionFailed, lab.Security, HttpMethod.Put, path, Body(1));
+        Assert.Equal("draft", S((await Get(lab.Viewer, $"known-issues/{issue}"))["issue"]!["status"]));
+        await Put(lab.Security, path, Body(2));
+        var approved = (await Get(lab.Viewer, $"known-issues/{issue}"))["issue"]!;
+        Assert.Equal("approved", S(approved["status"]));
+
+        // Withdrawn and brought back: the revision keeps who approved it first and when.
+        async Task<string> FirstAsync()
+        {
+            await using var db = new Npgsql.NpgsqlConnection(factory.ConnectionString);
+            await db.OpenAsync();
+            await using var read = new Npgsql.NpgsqlCommand($"SELECT approved_at::text || approved_by::text FROM aftory.known_issue_revisions WHERE issue_id = '{issue}' AND number = 2", db);
+            return (string)(await read.ExecuteScalarAsync())!;
+        }
+
+        var first = await FirstAsync();
+        await Post(lab.Security, $"known-issues/{issue}/withdraw", new { reason = "It was a wrong setting." });
+        await Post(lab.Admin, $"known-issues/{issue}/approve", ifMatch: 2);
+        Assert.Equal(first, await FirstAsync());
+    }
 }

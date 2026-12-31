@@ -196,4 +196,37 @@ public class KnownIssueNoticeTests(PostgresApiFactory factory) : IClassFixture<P
         await Refused(HttpStatusCode.NotFound, outsider, HttpMethod.Get, $"known-issues/{issue}/statements");
         await Refused(HttpStatusCode.NotFound, outsider, HttpMethod.Post, $"known-issues/{issue}/statements", Said("other", "still_occurs"));
     }
+
+    [Fact]
+    public async Task A_text_written_before_the_present_description_is_neither_approved_nor_sent()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.AddReleaseAsync("4.2");
+        await lab.AddInstallationAsync("a-prod", "a", Servers(("web", "4.2")));
+        await ContactAsync(lab, "a", "technical");
+        var issue = await lab.AddIssueAsync("KI-1", decisions: [("4.2", "affected")]);
+        var settings = await Get(lab.Admin, "customer-notice-settings");
+        await Put(lab.Admin, "customer-notice-settings", new { senderIds = new[] { lab.AdminId }, revision = N(settings["revision"]) });
+        var id = G((await Post(lab.Operator, "customer-notices", new { productId = lab.Product("app"), knownIssueId = issue }, HttpStatusCode.Created))["notice"]!["id"]);
+        var path = $"customer-notices/{id}";
+        async Task<object> ReadAsync()
+        {
+            var now = await Get(lab.Security, path);
+            return new { revision = N(now["notice"]!["revision"]), sha256 = S(now["current"]!["sha256"]) };
+        }
+
+        await Post(lab.Security, $"{path}/submit", new { revision = 1 });
+        await Post(lab.Security, $"{path}/approve", await ReadAsync());
+        await Put(lab.Security, $"known-issues/{issue}", IssueContent("The workaround loses data"), 1);
+        await Post(lab.Security, $"known-issues/{issue}/approve", ifMatch: 2);
+        await Refused(HttpStatusCode.Conflict, lab.Admin, HttpMethod.Post, $"{path}/send", new { revision = 1 });
+
+        // The same words saved again say that a person checked them; the approval starts over.
+        var text = (await Get(lab.Security, path))["content"]!.DeepClone();
+        var saved = await Put(lab.Security, path, new { revision = 1, content = text });
+        Assert.Equal((2, "draft"), (N(saved["notice"]!["revision"]), S(saved["notice"]!["state"])));
+        await Post(lab.Security, $"{path}/submit", new { revision = 2 });
+        await Post(lab.Security, $"{path}/approve", await ReadAsync());
+        await Post(lab.Admin, $"{path}/send", new { revision = 2 }, HttpStatusCode.Accepted);
+    }
 }

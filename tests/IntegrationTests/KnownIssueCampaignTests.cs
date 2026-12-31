@@ -176,4 +176,72 @@ public class KnownIssueCampaignTests(PostgresApiFactory factory) : IClassFixture
         await Refused(HttpStatusCode.NotFound, outsider, HttpMethod.Get, $"campaigns/{campaign}");
         await Refused(HttpStatusCode.BadRequest, outsider, HttpMethod.Post, "campaigns", new { productId = lab.Product("second"), knownIssueId = issue, ownerRef = "x" }, field: "knownIssueId");
     }
+
+    [Fact]
+    public async Task A_fact_that_grows_old_brings_the_installation_back_without_any_event()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.ComponentsAsync("engine:database:dotted");
+        await lab.AddReleaseAsync("4.2");
+        await lab.AddReleaseAsync("4.3");
+        await lab.AddInstallationAsync("good", "a", Servers(("web", "4.3")));
+        await lab.AddInstallationAsync("spared", "b", Servers(("web", "4.2")));
+        var (_, source) = await lab.EnvironmentSourceAsync("CMDB", "spared");
+        await lab.SeenAsync(source, "spared", "engine", "16.0", at: DateTimeOffset.UtcNow.AddDays(-5));
+        var conditions = new object[] { new { componentKey = "engine", below = "15.4" } };
+        var first = await lab.AddIssueAsync("KI-1", content: IssueContent(conditions: conditions), decisions: [("4.2", "affected"), ("4.3", "fixed")]);
+        var second = await lab.AddIssueAsync("KI-2", content: IssueContent(conditions: conditions), decisions: [("4.2", "affected"), ("4.3", "fixed")]);
+        var (open, closed) = (await StartAsync(lab, first), await StartAsync(lab, second));
+        async Task<int> LeftOutAsync(Guid campaign) => (await Get(lab.Viewer, $"campaigns/{campaign}"))["excluded"]!.AsArray().Count;
+        Assert.Equal((1, 1), (await LeftOutAsync(open), await LeftOutAsync(closed)));
+        await Post(lab.Security, $"campaigns/{closed}/close", new { reason = "Only one customer runs a release with the fault, and it cannot occur there." });
+
+        // Shorter validity stands in for four weeks of waiting; the message about it is not delivered, as time sends none.
+        await using (var db = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await db.OpenAsync();
+            await using var age = new NpgsqlCommand($"UPDATE aftory.environment_settings SET source_days = 1 WHERE tenant_id = '{lab.Tenant}'", db);
+            Assert.Equal(1, await age.ExecuteNonQueryAsync());
+        }
+
+        // Closing looks at today's facts first: it is refused, and the installation is back at once.
+        await Refused(HttpStatusCode.UnprocessableEntity, lab.Security, HttpMethod.Post, $"campaigns/{open}/close", new { reason = "Nothing left." });
+        Assert.Equal(0, await LeftOutAsync(open));
+        await factory.Services.GetRequiredService<CampaignReviewSweep>().SweepAsync(CancellationToken.None);
+        Assert.Equal((0, "reopened"), (await LeftOutAsync(closed), S((await Get(lab.Viewer, $"campaigns/{closed}"))["campaign"]!["status"])));
+        var history = (await Get(lab.Viewer, $"campaigns/{closed}"))["scopeHistory"]?.ToJsonString();
+        Assert.True(history is null || history.Contains("condition_no_longer_excludes", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Subscribers_hear_about_an_approval_and_a_return_and_read_no_customer_in_it()
+    {
+        var (lab, issue) = await LabAsync();
+        var path = FakeWebhookReceiver.NewPath();
+        await Post(lab.Admin, "webhooks", new { name = "Support desk", url = $"https://{FakeWebhookReceiver.Host}{path}", topics = new[] { "known_issues" } }, HttpStatusCode.Created);
+        var campaign = await StartAsync(lab, issue, "4.3");
+        await lab.RunsAsync("faulty", "web", "4.3");
+        await lab.DrainAsync();
+        await Post(lab.Security, $"campaigns/{campaign}/close", new { reason = "Both customers run 4.3." });
+        await Put(lab.Security, $"known-issues/{issue}", IssueContent("Invoice import drops the last line"), 1);
+        await Post(lab.Security, $"known-issues/{issue}/approve", ifMatch: 2);
+        await lab.RunsAsync("faulty", "web", "4.2", DateTimeOffset.UtcNow);
+        await lab.DrainAsync();
+        for (var i = 0; i < 40 && FakeWebhookReceiver.Instance.For(path).Count < 2; i++)
+        {
+            await lab.DrainAsync();
+            await Task.Delay(250);
+        }
+
+        var sent = FakeWebhookReceiver.Instance.For(path).Select(r => r.Body).ToList();
+        Assert.Equal(1, sent.Count(b => b.Contains("known_issue.approved", StringComparison.Ordinal)));
+        Assert.Equal(1, sent.Count(b => b.Contains("known_issue.returned", StringComparison.Ordinal)));
+        Assert.All(sent, b =>
+        {
+            Assert.Contains(issue.ToString(), b, StringComparison.Ordinal);
+            Assert.DoesNotContain("Invoice import", b, StringComparison.Ordinal);
+            Assert.DoesNotContain("Customer ", b, StringComparison.Ordinal);
+            Assert.DoesNotContain(lab.Customer("a").ToString(), b, StringComparison.Ordinal);
+        });
+    }
 }

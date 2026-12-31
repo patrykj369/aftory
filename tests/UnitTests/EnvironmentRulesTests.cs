@@ -149,4 +149,17 @@ public class EnvironmentRulesTests
         Assert.Equal(ConditionResult.NotMet, Judge(current, current).Result);
         Assert.Equal(ConditionResult.Undecided, Judge(current, unknown).Result);
     }
+
+    [Fact]
+    public void A_confirmed_word_about_the_whole_installation_keeps_a_condition_open_when_the_servers_say_otherwise()
+    {
+        var (old, current) = (Read([Fact("14.0", First, 1)]), Read([Fact("16.0", First, 1)]));
+        var against = IssueConditions.Judge(Below15, Component, [current], old);
+        Assert.Equal((ConditionResult.Undecided, EnvironmentGap.SourcesDisagree), (against.Result, against.Gap));
+        Assert.Equal(["14.0", "16.0"], against.Values);
+        Assert.Equal(ConditionResult.NotMet, IssueConditions.Judge(Below15, Component, [current], current).Result);
+        // What nobody confirmed, or what grew old, contradicts nothing.
+        Assert.Equal(ConditionResult.NotMet, IssueConditions.Judge(Below15, Component, [current], Read([Fact("14.0", null, 1)])).Result);
+        Assert.Equal(ConditionResult.NotMet, IssueConditions.Judge(Below15, Component, [current], Read([Fact("14.0", First, 40)])).Result);
+    }
 }

@@ -164,3 +164,7 @@ Automatyczny wybór strategii, tworzenie backportów i gałęzi w repozytorium, 
 | §8, zadania | Tylko dla instalacji, które były w porównaniu i do których strategia dociera |
 | §5, źródło | Ekran ma jedno pole „Skąd są te godziny” dla całego porównania. API przyjmuje osobne źródło każdego szacunku |
 | §9, wejście przed kampanią | Osobna strona `/patch-strategies` otwierana z podatności i znanego problemu. Bez pozycji w menu |
+| §8, cele ustawione ręcznie | Nowa decyzja ustawia cele całej kampanii od nowa, więc zastępuje też cele wpisane wcześniej ręcznie. Po decyzji można je znowu zmienić |
+| §8, zadanie a planowane wydanie | Gdy droga prowadzi do planowanego wydania, zadanie wymienia jego nazwę. Nie używa wydania docelowego całej kampanii, bo strategia prowadzi gdzie indziej |
+| §3, podatność | Porównanie wymaga, żeby podatność była znana w tym produkcie: ze znaleziska, oceny, biuletynu albo kampanii. Kampania pod drugim identyfikatorem tej samej podatności też się liczy |
+| §11, nazwy ukrytych produktów | Osoba bez dostępu do powiązanego produktu nie widzi porównania na liście. Przy decyzji w kampanii widzi powód i strategię, a tytuł i własna nazwa strategii są puste |

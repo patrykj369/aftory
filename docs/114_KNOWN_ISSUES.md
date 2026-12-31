@@ -189,3 +189,11 @@ Przyjmowanie zgłoszeń od klientów, kolejki i SLA wsparcia, planowanie sprint�
 | §10, oceny | Jedna ścieżka na wydanie | Jedna ścieżka na wiele wydań. Błąd dotyczy zwykle całego zakresu, a pojedyncze żądania zostawiałyby połowę decyzji |
 | §4.2, zakres „od–do” | Podpowiedź z kolejności rejestracji | Zaznaczanie znalezionych i zaznaczanie wydań z biblioteką z §4.1. Kolejność rejestracji nie mówi nic o gałęziach |
 | Limit | Brak | Wpływ liczy najwyżej 2000 instalacji produktu i mówi, gdy jest ich więcej |
+| §4.3, serwer i cała instalacja | Fakt serwera przed faktem instalacji | Tak samo, z jednym wyjątkiem. Gdy każdy serwer ma własny fakt, a potwierdzony fakt o całej instalacji wskazuje wersję z błędem, warunek zostaje nierozstrzygnięty. Sprzeczne dane nie wyłączają instalacji z zakresu |
+| §6, powrót do zakresu | Po nowych danych | Także po samym upływie czasu. Okresowy przegląd i próba zamknięcia kampanii najpierw sprawdzają, czy dane, które wyłączyły instalację, są jeszcze ważne |
+| §10, zatwierdzenie szkicu razem z wydaniami | `approve: true` | Szkic wymaga jeszcze `issueRevision`, czyli wersji opisu, którą osoba czytała. Inna wersja kończy się odpowiedzią 412 |
+| §8, tekst powiadomienia | Zatwierdzona wersja | Po zatwierdzeniu nowego opisu problemu starszy tekst nie przejdzie zatwierdzenia ani wysyłki, dopóki ktoś go nie sprawdzi i nie zapisze |
+
+## 15. Cofnięcie migracji
+
+Migracje tego obszaru dodają tabele i kolumny, a istniejących wierszy nie zmieniają. Cofnięcie do wydania sprzed zmiany działa, dopóki organizacja nie ma kampanii ani powiadomień o znanych problemach. Gdy je ma, cofnięcie zatrzymuje się z komunikatem i niczego nie usuwa. Wtedy zostaje przywrócenie kopii zapasowej (docs/48).

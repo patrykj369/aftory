@@ -244,4 +244,30 @@ public class EnvironmentTests(PostgresApiFactory factory) : IClassFixture<Postgr
         await Refused(HttpStatusCode.NotFound, limited, HttpMethod.Post, $"installations/{lab.Installation("theirs")}/environment", new { items = new[] { new { componentKey = "engine", value = "1" } } });
         Assert.Single((await Get(limited, "environment-components"))["components"]!.AsArray());
     }
+
+    [Fact]
+    public async Task Times_with_an_offset_are_kept_a_repeated_batch_is_recognised_and_an_empty_entry_is_named()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.ComponentsAsync("engine:database:dotted");
+        await lab.AddReleaseAsync("4.2");
+        await lab.AddInstallationAsync("a", "a", Servers(("web", "4.2")));
+        var (_, source) = await lab.EnvironmentSourceAsync("CMDB", "a");
+        // Seven digits after the second and another time zone, as .NET and Java write them.
+        var local = DateTimeOffset.UtcNow.AddHours(-1).ToOffset(TimeSpan.FromHours(2));
+        var seen = local.AddTicks(7 - (local.Ticks % 10)).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        object Batch() => new { schemaVersion = 1, items = new[] { new { installationExternalId = "a", componentKey = "engine", value = "15.1", observedAt = seen } } };
+        Assert.Equal((1, 0), Counts(await Post(source, "ingest/environment", Batch())));
+        Assert.Equal((0, 1), Counts(await Post(source, "ingest/environment", Batch())));
+        var path = $"installations/{lab.Installation("a")}/environment";
+        await Post(lab.Operator, path, new { items = new[] { new { componentKey = "engine", value = "15.1", observedAt = seen } } }, HttpStatusCode.Created);
+        var issue = await lab.AddIssueAsync("KI-1", decisions: [("4.2", "affected")]);
+        await Post(lab.Operator, $"known-issues/{issue}/statements",
+            new { installationId = lab.Installation("a"), kind = "still_occurs", source = "Ticket 7", statedAt = seen }, HttpStatusCode.Created);
+
+        await Refused(HttpStatusCode.BadRequest, source, HttpMethod.Post, "ingest/environment", new { schemaVersion = 1, items = new object?[] { null } }, field: "items[0].componentKey");
+        await Refused(HttpStatusCode.BadRequest, lab.Operator, HttpMethod.Post, path, new { items = new object?[] { null } }, field: "items[0].componentKey");
+        await Refused(HttpStatusCode.BadRequest, lab.Admin, HttpMethod.Put, "environment-components", new { components = new object?[] { null } }, 1);
+        static (int, int) Counts(JsonNode n) => (N(n["recorded"]), N(n["unchanged"]));
+    }
 }
