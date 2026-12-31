@@ -178,4 +178,4 @@ rejestry i dowody ──▶ KnownIssues ─────────────�
 - `PatchStrategies` jest czystą funkcją nad wynikami dwóch poprzednich i szacunkami osoby. Nie używa `PlanSolver`.
 - `Campaigns` przyjmuje jeden z dwóch tematów i nie wie, skąd wziął się cel instalacji.
 
-Integracje: rodzaj źródła `environment` i czwarty plik importu (PSCP-182), temat webhooka `known_issues` (PSCP-179), zwykłe odnośniki do Jiry i Azure DevOps bez pobierania. Nowe ścieżki trafiają do OpenAPI razem z implementacją, nie wcześniej. SaaS, on-premise i hybryda różnią się tylko źródłem danych. Specyfikacje: [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md), [docs/116](116_PATCH_STRATEGY.md).
+Integracje: rodzaj źródła `environment` i czwarty plik importu (PSCP-182), temat webhooka `known_issues` (PSCP-179), zwykłe odnośniki do Jiry i Azure DevOps bez pobierania. Ścieżki są w OpenAPI. SaaS, on-premise i hybryda różnią się tylko źródłem danych. Specyfikacje: [docs/114](114_KNOWN_ISSUES.md), [docs/115](115_UPGRADE_INTELLIGENCE.md), [docs/116](116_PATCH_STRATEGY.md).

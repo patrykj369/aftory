@@ -35,15 +35,15 @@ Stan na 2026-12-23, z wierszami dopisywanymi przez późniejsze zadania; §3a z 
 
 Właściciel polecił 2026-12-23 działać dalej według listy z [docs/78](78_COMPETITORS.md) §5: PSCP-101, 099, 100, 102 i 103 (zrobione). Potem kolejne języki SDK (PSCP-105–110). PSCP-104 musi być gotowe przed pierwszym publicznym wydaniem.
 
-## 3a. Planowane po MVP (decyzja właściciela 2026-12-30)
+## 3a. Błędy produktu, aktualizacje i strategia (decyzja właściciela 2026-12-30)
 
-**Żadna z tych funkcji jeszcze nie istnieje.** Etap M6, P1, po kolei. Nie blokują pierwszego wydania.
+Zbudowane 2026-12-31 (PSCP-176–192, PR #164), czekają na przyjęcie przez właściciela. Etap M6. Nie blokują pierwszego wydania.
 
-| Obszar | Co już jest i zostanie użyte | Do dodania | Zadanie |
+| Obszar | Z czego korzysta | Co robi | Zadanie |
 |---|---|---|---|
-| Znane problemy produktu ([docs/114](114_KNOWN_ISSUES.md)) | Silnik wpływu, kampanie, komunikaty, planer, widok klienta | Rejestr, oceny wydań, cztery grupy klientów, warunki, potwierdzenia klienta | PSCP-176–181, 183 |
-| Ścieżki aktualizacji ([docs/115](115_UPGRADE_INTELLIGENCE.md)) | Potwierdzone wydania, kanały, LTS i EOL, import | Dane o środowisku, wymagania, przejścia, ścieżki, symulacja, plany klientów | PSCP-182, 184–188 |
-| Strategia poprawek ([docs/116](116_PATCH_STRATEGY.md)) | Kampanie, zatwierdzanie ze skrótem danych, raporty | Porównanie strategii, szacunki nakładu, rekomendacja, cel na instalację | PSCP-189–192 |
+| Znane problemy produktu ([docs/114](114_KNOWN_ISSUES.md)) | Silnik wpływu, kampanie, komunikaty, planer, widok klienta | Rejestr z ocenami wydań, cztery grupy klientów, warunki techniczne, kampania, komunikat, głos klientów | PSCP-176–181, 183 |
+| Ścieżki aktualizacji ([docs/115](115_UPGRADE_INTELLIGENCE.md)) | Potwierdzone wydania, kanały, LTS i EOL, import | Dane o środowisku, wymagania i przejścia wydań, droga jednej instalacji, gotowość całej bazy, symulacja, plany klientów, powiązania instalacji | PSCP-182, 184–188 |
+| Strategia poprawek ([docs/116](116_PATCH_STRATEGY.md)) | Kampanie, zatwierdzanie ze skrótem danych, raporty | Porównanie do ośmiu strategii, nakład i czas, rekomendacja tylko przy jednoznacznym wyniku, decyzja, cel na instalację | PSCP-189–192 |
 
 ## 4. Świadomie poza zakresem
 

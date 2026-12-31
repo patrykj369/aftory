@@ -3,7 +3,21 @@
 
 Release notes shown in the application (Settings → Version and changes) and shipped in every release bundle. Each version
 has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet in a release, then the items in English
-(`### en`) and in Polish (`### pl`), one `- ` line per change, written for the people who use and run Aftory.
+(`### en
+
+- Known issues: write down a fault of your product, say which releases have it and which have the fix, and see which customers run them. A campaign, a customer notice and what customers say go with it. A known issue never appears among vulnerabilities, in VEX, CSAF or CRA material.
+- Way to a release: describe what a release needs and which updates you allow, and Aftory shows, for one installation or for all of them, who can go right away, who has to stop on the way and who has to change the environment first. A plan for one customer can be downloaded. Aftory plans and never updates anything itself.
+- Customer environment: versions of databases, runtimes and systems at your customers, entered by hand, from a file or from a source. Confirmed, entered by hand, out of date, conflicting and missing data are told apart.
+- Patch strategies: compare releasing the fix only in the newest channel or in older ones too, by whom it reaches, how many hours it takes and when it can be done. Aftory recommends one only when it is not worse in any respect. The decision sets the target release of each installation in the campaign.
+- Each installation of a campaign can have its own target release.
+ and in Polish (`### pl
+
+- Znane problemy: zapisz błąd swojego produktu, wskaż wydania z błędem i z poprawką i zobacz, u których klientów działają. Do tego kampania, komunikat do klientów i to, co mówią klienci. Znany problem nigdy nie trafia do podatności, VEX, CSAF ani materiałów CRA.
+- Droga do wydania: opisz, czego wymaga wydanie i na które przejścia pozwalasz, a Aftory pokaże dla jednej instalacji albo dla wszystkich, kto może przejść od razu, kto przez wydanie pośrednie, a kto musi najpierw zmienić środowisko. Plan dla klienta można pobrać. Aftory planuje i niczego samo nie aktualizuje.
+- Środowisko klientów: wersje baz, środowisk uruchomieniowych i systemów u klientów, wpisane ręcznie, z pliku albo ze źródła. Dane potwierdzone, podane ręcznie, nieaktualne, sprzeczne i brakujące są rozróżnione.
+- Strategie poprawki: porównaj wydanie poprawki tylko w najnowszym kanale albo także w starszych: do kogo dotrze, ile zajmie godzin i na kiedy da się to zrobić. Aftory rekomenduje strategię tylko wtedy, gdy nie jest gorsza pod żadnym względem. Decyzja ustawia docelowe wydanie każdej instalacji w kampanii.
+- Każda instalacja w kampanii może mieć własne docelowe wydanie.
+, one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 

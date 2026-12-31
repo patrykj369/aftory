@@ -157,9 +157,9 @@ Decyzja właściciela 2026-12-18, ADR-028, PSCP-093–098. MUST oznacza implemen
 | FR-099 | MUST | Opcjonalna narracja techniczna/zarządcza dla istniejących raportów | Liczby/mianowniki, daty i zakres z deterministycznego snapshotu, odnośniki; raport podstawowy identyczny bez AI, brak automatycznych deklaracji zgodności i zgłoszeń. |
 | FR-100 | MUST | Sugestie działań naprawczych i weryfikacyjnych z kontrolą człowieka | Wyjaśnienie źródeł i ograniczeń, brak automatycznego wykonania; istniejący planner, akceptacja i dowody pozostają niezależne. |
 
-## FR-13. Known Issue Intelligence (P1, M6, planowane)
+## FR-13. Known Issue Intelligence (P1, M6)
 
-Decyzja właściciela z 2026-12-30, ADR-047. **Niezaimplementowane.** Szczegóły: [docs/114](114_KNOWN_ISSUES.md).
+Decyzja właściciela z 2026-12-30, ADR-047. Zbudowane 2026-12-31 (PR #164). Szczegóły: [docs/114](114_KNOWN_ISSUES.md).
 
 | ID | P | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|
@@ -172,9 +172,9 @@ Decyzja właściciela z 2026-12-30, ADR-047. **Niezaimplementowane.** Szczegół
 | FR-111 | SHOULD | Odnośniki do Jiry, Azure DevOps i innych systemów | Klucz i adres https; Aftory go nie otwiera; status obcego systemu nie zmienia żadnego stanu. |
 | FR-112 | SHOULD | Oświadczenia klienta, raport i historia | Zgłoszenie błędu i potwierdzenie rozwiązania są osobno od dowodu wydania i nie zmieniają wyniku; historia tylko do dopisywania; eksport PL i EN. |
 
-## FR-14. Upgrade Intelligence (P1, M6, planowane)
+## FR-14. Upgrade Intelligence (P1, M6)
 
-Decyzja właściciela z 2026-12-30, ADR-048. **Niezaimplementowane.** Szczegóły: [docs/115](115_UPGRADE_INTELLIGENCE.md).
+Decyzja właściciela z 2026-12-30, ADR-048. Zbudowane 2026-12-31 (PR #164). Szczegóły: [docs/115](115_UPGRADE_INTELLIGENCE.md).
 
 | ID | P | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|
@@ -188,9 +188,9 @@ Decyzja właściciela z 2026-12-30, ADR-048. **Niezaimplementowane.** Szczegół
 | FR-120 | SHOULD | Plan aktualizacji klienta, eksport i powiązanie z kampanią | Niezmienna migawka ze skrótem; zadania po wyborze osoby; stałe zdanie, że zgodność nie gwarantuje powodzenia; brak wykonywania aktualizacji. |
 | FR-121 | SHOULD | Zależności między produktami i usługami | Jawne powiązania w obrębie klienta; brak powiązania to „nie wiadomo”; osoba bez dostępu nie poznaje drugiego produktu; cykl zgłoszony. |
 
-## FR-15. Patch Strategy Engine (P1, M6, planowane)
+## FR-15. Patch Strategy Engine (P1, M6)
 
-Decyzja właściciela z 2026-12-30, ADR-049. **Niezaimplementowane.** Szczegóły: [docs/116](116_PATCH_STRATEGY.md).
+Decyzja właściciela z 2026-12-30, ADR-049. Zbudowane 2026-12-31 (PR #164). Szczegóły: [docs/116](116_PATCH_STRATEGY.md).
 
 | ID | P | Wymaganie | Kryterium akceptacji |
 |---|---|---|---|

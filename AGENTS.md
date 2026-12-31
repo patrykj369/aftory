@@ -61,9 +61,9 @@ Kryteria akceptacji spełnione, testy uruchomione, brak nowych blokujących bł�
 
 Zachowaj wszystkie dotychczasowe P0, w tym planer. Stosuj docs/15, FR-025–029, FR-076–079 i PSCP-045–049, 056–058, 076–079. Self-hosted jest pierwszym modelem produktu; SaaS odroczony, bez nowych płatnych usług. Role oznaczają odpowiedzialność i uprawnienia, nie wymagane stanowiska. Marketing może inspirować się strategią komunikacji i budowania społeczności OpenBot, nie kopiować jego layoutu, materiałów, kodu ani copy. Nie publikuj niezatwierdzonych cen, warunków Community, twierdzeń o zgodności CRA ani fikcyjnych funkcji. Zachowaj izolację, jawne unknown i rygor dowodowy.
 
-## Planowane obszary M6: znane problemy, ścieżki aktualizacji, strategia poprawek (ADR-047–049)
+## Obszary M6: znane problemy, ścieżki aktualizacji, strategia poprawek (ADR-047–049)
 
-Specyfikacje: [docs/114](docs/114_KNOWN_ISSUES.md), [docs/115](docs/115_UPGRADE_INTELLIGENCE.md), [docs/116](docs/116_PATCH_STRATEGY.md). Kolejność i zależności: PSCP-176–192 w `TO_DO_TASKS.md`. Nie blokują PSCP-112. Do ukończenia opisuj je wyłącznie jako planowane, także na stronie publicznej.
+Specyfikacje: [docs/114](docs/114_KNOWN_ISSUES.md), [docs/115](docs/115_UPGRADE_INTELLIGENCE.md), [docs/116](docs/116_PATCH_STRATEGY.md). Zadania: PSCP-176–192. Nie blokują PSCP-112.
 
 - Znany problem nie jest podatnością: nie zapisuj go w `vulnerabilities` i nie pokazuj w VEX, CSAF, CRA ani alertach bezpieczeństwa. Nie twórz drugiego silnika wpływu ani drugiego modułu kampanii.
 - Działające wydanie z poprawką nie znaczy, że problem klienta jest rozwiązany. Spełnione wymagania nie gwarantują udanej aktualizacji.

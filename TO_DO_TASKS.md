@@ -59,7 +59,7 @@ Wszystkie pozycje M6 z 2026-12-10 są w DONE_TASKS.md (ostatnia PSCP-089, 2026-1
 
 ### Post-Release Intelligence: znane problemy, ścieżki aktualizacji, strategia poprawek (decyzja właściciela 2026-12-30)
 
-**W realizacji od 2026-12-30** na polecenie właściciela, wyjątkowo w jednym PR dla wszystkich zadań PSCP-176–192; bieżący stan w `IMPLEMENTATION_PROGRESS.md`. Decyzja: [docs/16](docs/16_DECISION_RECORD.md) §6g, ADR-047–049. **Nie blokują PSCP-112:** pierwsze publiczne wydanie i zadania P0 idą pierwsze.
+**W realizacji od 2026-12-30** na polecenie właściciela, wyjątkowo w jednym PR dla wszystkich zadań PSCP-176–192; bieżący stan w `IMPLEMENTATION_PROGRESS.md`. Wszystkie zadania są zbudowane w PR #164 i czekają na przegląd właściciela; wiersze przechodzą do DONE_TASKS.md dopiero po jego akceptacji. Decyzja: [docs/16](docs/16_DECISION_RECORD.md) §6g, ADR-047–049. **Nie blokują PSCP-112:** pierwsze publiczne wydanie i zadania P0 idą pierwsze.
 
 Kolejność: PSCP-176 → 177 → 178 → 179 → 180 → 181 → 182 → 183 → 184 → 185 → 186 → 187 → 188 → 189 → 190 → 191 → 192. Zadania 176 i 182 nie zależą od żadnego innego. PSCP-176 i 177 dają listę klientów bez zmian w kampaniach; uogólnienie kampanii (178) przychodzi dopiero wtedy, gdy jest potrzebne. Po PSCP-179 i PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu rynku.
 

@@ -83,7 +83,7 @@ Tabela z filtrami, paginacją, zachowaniem kontekstu i pustym stanem; szczegół
 
 Overview pokazuje aktualne / zaległe / EOL / unknown oraz rozbieżności węzłów i świeżość danych, oddzielnie od ekspozycji CVE. Operator definiuje politykę wydania i termin aktualizacji per kanał; drill-down prowadzi do instalacji, manifestu, przyczyn i historii. Raporty okresowe są snapshotami, nie domniemaniem pełnego pokrycia. Użytkownik może rozpocząć istniejącą kampanię z listy luk. Implementacja: [docs/44](44_FLEET_DASHBOARD.md). Administrator/programista może pełnić role operacyjne i security, z audytem i polityką zatwierdzeń; stanowisko PSIRT nie jest wymagane.
 
-## Planowane przepływy (M6, niezaimplementowane)
+## Błędy produktu, aktualizacje i strategia (M6)
 
 ### WF-08. Błąd produktu: od wpisu do poprawki u klientów
 

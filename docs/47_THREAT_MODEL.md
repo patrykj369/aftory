@@ -82,6 +82,11 @@ Status: przegląd wykonany w PSCP-050 na kodzie z `main` po PSCP-044, do akcepta
 | **I:** plik klienta trafia do kogoś innego (PSCP-103) | Szyfrowany kodem 120-bitowym, pokazanym raz i przekazywanym inną drogą; eksport w audycie z sumą SHA-256. Pliku nie można odwołać i ekran to mówi | `CustomerViewTests`, `viewer.test.tsx` |
 | **E:** podniesienie uprawnień przez rolę | Filtr ról na każdej ścieżce, macierz generowana z kodu | `RouteSecurityTests` (każda rola spoza zestawu ścieżki = 403) |
 | **E:** wykonanie polecenia u klienta | Brak takiej zdolności: żadnego `Process.Start`, listenera, ładowania kodu w `src`. Jeden wyjątek, ADR-042: `aftory-connect` uruchamia `dotnet`, `node` i `npm` oraz aplikację programisty na jego własnym komputerze, po jego zgodzie; nazwy są stałe w kodzie i nie zależą od Aftory ani od kodu podłączenia | `ProductCapabilityTests`, `CollectorTests`, `MeasureTests`, docs/40 (T-SEC-08) |
+| **T/I:** błąd produktu trafia do dokumentów bezpieczeństwa albo do klienta bez decyzji osoby (PSCP-176–181) | Osobne tabele zamiast wpisu w `vulnerabilities`; do klienta idzie tylko treść wysłanego komunikatu, a wpływ biznesowy, odnośniki i notatki nie są częścią szablonu ani widoku | `KnownIssueTests`, `KnownIssueNoticeTests` |
+| **T:** dane o środowisku, oświadczenie klienta albo plan udają dowód (PSCP-181, 182, 187) | Osobne tabele, których silnik ekspozycji nie czyta jako obserwacji; klasa danych liczona na odczycie; zawieszone źródło od razu traci głos | `EnvironmentTests`, `KnownIssueNoticeTests`, `UpgradeTests` |
+| **I:** nazwa produktu spoza zakresu osoby przez wymagania i powiązania instalacji (PSCP-188) | API podaje tylko liczbę ukrytych wymagań; powiązanie wyłącznie w obrębie jednego klienta; zapis polityki zachowuje ukryte wpisy | `UpgradeTests`, `ProductPermissionLeakTests` |
+| **T:** zatwierdzenie strategii na nieaktualnych danych albo dwa razy (PSCP-192) | Skrót danych i poprzednia decyzja w żądaniu, 409 `data_changed` i `decision_changed`; decyzje tylko do dopisywania | `PatchStrategyTests` |
+| **D:** droga liczona dla ogromnej bazy albo cyklu przejść (PSCP-185, 186, 189) | Limit 2000 instalacji podany w wyniku, przeszukiwanie bez powtórzeń, najwyżej 8 strategii | `UpgradePathTests`, `UpgradeTests`, `PatchStrategyTests` |
 
 ## 4. Mapa testów T-SEC
 

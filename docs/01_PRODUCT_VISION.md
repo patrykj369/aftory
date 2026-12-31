@@ -76,9 +76,9 @@ Wartość codzienna: monitorowanie i raportowanie stanu floty również bez akty
 
 Strategia: najpierw self-hosted; SaaS dopiero po odrębnej decyzji. Konkurujemy dostępnością cenową, source-available, kontrolą danych, prostym onboardingiem, niezależnością od dystrybucji i charakterystyczną komunikacją produktową. Przewaga cenowa jest hipotezą do pomiaru TCO, nie stwierdzeniem, że każdy konkurent jest droższy. CRA jest katalizatorem oraz kierunkiem roadmapy przed 11.12.2027, nie obietnicą automatycznej zgodności. Zachować pełny MVP i walidację, również dla planera. Szczegóły docs/15.
 
-## 9. Trzy planowane obszary (decyzja właściciela 2026-12-30)
+## 9. Błędy produktu, aktualizacje i strategia poprawek (decyzja właściciela 2026-12-30)
 
-**Planowane, niezaimplementowane.** Dziś Aftory odpowiada, kogo dotyczy podatność i czy poprawka naprawdę działa. Producent ma jeszcze trzy pytania, na które odpowiada arkuszem albo przeczuciem:
+Zbudowane 2026-12-31 (PSCP-176–192, PR #164), czekają na przyjęcie przez właściciela. Pierwsza część Aftory odpowiada, kogo dotyczy podatność i czy poprawka naprawdę działa. Te trzy obszary odpowiadają na pytania, na które producent odpowiadał dotąd arkuszem albo przeczuciem:
 
 | Pytanie | Obszar | Specyfikacja |
 |---|---|---|
