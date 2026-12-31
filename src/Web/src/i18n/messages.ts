@@ -5,6 +5,7 @@
 import { customerView } from './customerView';
 import { environment } from './environment';
 import { knownIssues } from './knownIssues';
+import { upgrades } from './upgrades';
 import type { Locale } from './core';
 
 export { locales, type Locale } from './core';
@@ -13,6 +14,7 @@ const en = {
   ...customerView.en,
   ...environment.en,
   ...knownIssues.en,
+  ...upgrades.en,
   'guide.button': 'Guide',
   'guide.title': 'Guide',
   'guide.lead': 'Step-by-step instructions that lead you through the real screens. You see the ones your role can carry out.',
@@ -1405,12 +1407,13 @@ const en = {
   'lifecycle.reinstateNode': 'Reinstate server',
   'base.import': 'Import from a file',
   'import.title': 'Import from a file',
-  'import.lead': 'Bring customers, installations and servers in from a spreadsheet. You see every change and every problem before anything is written.',
+  'import.lead': 'Bring customers, installations, servers and their environment in from a spreadsheet. You see every change and every problem before anything is written.',
   'import.upload': 'Upload files',
-  'import.uploadLead': 'Use one, two or all three templates. Rows are matched by identifier, so uploading the same files again changes nothing.',
+  'import.uploadLead': 'Use the templates you need, one or more. Rows are matched by identifier, so uploading the same files again changes nothing.',
   'import.file.customers': 'Customers',
   'import.file.installations': 'Installations',
   'import.file.nodes': 'Servers',
+  'import.file.environment': 'Environment',
   'import.template': 'Download Excel template',
   'import.rules':
     'Excel (.xlsx) or CSV in UTF-8. Keep the first row as it is in the template. At most 5 MB and 10,000 rows per file. Formulas and cells starting with = + - @ are refused.',
@@ -1476,6 +1479,9 @@ const en = {
   'import.code.installation_decommissioned': 'The installation is withdrawn in Aftory. Reinstate it there first.',
   'import.code.decommissioned_in_aftory': 'The server was withdrawn with evidence. Reinstate it in Aftory, not by import.',
   'import.code.future_timestamp': 'Cannot be in the future.',
+  'import.code.unknown_component': 'This component is not in the settings of the customer environment.',
+  'import.code.version_or_absent': 'Give the version or say that the component is absent, not both.',
+  'import.code.invalid_version': 'A version has letters, digits, spaces and . _ + ~ ( ) - only. No addresses, machine names or connection settings.',
   'import.code.no_nodes_to_confirm': 'There are no active servers to confirm for this installation.',
   'findings.title': 'Scanner findings',
   'findings.lead': 'What scanners report for this release. Whether it is affected is decided by an assessment.',
@@ -2180,6 +2186,7 @@ const en = {
   'discovery.howToRegister': 'If this is your build, register its release from the build output; a name the sender used is only a hint.',
   'discovery.openObservation': 'Open the newest measurement',
   'kind.installed-base': 'Installed base (CRM, ITSM)',
+  'kind.environment': 'Customer environment',
   'sources.applyInstalledBase': 'Apply installed-base imports without review when they have no errors',
   'sources.applyInstalledBaseHint': 'Off: every import from this source waits as a preview until someone commits it. Matching is always by external id.',
   'installedBaseSync.title': 'Send the installed base from a CRM, ITSM or CMDB',
@@ -4675,6 +4682,7 @@ const pl: Record<MessageKey, string> = {
   ...customerView.pl,
   ...environment.pl,
   ...knownIssues.pl,
+  ...upgrades.pl,
   'guide.button': 'Instrukcja',
   'guide.title': 'Instrukcja',
   'guide.lead': 'Instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany. Widzisz te, które możesz wykonać w swojej roli.',
@@ -6065,13 +6073,14 @@ const pl: Record<MessageKey, string> = {
   'lifecycle.reinstateNode': 'Przywróć serwer',
   'base.import': 'Import z pliku',
   'import.title': 'Import z pliku',
-  'import.lead': 'Wczytaj klientów, instalacje i serwery z arkusza. Każdą zmianę i każdy problem widzisz, zanim cokolwiek zostanie zapisane.',
+  'import.lead': 'Wczytaj klientów, instalacje, serwery i ich środowisko z arkusza. Każdą zmianę i każdy problem widzisz, zanim cokolwiek zostanie zapisane.',
   'import.upload': 'Wgraj pliki',
   'import.uploadLead':
-    'Użyj jednego, dwóch lub wszystkich trzech szablonów. Wiersze są dopasowywane po identyfikatorze, więc ponowne wgranie tych samych plików niczego nie zmienia.',
+    'Użyj tych szablonów, których potrzebujesz. Wiersze są dopasowywane po identyfikatorze, więc ponowne wgranie tych samych plików niczego nie zmienia.',
   'import.file.customers': 'Klienci',
   'import.file.installations': 'Instalacje',
   'import.file.nodes': 'Serwery',
+  'import.file.environment': 'Środowisko',
   'import.template': 'Pobierz szablon Excel',
   'import.rules':
     'Excel (.xlsx) albo CSV w UTF-8. Pierwszy wiersz zostaw taki jak w szablonie. Najwyżej 5 MB i 10 000 wierszy na plik. Formuły i komórki zaczynające się od = + - @ są odrzucane.',
@@ -6137,6 +6146,9 @@ const pl: Record<MessageKey, string> = {
   'import.code.installation_decommissioned': 'Instalacja jest wycofana w Aftory. Najpierw przywróć ją tam.',
   'import.code.decommissioned_in_aftory': 'Serwer wycofano z dowodem. Przywróć go w Aftory, nie importem.',
   'import.code.future_timestamp': 'Nie może być w przyszłości.',
+  'import.code.unknown_component': 'Tego składnika nie ma w ustawieniach środowiska klientów.',
+  'import.code.version_or_absent': 'Podaj wersję albo zaznacz, że składnika nie ma, ale nie jedno i drugie.',
+  'import.code.invalid_version': 'Wersja może mieć tylko litery, cyfry, spacje oraz . _ + ~ ( ) -. Bez adresów, nazw maszyn i ustawień połączeń.',
   'import.code.no_nodes_to_confirm': 'Ta instalacja nie ma aktywnych serwerów do potwierdzenia.',
   'findings.title': 'Wyniki skanerów',
   'findings.lead': 'Co skanery zgłaszają dla tego wydania. O tym, czy jest podatne, decyduje ocena.',
@@ -6846,6 +6858,7 @@ const pl: Record<MessageKey, string> = {
   'discovery.howToRegister': 'Jeśli to Twój build, zarejestruj jego wydanie z wyniku buildu; nazwa podana przez nadawcę to tylko wskazówka.',
   'discovery.openObservation': 'Otwórz najnowszy pomiar',
   'kind.installed-base': 'Baza instalacji (CRM, ITSM)',
+  'kind.environment': 'Środowisko klienta',
   'sources.applyInstalledBase': 'Zatwierdzaj importy bazy instalacji bez przeglądu, gdy nie mają błędów',
   'sources.applyInstalledBaseHint':
     'Wyłączone: każdy import z tego źródła czeka jako podgląd, aż ktoś go zatwierdzi. Dopasowanie jest zawsze po identyfikatorze zewnętrznym.',

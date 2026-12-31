@@ -6,9 +6,11 @@ import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import type { Product, Release } from '../api/products';
 import { questionHref } from '../api/questions';
+import { Tabs } from '../components/Tabs';
+import { UpgradePolicyPanel } from '../components/UpgradePolicyPanel';
 import { ProductLifecyclePanel, type LifecycleClient } from '../components/ReleaseLifecycle';
 import { useI18n } from '../i18n/I18nProvider';
-import { Link } from '../router';
+import { Link, useSearchParam } from '../router';
 import { canConnect } from './ConnectProduct';
 import { canEditRegistry } from './Products';
 import { ReleaseDiscoveryPanel, type DiscoveryClient } from './ReleaseDiscovery';
@@ -41,6 +43,7 @@ export function ProductDetail({
 }) {
   const { t, formatDateTime } = useI18n();
   const editable = canEditRegistry(tenant);
+  const tab = useSearchParam('tab') === 'upgrades' ? 'upgrades' : 'releases';
   const [product, setProduct] = useState<Load<Product>>({ kind: 'loading' });
   const [releases, setReleases] = useState<Load<Releases>>({ kind: 'loading' });
   const [version, setVersion] = useState(0);
@@ -148,72 +151,87 @@ export function ProductDetail({
 
       {p.archived && <p className="notice">{t('product.archivedNotice')}</p>}
 
-      <section className="panel" aria-labelledby="releases-title" aria-busy={releases.kind === 'loading'}>
-        <div>
-          <h2 id="releases-title">
-            {t('product.releases')}
-            {releases.kind === 'ready' && <span className="count">{releases.value.total}</span>}
-          </h2>
-          <p className="hint">{t('product.releasesLead')}</p>
-        </div>
-        {releases.kind === 'failed' && (
-          <p className="notice" role="alert">
-            {t('product.failed')}
-          </p>
-        )}
-        {releases.kind === 'ready' && releases.value.items.length === 0 && (
-          <p className="hint">
-            {t('product.noReleases')} {connects && <Link href={`/products/${p.id}/connect`}>{t('connect.none')}</Link>}
-          </p>
-        )}
-        {releases.kind === 'ready' && releases.value.items.length > 0 && (
-          <div className="table-wrap">
-            <table className="table table--stack">
-              <thead>
-                <tr>
-                  <th scope="col">{t('release.id')}</th>
-                  <th scope="col">{t('release.label')}</th>
-                  <th scope="col">{t('release.artifacts')}</th>
-                  <th scope="col">{t('release.registered')}</th>
-                  <th scope="col">{t('release.digest')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {releases.value.items.map((r) => (
-                  <tr key={r.id}>
-                    <td data-label={t('release.id')} className="mono">
-                      <Link href={`/releases/${r.id}`}>{r.releaseExternalId}</Link>
-                    </td>
-                    <td data-label={t('release.label')}>{r.versionLabel}</td>
-                    <td data-label={t('release.artifacts')}>{r.artifactCount}</td>
-                    <td data-label={t('release.registered')}>
-                      <time dateTime={r.registeredAt}>{formatDateTime(new Date(r.registeredAt))}</time>
-                    </td>
-                    <td data-label={t('release.digest')} className="mono" title={r.manifestDigest}>
-                      {shortDigest(r.manifestDigest)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {releases.kind === 'ready' && releases.value.next && (
-          <div>
-            <button type="button" className="button-secondary" onClick={more}>
-              {t('products.more')}
-            </button>
-          </div>
-        )}
-      </section>
+      <Tabs
+        label={p.name}
+        items={(['releases', 'upgrades'] as const).map((x) => ({
+          href: x === 'releases' ? `/products/${p.id}` : `/products/${p.id}?tab=${x}`,
+          label: t(`product.tab.${x}`),
+          current: x === tab,
+        }))}
+      />
 
-      <ProductLifecyclePanel tenant={tenant} productId={p.id} client={lifecycle} key={version} />
+      {tab === 'upgrades' && <UpgradePolicyPanel tenant={tenant} productId={p.id} />}
 
-      <ReleaseDiscoveryPanel tenant={tenant} productId={p.id} client={discovery} />
-      {editable && !p.archived && (
-        <RegisterRelease tenant={tenant} productId={p.id} client={client} known={releases.kind === 'ready' ? releases.value.items : []} onDone={reload} />
+      {tab === 'releases' && (
+        <>
+          <section className="panel" aria-labelledby="releases-title" aria-busy={releases.kind === 'loading'}>
+            <div>
+              <h2 id="releases-title">
+                {t('product.releases')}
+                {releases.kind === 'ready' && <span className="count">{releases.value.total}</span>}
+              </h2>
+              <p className="hint">{t('product.releasesLead')}</p>
+            </div>
+            {releases.kind === 'failed' && (
+              <p className="notice" role="alert">
+                {t('product.failed')}
+              </p>
+            )}
+            {releases.kind === 'ready' && releases.value.items.length === 0 && (
+              <p className="hint">
+                {t('product.noReleases')} {connects && <Link href={`/products/${p.id}/connect`}>{t('connect.none')}</Link>}
+              </p>
+            )}
+            {releases.kind === 'ready' && releases.value.items.length > 0 && (
+              <div className="table-wrap">
+                <table className="table table--stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('release.id')}</th>
+                      <th scope="col">{t('release.label')}</th>
+                      <th scope="col">{t('release.artifacts')}</th>
+                      <th scope="col">{t('release.registered')}</th>
+                      <th scope="col">{t('release.digest')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {releases.value.items.map((r) => (
+                      <tr key={r.id}>
+                        <td data-label={t('release.id')} className="mono">
+                          <Link href={`/releases/${r.id}`}>{r.releaseExternalId}</Link>
+                        </td>
+                        <td data-label={t('release.label')}>{r.versionLabel}</td>
+                        <td data-label={t('release.artifacts')}>{r.artifactCount}</td>
+                        <td data-label={t('release.registered')}>
+                          <time dateTime={r.registeredAt}>{formatDateTime(new Date(r.registeredAt))}</time>
+                        </td>
+                        <td data-label={t('release.digest')} className="mono" title={r.manifestDigest}>
+                          {shortDigest(r.manifestDigest)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {releases.kind === 'ready' && releases.value.next && (
+              <div>
+                <button type="button" className="button-secondary" onClick={more}>
+                  {t('products.more')}
+                </button>
+              </div>
+            )}
+          </section>
+
+          <ProductLifecyclePanel tenant={tenant} productId={p.id} client={lifecycle} key={version} />
+
+          <ReleaseDiscoveryPanel tenant={tenant} productId={p.id} client={discovery} />
+          {editable && !p.archived && (
+            <RegisterRelease tenant={tenant} productId={p.id} client={client} known={releases.kind === 'ready' ? releases.value.items : []} onDone={reload} />
+          )}
+          {editable && <ManageProduct tenant={tenant} product={p} client={client} onChanged={(next) => setProduct({ kind: 'ready', value: next })} />}
+        </>
       )}
-      {editable && <ManageProduct tenant={tenant} product={p} client={client} onChanged={(next) => setProduct({ kind: 'ready', value: next })} />}
     </>
   );
 }

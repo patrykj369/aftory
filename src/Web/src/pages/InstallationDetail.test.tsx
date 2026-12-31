@@ -395,6 +395,7 @@ describe('InstallationDetail', () => {
       '/installations/i1',
       '/installations/i1?tab=issues',
       '/installations/i1?tab=updates',
+      '/installations/i1?tab=environment',
       '/installations/i1?tab=history',
     ]);
     fireEvent.click(tabs.getByRole('link', { name: 'History' }));

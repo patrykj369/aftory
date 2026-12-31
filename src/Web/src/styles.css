@@ -5291,3 +5291,52 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
 .facts--wide {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Upgrade paths (docs/115): what a step needs, shortcuts written pair by pair, and the way as a chain of versions. */
+.upgrade-needs,
+.upgrade-obstacles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.upgrade-pairs {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.upgrade-path {
+  display: grid;
+  gap: 6px;
+}
+.upgrade-path > p,
+.upgrade-indicative > p {
+  margin: 0;
+}
+.upgrade-indicative {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.upgrade-note {
+  max-width: 75ch;
+  white-space: pre-line;
+}
+.upgrade-chain {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.count-filter--still {
+  cursor: default;
+}
+.count-filter--still:hover {
+  background: transparent;
+}
+.panel .catalog__item h3 {
+  margin: 0;
+}
