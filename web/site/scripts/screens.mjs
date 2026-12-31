@@ -28,7 +28,7 @@ const one = (list, test) => {
   return found;
 };
 const desk = one('products', (p) => p.externalId === 'desk').id;
-const campaign = one('campaigns', (c) => c.campaign.productId === desk).campaign;
+const campaign = one('campaigns', (c) => c.campaign.productId === desk && c.campaign.vulnerabilityId).campaign;
 const cve = campaign.vulnerabilityId;
 const screens = {
   overview: '/',
@@ -52,7 +52,7 @@ const panels = {
   evidence: [screens.installation, 'nodes-title'],
   vulnerabilities: [screens.impact, 'impact-result-title'],
   alerting: [screens.alert, 'alert-facts'],
-  fixing: [`/campaigns/${one('campaigns', (c) => c.campaign.productId !== desk && c.campaign.status === 'open').campaign.id}`, 'campaign-scope'],
+  fixing: [`/campaigns/${one('campaigns', (c) => c.campaign.productId !== desk && c.campaign.vulnerabilityId && c.campaign.status === 'open').campaign.id}`, 'campaign-scope'],
   customers: [screens.scan, 'scan-answers-title'],
   cra: [screens.cra, 'cra-clocks'],
   running: ['/administration/audit', 'audit-title'],
