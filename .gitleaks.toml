@@ -11,4 +11,5 @@ regexes = ['''^signingKey(?:Fingerprint)?": ?"[0-9A-F]{40}"$''']
 [[allowlists]]
 description = "Key of a planner check: one or two record ids, not a credential (PSCP-143, recording of the browser demo)"
 regexTarget = "match"
-regexes = ['''^taskKey": ?"[0-9a-f]{32}(?:/[0-9a-f]{32})?"$''']
+# The scan of a folder reads a file in pieces, so the end of a piece may cut the value short.
+regexes = ['''^taskKey": ?"[0-9a-f]{10,32}(?:/[0-9a-f]{0,32})?"?$''']

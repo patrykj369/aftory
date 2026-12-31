@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The browser part of T-HOST-02 (run.sh): what INSTALL.md §7 tells a new customer to do, done through the interface only,
-// and then the work on one vulnerability up to its closure.
+// then the work on one vulnerability up to its closure, and the work on a fault of the product (areas.cjs).
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -289,6 +289,7 @@ async function main() {
     if (!fs.readFileSync(pdf, 'latin1').startsWith('%PDF-1.7')) throw new Error('no PDF');
     return path.basename(pdf);
   });
+  await require('./areas.cjs')({ page, main, button, tab, open, step, shot });
   await step('Sign-out', 'the session ends and data needs a new sign-in', async () => {
     await page.locator('.account__button').click();
     await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/logout')), button('Sign out').click()]);
