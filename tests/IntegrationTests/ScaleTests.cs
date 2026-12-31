@@ -138,6 +138,7 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
             await IngestAsync();
             await ReadUnderLoadAsync();
             await AnalysesAsync();
+            await File.WriteAllTextAsync(Path.Combine(Out, "results.md"), _md.ToString());
             await PlannerAndReportsAsync();
         }
         finally
@@ -294,7 +295,7 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
             var nodeIds = new List<string>();
             for (var i = 0; i < Installations; i++)
             {
-                installations.Append(CultureInfo.InvariantCulture, $"i{i:0000},c{i % Math.Max(1, Installations / 10):0000},scale-app,production,ops,,\n");
+                installations.Append(CultureInfo.InvariantCulture, $"i{i:0000},c{i % Math.Max(1, Installations / 10):0000},scale-app,production,ops,{DateTimeOffset.UtcNow.AddHours(-1):yyyy-MM-ddTHH:mm:ssZ},customer-confirmation\n");
                 for (var n = 0; n < NodesPerInstallation; n++)
                 {
                     nodes.Append(CultureInfo.InvariantCulture, $"n{i:0000}-{n},i{i:0000},server,web,active\n");
@@ -706,7 +707,7 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
         await Write(HttpMethod.Put, "environment-components", new { components = keys.Select(k => new { key = k, name = $"Part {k}", kind = "database", comparison = "dotted" }) }, 0);
         await Parallel.ForEachAsync(org.Installations.Index(), new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (i, _) =>
             await Write(HttpMethod.Post, $"installations/{i.Item}/environment",
-                new { items = keys.Select((k, n) => new { componentKey = k, value = $"{10 + ((i.Index + n) % 7)}.{n}" }) }));
+                new { items = keys.Select((k, n) => new { componentKey = k, value = $"{10 + ((i.Index + n) % 7)}.{n}" }) }, status: HttpStatusCode.Created));
         await Write(HttpMethod.Put, $"products/{org.Product}/lifecycle-policy", new
         {
             channels = ids.Chunk((int)Math.Ceiling(ids.Count / (double)Channels)).Select((c, i) => new

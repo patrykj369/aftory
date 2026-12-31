@@ -91,7 +91,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
             return Change.Invalid<UpgradeSimulation>(errors.ToDictionary(e => $"policy.{e.Key}", e => e.Value));
         }
 
-        var after = context with { Policy = policy, Products = await policies.VisibleAsync(ProductsOf(policy).Concat(ProductsOf(context.Policy)), ct) };
+        var after = context with { Policy = policy, Rules = new(policy), Products = await policies.VisibleAsync(ProductsOf(policy).Concat(ProductsOf(context.Policy)), ct) };
         var (ids, truncated) = await InstallationsAsync(productId, null, ct);
         var data = await DataAsync(after, ids, ct);
         var (was, now) = (Readiness(context with { Products = after.Products }, data, truncated), Readiness(after, data, truncated));
@@ -115,10 +115,9 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         var results = new Dictionary<(Guid, Guid), UpgradeResult>();
         foreach (var row in data.Installations)
         {
-            var input = Input(context, data, row);
-            foreach (var target in targets)
+            foreach (var (target, result) in UpgradePaths.Evaluate(Input(context, data, row), targets))
             {
-                results[(row.Installation.Id, target)] = UpgradePaths.Evaluate(input with { TargetReleaseId = target });
+                results[(row.Installation.Id, target)] = result;
             }
         }
 
@@ -130,6 +129,9 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
     private sealed record Context(Guid ProductId, UpgradePolicy? Policy, UpgradeReleaseRef Target, IReadOnlyDictionary<Guid, UpgradeReleaseRef> Releases, IReadOnlyDictionary<Guid, DateTimeOffset?> Support,
         IReadOnlyDictionary<Guid, string> Products, DateTimeOffset At)
     {
+        /// <summary>The policy read once for every installation; another policy needs its own.</summary>
+        public UpgradeRules Rules { get; init; } = new(Policy);
+
         public bool SupportEnded(Guid release) => Support.TryGetValue(release, out var until) && until <= At;
 
         public UpgradeAnswer Answer() => new(Target, SupportEnded(Target.Id), Support.GetValueOrDefault(Target.Id), Policy?.Revision, UpgradePaths.Algorithm, At);
@@ -204,10 +206,10 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
     private static UpgradeInput Input(Context context, Data data, Row row)
     {
         var id = row.Installation.Id;
-        var asked = (context.Policy?.Releases ?? []).SelectMany(r => r.Needs).SelectMany(n => n.AnyOf).Select(a => a.ComponentId).Distinct().ToList();
+        var asked = context.Rules.Components;
         var facts = asked.Select(c => new UpgradeFact(null, c, data.Environment.Read(id, null, c)))
             .Concat(from n in row.Nodes from c in asked where data.Environment.HasNodeFact(id, n.Node.Id, c) select new UpgradeFact(n.Node.Id, c, data.Environment.Read(id, n.Node.Id, c))).ToList();
-        return new UpgradeInput(id, context.Target.Id, context.Policy, [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId))], data.Environment.Components, facts,
+        return new UpgradeInput(id, context.Target.Id, context.Rules, [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId))], data.Environment.Components, facts,
             [.. data.Dependencies[id]])
         {
             ServersConfirmed = row.Servers == TopologyState.Confirmed,

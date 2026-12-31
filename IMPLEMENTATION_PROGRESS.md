@@ -5,12 +5,11 @@ Plik roboczy sesji autonomicznej z 2026-12-30/31 (polecenie właściciela). Jede
 
 ## Stan
 
-- **Etap:** serwer trzech obszarów gotowy (domena, baza z migracjami, API, audyt, eksporty, testy); kontrakt OpenAPI gotowy; trwają ekrany.
-- **Ukończone po stronie serwera:** PSCP-176–192.
-- **W trakcie:** ekrany (`src/Web`), słowa PL/EN, przewodnik.
-- **Pozostałe:** ekrany, demo w przeglądarce (nagranie), pomiar NFR-13, dokumentacja, audyt 12 punktów, raport.
-- **Ostatni poprawny commit:** patrz `git log`; każdy commit PSCP jest wypchnięty na gałąź.
-- **Następna czynność:** `src/Web/src/api/knownIssues.ts`, `environment.ts`, `upgrades.ts`, `patchStrategies.ts`, potem ekrany w kolejności: znane problemy, środowisko i ścieżki, strategie.
+- **Etap:** wszystkie trzy obszary gotowe na serwerze, w kontrakcie i na ekranach. Trwa odbiór: pełna regresja, demo, wdrożenie lokalne, raport.
+- **Ukończone:** PSCP-176–192 (serwer, kontrakt, ekrany PL/EN, przewodniki, demo, dokumentacja, testy), dwa audyty i poprawki ich ustaleń.
+- **Pozostałe:** pełna regresja po poprawkach, nowe nagranie demo i zdjęcia strony, bramka `scripts/check.sh`, pierwszy dzień na czystej kopii, obrazy, raport końcowy.
+- **Ostatni poprawny commit:** patrz `git log`; każdy commit jest wypchnięty na gałąź.
+- **Po akceptacji właściciela (następna gałąź):** wiersze PSCP-176–192 do `DONE_TASKS.md` i usunięcie tego pliku.
 
 ## Plan i zależności
 
@@ -40,6 +39,32 @@ Plik roboczy sesji autonomicznej z 2026-12-30/31 (polecenie właściciela). Jede
 10. Gałąź poprawki to kanał polityki cyklu życia. Rekomendacja tylko wtedy, gdy strategia w niczym nie jest gorsza i nie brakuje żadnej liczby. Bez wag i bez PlanSolver.
 11. Decyzja o strategii uruchamia kampanię albo dołącza do działającej i ustawia wydanie docelowe na instalację tylko dla zarejestrowanych wydań. Zadania z planu i decyzji: najpierw lista, potem potwierdzenie tej samej listy.
 12. Zadania z obu miejsc tworzy jedna klasa `CampaignTaskDrafts`.
+
+13. Punkt startu ścieżki wymaga potwierdzonej, aktualnej i pełnej listy serwerów, tak jak potwierdzenie poprawki.
+
+## Audyt po trzech obszarach
+
+Dwa przeglądy tylko do odczytu: bezpieczeństwo z izolacją i poprawność reguł. Nie znalazły dostępu między organizacjami, pól wewnętrznych u klienta ani znanych problemów w VEX, CSAF, CRA i alertach. Znalazły 18 rzeczy, wszystkie poprawione i pokryte testami:
+
+| Ustalenie | Poprawka |
+|---|---|
+| Dane, które się przeterminowały, nie przywracały instalacji do kampanii | Przegląd okresowy i próba zamknięcia sprawdzają to zawsze |
+| Ścieżka i strategia nie patrzyły na potwierdzenie listy serwerów | Bez potwierdzonej listy wynik jest nierozstrzygnięty, pole `serverList` |
+| Potwierdzony fakt o całej instalacji przeczył serwerom i nikt tego nie widział | Warunek zostaje nierozstrzygnięty |
+| Zadanie z decyzji nazywało wydanie docelowe kampanii zamiast planowanego | Nazwa planowanego wydania |
+| Czas z przesunięciem strefy dawał błąd 500, puste elementy listy też | Zapis w UTC, odpowiedź 400 |
+| Osoba z ograniczonym dostępem dostawała błąd 500 albo tytuł z nazwą ukrytego produktu | Podatność musi być znana w produkcie, tytuły są ukryte |
+| Zatwierdzenie wydań zatwierdzało szkic, którego nikt nie czytał | Pole `issueRevision`, 412 przy innej wersji |
+| Dało się wysłać tekst sprzed zmiany opisu problemu | 409, dopóki ktoś nie sprawdzi tekstu |
+| Ponowne zatwierdzenie nadpisywało, kto zatwierdził pierwszy | Zostaje pierwszy zapis |
+| Kampania pod drugim identyfikatorem podatności nie była znajdowana | Porównanie całej grupy identyfikatorów |
+| Wycofanie problemu mogło zbiec się z ponownym otwarciem kampanii | Blokada wiersza |
+| Limit 50 powiadomień był wspólny dla podatności i problemów | Limit na rodzaj |
+| Ta sama paczka danych zapisywała się dwa razy (dokładność czasu) | Zaokrąglenie do mikrosekundy |
+| Wielkość liter roli serwera | Bez znaczenia |
+| „Porównaj ponownie” gubiło typowe strategie | Są budowane od nowa przed porównaniem |
+
+Pomiar NFR-13 wykazał jeszcze jedno: porównanie strategii trwało 6,7 s (p95). Po poprawce 1,7 s, przy limicie 2 s (docs/115 §12).
 
 ## Wyniki testów
 

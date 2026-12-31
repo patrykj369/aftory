@@ -34,7 +34,7 @@ public class UpgradePathTests
     private static UpgradePolicy Policy(ReleaseRequirements[] releases, params ReleaseTransition[] transitions) => new() { Releases = [.. releases], Transitions = [.. transitions] };
 
     private static UpgradeInput Input(int target, UpgradePolicy? policy, int?[] runs, params UpgradeFact[] facts) =>
-        new(Id(1), Id(target), policy, [.. runs.Select((r, i) => new UpgradeNode(Id(10 + i), null, r is { } n ? Id(n) : null))], Components, facts, []);
+        new(Id(1), Id(target), new(policy), [.. runs.Select((r, i) => new UpgradeNode(Id(10 + i), null, r is { } n ? Id(n) : null))], Components, facts, []);
 
     private static UpgradeResult Run(int target, UpgradePolicy? policy, int?[] runs, params UpgradeFact[] facts) => UpgradePaths.Evaluate(Input(target, policy, runs, facts));
 
@@ -149,7 +149,7 @@ public class UpgradePathTests
         var one = Input(52, policy, [50, 51], Fact("15.2"), Fact("deb12", component: Os), Fact("14", node: Id(11)));
         var two = one with
         {
-            Policy = Policy([Describes(52, [.. needs.Reverse()]), Describes(51, needs)], Step(51, 52), Step(50, 51)),
+            Rules = new(Policy([Describes(52, [.. needs.Reverse()]), Describes(51, needs)], Step(51, 52), Step(50, 51))),
             Nodes = [.. one.Nodes.Reverse()],
             Facts = [.. one.Facts.Reverse()],
         };
@@ -158,6 +158,7 @@ public class UpgradePathTests
         Assert.Equal(a.Outcome, b.Outcome);
         Assert.Equal(a.Paths.Select(p => string.Join(",", p.Steps.Select(s => s.ToReleaseId))), b.Paths.Select(p => string.Join(",", p.Steps.Select(s => s.ToReleaseId))));
         Assert.NotEqual(a.InputSha256, UpgradePaths.Evaluate(one with { Facts = [Fact("15.3"), .. one.Facts.Skip(1)] }).InputSha256);
+        Assert.NotEqual(a.InputSha256, UpgradePaths.Evaluate(one with { Rules = new(Policy([Describes(51, needs), Describes(52, needs)], Step(50, 51), Step(51, 52), Step(50, 52))) }).InputSha256);
         // A fact that no rule asks about changes nothing.
         Assert.Equal(a.InputSha256, UpgradePaths.Evaluate(one with { Facts = [.. one.Facts, Fact("1", component: Id(555))] }).InputSha256);
     }

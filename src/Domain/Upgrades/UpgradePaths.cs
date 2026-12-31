@@ -60,8 +60,42 @@ public sealed record UpgradeFact(Guid? NodeId, Guid ComponentId, EnvironmentRead
 /// <summary>An installation of another product that this one uses, with the releases confirmed there; not all confirmed: null.</summary>
 public sealed record UpgradeDependency(Guid ProductId, Guid InstallationId, IReadOnlyList<Guid>? ReleaseIds);
 
+/// <summary>
+/// A policy read once for many installations: its steps and needs by release, the components it asks about and its checksum.
+/// A policy with fifty releases is asked thousands of times for one screen, so nothing of it is worked out twice.
+/// </summary>
+public sealed class UpgradeRules
+{
+    public UpgradeRules(UpgradePolicy? policy)
+    {
+        var transitions = (policy?.Transitions ?? []).OrderBy(t => t.ToReleaseId).ToList();
+        Allowed = transitions.Where(t => t.Rule == TransitionRule.Allowed).ToLookup(t => t.FromReleaseId);
+        Written = transitions.ToLookup(t => t.FromReleaseId);
+        Requirements = (policy?.Releases ?? []).ToDictionary(r => r.ReleaseId);
+        Components = [.. Requirements.Values.SelectMany(r => r.Needs).SelectMany(n => n.AnyOf).Select(a => a.ComponentId).Distinct().Order()];
+        static string Range(ComponentRange r) => $"{r.ComponentId}[{r.From}|{r.Below}|{string.Join('|', (r.Versions ?? []).Order(StringComparer.Ordinal))}]";
+        var lines = new List<string>();
+        foreach (var r in Requirements.Values)
+        {
+            lines.Add($"release {r.ReleaseId} {r.Complete}");
+            lines.AddRange(r.Needs.Select(n => $"need {r.ReleaseId} {n.Role} {string.Join(" or ", n.AnyOf.Select(Range).Order(StringComparer.Ordinal))}"));
+            lines.AddRange(r.Products.Select(p => $"product {r.ReleaseId} {p.ProductId} {string.Join(' ', p.ReleaseIds.Order())}"));
+        }
+
+        lines.AddRange(transitions.Select(t => $"transition {t.FromReleaseId} {t.ToReleaseId} {t.Rule} {t.Schema} {t.Reversible} {t.Note}"));
+        Sha256 = UpgradePaths.Sha(lines);
+    }
+
+    public ILookup<Guid, ReleaseTransition> Allowed { get; }
+    public ILookup<Guid, ReleaseTransition> Written { get; }
+    public IReadOnlyDictionary<Guid, ReleaseRequirements> Requirements { get; }
+    /// <summary>The components some release asks about; facts about others change nothing.</summary>
+    public IReadOnlyList<Guid> Components { get; }
+    public string Sha256 { get; }
+}
+
 /// <summary>Everything a path depends on. The order of the lists does not matter.</summary>
-public sealed record UpgradeInput(Guid InstallationId, Guid TargetReleaseId, UpgradePolicy? Policy, IReadOnlyList<UpgradeNode> Nodes,
+public sealed record UpgradeInput(Guid InstallationId, Guid TargetReleaseId, UpgradeRules Rules, IReadOnlyList<UpgradeNode> Nodes,
     IReadOnlyDictionary<Guid, EnvironmentComponent> Components, IReadOnlyList<UpgradeFact> Facts, IReadOnlyList<UpgradeDependency> Dependencies)
 {
     /// <summary>
@@ -102,14 +136,22 @@ public static class UpgradePaths
 {
     public const string Algorithm = "upgrade-path-v1";
 
-    public static UpgradeResult Evaluate(UpgradeInput input)
+    public static UpgradeResult Evaluate(UpgradeInput input) => Evaluate(input, [input.TargetReleaseId])[input.TargetReleaseId];
+
+    /// <summary>The ways to several releases; what the installation has is compared with each release once.</summary>
+    public static IReadOnlyDictionary<Guid, UpgradeResult> Evaluate(UpgradeInput input, IReadOnlyCollection<Guid> targets)
     {
-        var sha = Checksum(input);
+        var data = Checksum(input);
+        var walker = new Walker(input);
+        return targets.Distinct().ToDictionary(t => t, t => Evaluate(input, walker, t, Sha([Algorithm, data, $"target {t}"])));
+    }
+
+    private static UpgradeResult Evaluate(UpgradeInput input, Walker walker, Guid target, string sha)
+    {
         // Without a confirmed release on every server of a confirmed list the start is not known, even when some servers are at the target.
         var unknown = !input.ServersConfirmed || input.Nodes.Count == 0 || input.Nodes.Any(n => n.ReleaseId is null);
         var starts = input.Nodes.Select(n => n.ReleaseId).OfType<Guid>().Distinct().Order().ToList();
-        var walker = new Walker(input);
-        var paths = starts.Select(s => walker.From(s)).ToList();
+        var paths = starts.Select(s => walker.From(s, target)).ToList();
         if (unknown)
         {
             return new(UpgradeOutcome.InsufficientData, NoPathReason.None, PathBasis.Confirmed, true, paths, sha);
@@ -119,41 +161,30 @@ public static class UpgradePaths
         return new(worst.Outcome, worst.NoPath, paths.Any(p => p.Basis == PathBasis.Declared) ? PathBasis.Declared : PathBasis.Confirmed, false, paths, sha);
     }
 
-    /// <summary>SHA-256 of the sorted input: what was decided, what runs, and only the facts the policy asks about.</summary>
+    internal static string Sha(IEnumerable<string> lines) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines.Order(StringComparer.Ordinal)))));
+
+    /// <summary>SHA-256 of the sorted input without the target: what was decided, what runs, and only the facts the policy asks about.</summary>
     private static string Checksum(UpgradeInput input)
     {
-        var lines = new List<string> { Algorithm, $"installation {input.InstallationId}", $"target {input.TargetReleaseId}", $"servers {(input.ServersConfirmed ? "confirmed" : "unconfirmed")}" };
-        static string Range(ComponentRange r) => $"{r.ComponentId}[{r.From}|{r.Below}|{string.Join('|', (r.Versions ?? []).Order(StringComparer.Ordinal))}]";
-        var asked = new HashSet<Guid>();
-        foreach (var r in input.Policy?.Releases ?? [])
-        {
-            lines.Add($"release {r.ReleaseId} {r.Complete}");
-            lines.AddRange(r.Needs.Select(n => $"need {r.ReleaseId} {n.Role} {string.Join(" or ", n.AnyOf.Select(Range).Order(StringComparer.Ordinal))}"));
-            lines.AddRange(r.Products.Select(p => $"product {r.ReleaseId} {p.ProductId} {string.Join(' ', p.ReleaseIds.Order())}"));
-            asked.UnionWith(r.Needs.SelectMany(n => n.AnyOf).Select(a => a.ComponentId));
-        }
-
-        lines.AddRange((input.Policy?.Transitions ?? []).Select(t => $"transition {t.FromReleaseId} {t.ToReleaseId} {t.Rule} {t.Schema} {t.Reversible} {t.Note}"));
+        var lines = new List<string> { $"installation {input.InstallationId}", $"servers {(input.ServersConfirmed ? "confirmed" : "unconfirmed")}", $"policy {input.Rules.Sha256}" };
+        var asked = input.Rules.Components.ToHashSet();
         lines.AddRange(input.Nodes.Select(n => $"server {n.Id} {n.Role} {n.ReleaseId}"));
         lines.AddRange(asked.Select(c => $"component {c} {(input.Components.TryGetValue(c, out var x) ? x.Comparison.ToString() : "removed")}"));
         lines.AddRange(input.Facts.Where(f => asked.Contains(f.ComponentId)).Select(f => $"fact {f.NodeId} {f.ComponentId} {f.Reading.Class} {(f.Reading.Usable ? "" : f.Reading.Reason)} {(f.Reading.Fact is { } x ? x.Value ?? "(absent)" : "")}"));
         lines.AddRange(input.Dependencies.Select(d => $"uses {d.ProductId} {d.InstallationId} {(d.ReleaseIds is { } ids ? string.Join(' ', ids.Order()) : "unconfirmed")}"));
         lines.AddRange(input.HiddenProducts.Select(p => $"hidden {p}"));
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines.Order(StringComparer.Ordinal)))));
+        return Sha(lines);
     }
 
     private sealed class Walker(UpgradeInput input)
     {
-        private readonly ILookup<Guid, ReleaseTransition> _allowed = (input.Policy?.Transitions ?? []).Where(t => t.Rule == TransitionRule.Allowed).OrderBy(t => t.ToReleaseId).ToLookup(t => t.FromReleaseId);
-        private readonly ILookup<Guid, ReleaseTransition> _written = (input.Policy?.Transitions ?? []).OrderBy(t => t.ToReleaseId).ToLookup(t => t.FromReleaseId);
-        private readonly Dictionary<Guid, ReleaseRequirements> _requirements = (input.Policy?.Releases ?? []).ToDictionary(r => r.ReleaseId);
         private readonly Dictionary<(Guid?, Guid), EnvironmentReading> _facts = input.Facts.ToDictionary(f => (f.NodeId, f.ComponentId), f => f.Reading);
         private readonly List<UpgradeNode> _nodes = [.. input.Nodes.OrderBy(n => n.Id)];
         private readonly Dictionary<Guid, (NeedStatus Status, IReadOnlyList<NeedFinding> Needs)> _checked = [];
 
-        public UpgradePath From(Guid start)
+        public UpgradePath From(Guid start, Guid target)
         {
-            if (start == input.TargetReleaseId)
+            if (start == target)
             {
                 return new(start, UpgradeOutcome.AtTarget, NoPathReason.None, PathBasis.Confirmed, []);
             }
@@ -161,7 +192,7 @@ public static class UpgradePaths
             // First only steps whose needs are met, then also those the environment does not suit yet, then the open ones.
             foreach (var worst in new[] { NeedStatus.Met, NeedStatus.Unmet, NeedStatus.Undecided })
             {
-                if (Shortest(start, _allowed, t => Check(t.ToReleaseId).Status <= worst) is not { } way)
+                if (Shortest(start, target, input.Rules.Allowed, t => Check(t.ToReleaseId).Status <= worst) is not { } way)
                 {
                     continue;
                 }
@@ -175,11 +206,11 @@ public static class UpgradePaths
                 }, NoPathReason.None, steps.SelectMany(s => s.Needs).Any(n => n.Basis == PathBasis.Declared) ? PathBasis.Declared : PathBasis.Confirmed, steps);
             }
 
-            return new(start, UpgradeOutcome.NoConfirmedPath, Shortest(start, _written, _ => true) is null ? NoPathReason.NotDescribed : NoPathReason.Forbidden, PathBasis.Confirmed, []);
+            return new(start, UpgradeOutcome.NoConfirmedPath, Shortest(start, target, input.Rules.Written, _ => true) is null ? NoPathReason.NotDescribed : NoPathReason.Forbidden, PathBasis.Confirmed, []);
         }
 
         /// <summary>Breadth first over sorted neighbours: the fewest steps, and among equals the one with the lowest ids.</summary>
-        private List<ReleaseTransition>? Shortest(Guid start, ILookup<Guid, ReleaseTransition> edges, Func<ReleaseTransition, bool> passable)
+        private static List<ReleaseTransition>? Shortest(Guid start, Guid target, ILookup<Guid, ReleaseTransition> edges, Func<ReleaseTransition, bool> passable)
         {
             var reached = new Dictionary<Guid, ReleaseTransition?> { [start] = null };
             var queue = new Queue<Guid>([start]);
@@ -193,7 +224,7 @@ public static class UpgradePaths
                     }
 
                     reached[t.ToReleaseId] = t;
-                    if (t.ToReleaseId == input.TargetReleaseId)
+                    if (t.ToReleaseId == target)
                     {
                         var way = new List<ReleaseTransition>();
                         for (var step = t; step is not null; step = reached[step.FromReleaseId])
@@ -240,7 +271,7 @@ public static class UpgradePaths
         private WorkOption Option(Guid present, string? role, AlternativeFinding wanted)
         {
             var next = wanted.Range;
-            if (!_requirements.TryGetValue(present, out var described) || !described.Complete || !input.Components.TryGetValue(next.ComponentId, out var component))
+            if (!input.Rules.Requirements.TryGetValue(present, out var described) || !described.Complete || !input.Components.TryGetValue(next.ComponentId, out var component))
             {
                 return new(next, WorkTiming.Check, wanted.Values);
             }
@@ -298,7 +329,7 @@ public static class UpgradePaths
             }
 
             var needs = new List<NeedFinding>();
-            var described = _requirements.GetValueOrDefault(release);
+            var described = input.Rules.Requirements.GetValueOrDefault(release);
             if (described is not null)
             {
                 needs.AddRange(described.Needs.Select(Judge));

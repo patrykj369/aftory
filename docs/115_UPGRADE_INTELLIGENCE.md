@@ -203,7 +203,18 @@ Wydanie po końcu wsparcia jest celem tylko z `allowUnsupported=true`, inaczej o
 - Źródło zapisuje fakty tylko w swoim zakresie instalacji. Po zawieszeniu źródła jego fakty przestają być `confirmed`.
 - Informacja, że klient ma starą bazę danych, jest wrażliwa. Eksport jest w audycie, a webhooki jej nie zawierają.
 - Pliki importu mają limity i ochronę przed formułami, jak w docs/22.
-- Fakty liczone na odczycie dla 500 instalacji, 1500 serwerów, 50 wydań i 20 składników mają mieścić się w NFR-04 (p95 do 2 s).
+- Fakty liczone na odczycie dla 500 instalacji, 1500 serwerów, 50 wydań i 20 składników mają mieścić się w NFR-13 (p95 do 2 s).
+
+Pomiar z 2026-12-31 (4 rdzenie, 16 GB, `ScaleTests`, 20 odczytów każdego rodzaju, ta sama baza):
+
+| Odczyt | p50 | p95 |
+|---|---|---|
+| Kogo dotyczy znany problem | 73 ms | 141 ms |
+| Ścieżka jednej instalacji | 42 ms | 47 ms |
+| Gotowość całej bazy | 1507 ms | 1727 ms |
+| Porównanie 8 strategii w 5 kanałach | 1491 ms | 1731 ms |
+
+Pierwszy przebieg nie spełniał wymagania: gotowość miała p95 2,4 s, a strategie 6,7 s, bo cała polityka aktualizacji była czytana i skracana osobno dla każdej instalacji i każdego celu. Teraz jest czytana raz (`UpgradeRules`).
 
 ## 13. Miary odbioru obszaru
 
