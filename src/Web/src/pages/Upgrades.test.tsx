@@ -146,12 +146,12 @@ describe('UpgradeReadinessPage', () => {
     items: [installation],
     nextCursor: null,
   };
-  it('counts every installation once, says what holds them back, and narrows to one result', async () => {
+  const show = (result: UpgradeReadiness = readiness) => {
     window.history.replaceState(null, '', '/installations/upgrades?product=p1&target=r5.2');
     const client: UpgradeReadinessClient = {
       listProducts: vi.fn(() => Promise.resolve(page([{ id: 'p1', name: 'Lab App', externalId: 'lab' }]))) as unknown as UpgradeReadinessClient['listProducts'],
       listReleases: vi.fn(() => Promise.resolve(page(releases))),
-      getUpgradeReadiness: vi.fn(() => Promise.resolve(readiness)),
+      getUpgradeReadiness: vi.fn(() => Promise.resolve(result)),
       downloadUpgradeReadiness: vi.fn(() => Promise.resolve()),
     };
     render(
@@ -159,6 +159,16 @@ describe('UpgradeReadinessPage', () => {
         <UpgradeReadinessPage tenant={tenant('viewer')} client={client} />
       </I18nProvider>,
     );
+    return client;
+  };
+
+  it('says when the numbers cover only a part of the installations', async () => {
+    show({ ...readiness, truncated: true });
+    expect(await screen.findByText('There are more than 2000 installations, so only the first 2000 are counted.')).toBeTruthy();
+  });
+
+  it('counts every installation once, says what holds them back, and narrows to one result', async () => {
+    const client = show();
     const link = await screen.findByRole('link', { name: 'inst-north' });
     expect(link.getAttribute('href')).toBe('/installations/i1?tab=updates&target=r5.2');
     expect(screen.getByText('1 installation:')).toBeTruthy();

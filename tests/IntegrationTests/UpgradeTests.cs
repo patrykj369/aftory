@@ -272,6 +272,8 @@ public class UpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
         // A circle is saved and reported; an archived installation answers nothing.
         Assert.True((await Post(lab.Operator, $"installations/{lab.Installation("hub-b")}/links", new { usesInstallationId = lab.Installation("ready") }))["dependencyCycle"]!.GetValue<bool>());
         Assert.True((await ReadyAsync(lab.Viewer))["dependencyCycle"]!.GetValue<bool>());
+        await Post(lab.Admin, $"installations/{lab.Installation("hub-b")}/decommission", new { reason = "Contract ended", evidence = "Letter of 2026-12-01" });
+        Assert.Equal(("insufficient_data", "not_linked"), (S((await ReadyAsync(lab.Viewer))["outcome"]), S(Need(await ReadyAsync(lab.Viewer))["gap"])));
         await Json(await lab.Operator.DeleteAsync(U($"{links}/{G((await Get(lab.Viewer, links))["uses"]![0]!["id"])}")));
         Assert.Equal("not_linked", S(Need(await ReadyAsync(lab.Viewer))["gap"]));
     }

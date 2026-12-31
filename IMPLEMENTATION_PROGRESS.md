@@ -5,11 +5,11 @@ Plik roboczy sesji autonomicznej z 2026-12-30/31 (polecenie właściciela). Jede
 
 ## Stan
 
-- **Etap:** wszystkie trzy obszary gotowe na serwerze, w kontrakcie i na ekranach. Trwa odbiór: pełna regresja, demo, wdrożenie lokalne, raport.
-- **Ukończone:** PSCP-176–192 (serwer, kontrakt, ekrany PL/EN, przewodniki, demo, dokumentacja, testy), dwa audyty i poprawki ich ustaleń.
-- **Pozostałe:** pełna regresja po poprawkach, nowe nagranie demo i zdjęcia strony, bramka `scripts/check.sh`, pierwszy dzień na czystej kopii, obrazy, raport końcowy.
-- **Ostatni poprawny commit:** patrz `git log`; każdy commit jest wypchnięty na gałąź.
-- **Po akceptacji właściciela (następna gałąź):** wiersze PSCP-176–192 do `DONE_TASKS.md` i usunięcie tego pliku.
+- **Etap:** gotowe do przeglądu właściciela. Wszystkie trzy obszary są zbudowane i sprawdzone.
+- **Ukończone:** PSCP-176–192 (serwer, kontrakt, ekrany PL/EN, przewodniki, demo, dokumentacja, testy), dwa audyty i poprawki ich ustaleń, pełna bramka, instalacja z obrazów.
+- **W trakcie i pozostałe:** nic w zakresie tego PR.
+- **Ostatni poprawny commit:** ostatni na gałęzi. Pełna bramka przeszła na `7e05077`; po niej doszły tylko dwa przypadki testowe (uruchomione) i ten plik.
+- **Następny krok:** przegląd i decyzja właściciela o PR #164. Po akceptacji, na następnej gałęzi: wiersze PSCP-176–192 do `DONE_TASKS.md` i usunięcie tego pliku.
 
 ## Plan i zależności
 
@@ -70,16 +70,24 @@ Pomiar NFR-13 wykazał jeszcze jedno: porównanie strategii trwało 6,7 s (p95).
 
 | Co | Wynik |
 |---|---|
-| Rachunek strategii (`PatchStrategyTests`, jednostkowe) | 11 z 11 |
-| Rachunek ścieżek (`UpgradePathTests`) | 21 z 21 |
-| Strategie na bazie (`PatchStrategyTests`, integracyjne) | 5 z 5 |
-| Ścieżki na bazie (`UpgradeTests`) | 6 z 6 |
-| Środowisko na bazie (`EnvironmentTests`) | 6 z 6 |
-| Znane problemy, kampania, powiadomienie | 15 z 15 |
-| Izolacja organizacji (`CrossTenantSweepTests`), trasy, strażnicy tabel | 13 z 13 |
-| Dostęp do wybranych produktów (`ProductPermissionLeakTests`) | 8 z 8 (dwa uruchomienia: 7, potem poprawiony jeden) |
-| Kontrakt (`contracts`) | 28 z 28 |
+| Testy jednostkowe | 1480 z 1480 |
+| Testy integracyjne na PostgreSQL, w tym izolacja organizacji, dostęp do produktów i aktualizacja bazy z danymi ze starszej wersji | 640 z 640 |
+| Ekrany (Vitest), typy, lint, budowanie | 632 z 632 |
+| Kontrakt API (OpenAPI, schematy, CSV) | 28 z 28 |
+| `scripts/check.sh --skip-php`: format, budowanie bez ostrzeżeń, audyt zależności, SBOM, licencje, skan sekretów, SDK poza PHP | wszystkie wykonane kroki przeszły |
+| „Pierwszy dzień klienta”: paczka i obrazy zbudowane, zainstalowane lokalnie i przeklikane w przeglądarce, z nowymi obszarami | 27 z 27 kroków |
+| Demo: przejście ekranów w PL/EN i dwóch motywach, instrukcje w pięciu rolach | 625 ekranów w 4 wariantach, bez błędów |
+| Strona produktu | 87 z 87, budowanie przeszło |
+| Wydajność: 500 instalacji, 1500 serwerów, 50 wydań, 8 strategii (p95, limit 2 s) | wpływ 0,14 s, gotowość 1,73 s, strategie 1,73 s |
 
-## Problemy i ograniczenia
+## Problemy znalezione przy odbiorze
 
-- Test jednostkowy `A_self_contained_application_is_measured` nie przechodzi w kontenerze chmurowym także na `main` (SDK 10.0.0-rtm).
+- Dwa wydania o tej samej etykiecie wersji wyglądały tak samo na listach, w planach i w porównaniu strategii. Teraz mają przy etykiecie identyfikator, tak jak w komunikatach.
+- Wygenerowany plik migracji stracił nagłówek licencji; przywrócony.
+- Skan sekretów wziął ucięty klucz zadania z nagrania demo za hasło. Wyjątek dla tego jednego pola obejmuje teraz także uciętą wartość.
+
+## Ograniczenia
+
+- Czas opisania produktu z 10 wydaniami przez człowieka (ryzyko R-24) nie był mierzony.
+- SDK dla PHP nie było testowane, bo w kontenerze nie ma PHP. Ten PR go nie zmienia.
+- Nowych ekranów nie sprawdzono na prawdziwym telefonie, z czytnikiem ekranu ani w Firefoksie i Safari.
