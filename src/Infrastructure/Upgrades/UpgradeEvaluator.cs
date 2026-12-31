@@ -15,6 +15,7 @@ using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Upgrades;
@@ -225,15 +226,15 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         if (result.StartUnknown && row.Nodes.Any(n => n.ReleaseId is null && n.Node.DeclaredReleaseId is not null))
         {
             var declared = UpgradePaths.Evaluate(input with { ServersConfirmed = true, Nodes = [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId ?? n.Node.DeclaredReleaseId))] });
-            indicative = declared.StartUnknown ? [] : [.. declared.Paths.Select(p => View(context, data, p))];
+            indicative = declared.StartUnknown ? [] : [.. declared.Paths.Select(p => View(context, data, row, p))];
         }
 
         return new(id, row.Installation.ExternalId, row.Installation.CustomerId, row.CustomerName, SnakeEnumPublic.ToWire(row.Installation.Environment), SnakeEnumPublic.ToWire(result.Outcome),
             SnakeEnumPublic.ToWire(result.NoPath), SnakeEnumPublic.ToWire(result.Basis), result.StartUnknown, SnakeEnumPublic.ToWire(row.Servers), [.. row.Nodes.Where(n => n.ReleaseId is null).Select(n => n.Node.ExternalId)],
-            data.InCycle.Contains(id), [.. result.Paths.Select(p => View(context, data, p))], indicative, result.InputSha256);
+            data.InCycle.Contains(id), [.. result.Paths.Select(p => View(context, data, row, p))], indicative, result.InputSha256);
     }
 
-    private static PathView View(Context context, Data data, UpgradePath path)
+    private static PathView View(Context context, Data data, Row row, UpgradePath path)
     {
         UpgradeReleaseRef Name(Guid id) => context.Releases.GetValueOrDefault(id) ?? new(id, "", "");
         static RangeView Range(ComponentRange r) => new(r.Key, r.Name, r.From, r.Below, r.Versions);
@@ -244,7 +245,10 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         NeedView Need(NeedFinding n) => new(n.Product is not null ? "product" : n.Need is not null ? "component" : "description", n.Need?.Role,
             n.Alternatives.Count > 0 ? [.. n.Alternatives.Select(a => new AlternativeView(Range(a.Range), SnakeEnumPublic.ToWire(a.Status), SnakeEnumPublic.ToWire(a.Gap), a.Values))]
                 : [.. (n.Need?.AnyOf ?? []).Select(a => new AlternativeView(Range(a), SnakeEnumPublic.ToWire(n.Status), SnakeEnumPublic.ToWire(n.Gap), []))],
-            Product(n.Product), SnakeEnumPublic.ToWire(n.Status), SnakeEnumPublic.ToWire(n.Gap), SnakeEnumPublic.ToWire(n.Basis));
+            Product(n.Product), SnakeEnumPublic.ToWire(n.Status), SnakeEnumPublic.ToWire(n.Gap), SnakeEnumPublic.ToWire(n.Basis))
+        {
+            Servers = [.. row.Nodes.Where(x => n.Nodes.Contains(x.Node.Id)).Select(x => x.Node.ExternalId)],
+        };
         return new(Name(path.FromReleaseId), context.SupportEnded(path.FromReleaseId), context.Support.GetValueOrDefault(path.FromReleaseId), SnakeEnumPublic.ToWire(path.Outcome), SnakeEnumPublic.ToWire(path.NoPath), SnakeEnumPublic.ToWire(path.Basis),
             [.. path.Steps.Select(s => new StepView(Name(s.FromReleaseId), Name(s.ToReleaseId), SnakeEnumPublic.ToWire(s.Transition.Schema), SnakeEnumPublic.ToWire(s.Transition.Reversible),
                 s.Transition.Note, SnakeEnumPublic.ToWire(s.Status), context.SupportEnded(s.ToReleaseId), [.. s.Needs.Select(Need)],
@@ -258,15 +262,22 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         Dictionary<string, int> Count(Func<InstallationUpgrade, bool> which) => order.ToDictionary(o => o, o => rows.Count(r => r.Outcome == o && which(r)));
 
         // Counted once per installation, whatever the number of its servers and steps.
-        List<Obstacle> Gather(string status) => [.. rows.SelectMany(r => r.Paths.SelectMany(p => p.Steps).SelectMany(s => s.Needs).Where(n => n.Status == status)
-                .Select(n => (Key: Key(n), Need: n)).DistinctBy(x => x.Key).Select(x => (x.Key, x.Need, r.InstallationId)))
-            .GroupBy(x => x.Key).Select(g => (Need: g.First().Need, g.Key, Count: g.Count())).OrderByDescending(g => g.Count).ThenBy(g => g.Key, StringComparer.Ordinal).Take(MaxObstacles)
-            .Select(g => new Obstacle(g.Need.Kind, g.Need.Role, [.. g.Need.AnyOf.Select(a => a.Range)], g.Need.Product, g.Need.Gap, g.Count))];
+        List<Obstacle> Gather(string status) => [.. rows.SelectMany(r => r.Paths.SelectMany(p => p.Steps).SelectMany(s => s.Needs.Select(n => (Need: n, Release: n.Kind == "description" ? s.To : null)))
+                .Where(x => x.Need.Status == status).Select(x => (Key: $"{Key(x.Need)}|{x.Release?.Id}", x.Need, x.Release)).DistinctBy(x => x.Key))
+            .GroupBy(x => x.Key).Select(g => (g.First().Need, g.First().Release, g.Key, Count: g.Count())).OrderByDescending(g => g.Count).ThenBy(g => g.Key, StringComparer.Ordinal).Take(MaxObstacles)
+            .Select(g => new Obstacle(g.Need.Kind, g.Need.Role, [.. g.Need.AnyOf.Select(a => a.Range)], g.Need.Product, g.Need.Gap, g.Count, g.Release))];
         var gaps = Gather(SnakeEnumPublic.ToWire(NeedStatus.Undecided));
-        if (rows.Count(r => r.StartUnknown) is > 0 and var unknown)
+        // Two different things to find out: what runs on a known server, and whether these are all the servers.
+        void Before(string kind, int count)
         {
-            gaps.Insert(0, new("start", null, [], null, SnakeEnumPublic.ToWire(EnvironmentGap.Missing), unknown));
+            if (count > 0)
+            {
+                gaps.Insert(0, new(kind, null, [], null, SnakeEnumPublic.ToWire(EnvironmentGap.Missing), count));
+            }
         }
+
+        Before("server_list", rows.Count(r => r.ServerList != SnakeEnumPublic.ToWire(TopologyState.Confirmed)));
+        Before("start", rows.Count(r => r.StartUnknown && (r.UnconfirmedNodes.Count > 0 || r.Paths.Count == 0)));
 
         return new(context.Answer(), Count(_ => true), Count(r => r.Basis == SnakeEnumPublic.ToWire(PathBasis.Declared)), rows.Count, truncated,
             Gather(SnakeEnumPublic.ToWire(NeedStatus.Unmet)), gaps, [.. rows.OrderBy(r => order.IndexOf(r.Outcome))])
@@ -280,16 +291,28 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
 
     public static string Text(RangeView r) => new VersionRange(r.From, r.Below, r.Versions).ToString();
 
+    private static string About(NeedView n, StepView s) => n.Kind switch
+    {
+        "description" => s.To.VersionLabel,
+        "product" => Product(n),
+        _ => string.Join(" / ", n.AnyOf.Select(a => a.Range.Name)),
+    };
+
+    /// <summary>A product outside the reader's access is counted, never named.</summary>
+    private static string Product(NeedView n) => n.Product?.ProductName ?? "product";
+
+    private static string On(NeedView n) => n.Servers.Count == 0 ? "" : $" [{string.Join(' ', n.Servers)}]";
+
     // ---- export ------------------------------------------------------------------------------------------------------
 
     public static readonly string[] CsvColumns =
     [
         "installation_external_id", "customer", "environment", "outcome", "reason", "basis", "from_releases", "target", "steps", "environment_changes", "missing_data", "unconfirmed_servers", "server_list",
-        "policy_revision", "input_sha256", "evaluated_at",
+        "policy_revision", "input_sha256", "evaluated_at", "statement",
     ];
 
     /// <summary>One line per installation; a cell never starts a formula (T-SEC-05).</summary>
-    public static string Csv(UpgradeReadiness readiness, IEnumerable<InstallationUpgrade> rows)
+    public static string Csv(UpgradeReadiness readiness, IEnumerable<InstallationUpgrade> rows, ReportWords words)
     {
         var csv = new StringBuilder(string.Join(',', CsvColumns)).Append("\r\n");
         foreach (var r in rows)
@@ -300,9 +323,10 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
                 r.InstallationExternalId, r.CustomerName, r.Environment, r.Outcome, r.StartUnknown ? "start_unknown" : r.NoPath, r.Basis, string.Join(" ", r.Paths.Select(p => p.From.VersionLabel)),
                 readiness.Answer.Target.VersionLabel,
                 string.Join(" | ", r.Paths.Where(p => p.Steps.Count > 0).Select(p => string.Join(" > ", p.Steps.Select(s => s.From.VersionLabel).Append(p.Steps[^1].To.VersionLabel)))),
-                string.Join("; ", steps.SelectMany(s => s.Work).Select(w => string.Join(" / ", w.Options.Select(o => $"{o.Range.Name} {Text(o.Range)} ({o.Timing})"))).Distinct()),
-                string.Join("; ", steps.SelectMany(s => s.Needs).Where(n => n.Status == "undecided").Select(n => n.Kind == "description" ? n.Gap : $"{string.Join(" / ", n.AnyOf.Select(a => a.Range.Name))} {n.Gap}").Distinct()),
-                string.Join(' ', r.UnconfirmedNodes), r.ServerList, readiness.Answer.PolicyRevision?.ToString(CultureInfo.InvariantCulture) ?? "", r.InputSha256, ImpactView.Time(readiness.Answer.EvaluatedAt),
+                string.Join("; ", steps.SelectMany(s => s.Work).Select(w => string.Join(" / ", w.Options.Select(o => $"{o.Range.Name} {Text(o.Range)} ({o.Timing})")))
+                    .Concat(steps.SelectMany(s => s.Needs).Where(n => n is { Kind: "product", Status: "unmet" }).Select(n => $"{Product(n)} {string.Join(" / ", n.Product!.Versions)}")).Distinct()),
+                string.Join("; ", steps.SelectMany(s => s.Needs.Where(n => n.Status == "undecided").Select(n => $"{About(n, s)} {n.Gap}{On(n)}")).Distinct()),
+                string.Join(' ', r.UnconfirmedNodes), r.ServerList, readiness.Answer.PolicyRevision?.ToString(CultureInfo.InvariantCulture) ?? "", r.InputSha256, ImpactView.Time(readiness.Answer.EvaluatedAt), UpgradeWords.Statement(words),
             ];
             csv.Append(string.Join(',', cells.Select(ImpactView.Cell))).Append("\r\n");
         }

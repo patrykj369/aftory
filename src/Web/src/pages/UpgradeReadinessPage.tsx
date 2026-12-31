@@ -326,6 +326,7 @@ function Rows({ first, target, load }: { first: UpgradeReadiness; target: string
                   <OutcomeTag outcome={i.outcome} basis={i.basis} />
                 </td>
                 <td data-label={t('readiness.way')}>
+                  {i.outcome === 'no_confirmed_path' && <span className="hint">{t(i.noPath === 'forbidden' ? 'upgrade.noPath.forbidden' : 'upgrade.noPath.not_described')}</span>}
                   {i.startUnknown && (
                     <span className="hint">
                       {t(i.serverList === 'confirmed' || i.unconfirmedNodes.length > 0 ? 'upgrade.startUnknown' : `upgrade.servers.${i.serverList}`)}

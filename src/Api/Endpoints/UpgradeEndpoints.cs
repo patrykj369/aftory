@@ -192,7 +192,7 @@ internal static class UpgradeEndpoints
                 return Revisions.Answer(response, result, r =>
                 {
                     var rows = r.Rows.Where(x => group is null || x.Outcome == group);
-                    var csv = content == "actions" ? UpgradeWords.ActionsCsv(r.Answer, rows, new ReportWords(language)) : UpgradeEvaluator.Csv(r, rows);
+                    var csv = content == "actions" ? UpgradeWords.ActionsCsv(r.Answer, rows, new(language)) : UpgradeEvaluator.Csv(r, rows, new(language));
                     return TypedResults.File(Encoding.UTF8.GetBytes(csv), "text/csv", $"aftory-upgrade-{content ?? "installations"}-{target:N}.csv");
                 });
             })

@@ -121,7 +121,10 @@ public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator,
 
     private static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static string Inputs(UpgradeReadiness r) => Sha(string.Join('\n', r.Rows.Select(x => $"{x.InstallationId} {x.InputSha256}").Order(StringComparer.Ordinal).Prepend(r.Answer.Algorithm)));
+    /// <summary>What the plan stands on: the data of every installation, and the support dates it states.</summary>
+    private static string Inputs(UpgradeReadiness r) => Sha(string.Join('\n', r.Rows.Select(x => $"{x.InstallationId} {x.InputSha256}")
+        .Concat(r.Rows.SelectMany(x => x.Paths).SelectMany(p => p.Steps.Where(s => s.SupportEnded).Select(s => $"ended {s.To.Id}").Append($"support {p.From.Id} {p.SupportEnded} {p.SupportUntil?.UtcTicks}")).Distinct())
+        .Append($"support {r.Answer.Target.Id} {r.Answer.TargetSupportEnded} {r.Answer.TargetSupportUntil?.UtcTicks}").Order(StringComparer.Ordinal).Prepend(r.Answer.Algorithm)));
 
     private async Task<IReadOnlyList<UpgradePlanSummary>> SummariesAsync(IReadOnlyList<UpgradePlan> plans, CancellationToken ct)
     {
@@ -232,7 +235,8 @@ public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator,
 
     private static string Details(UpgradeAction a, ReportWords w) => string.Join("\n", new[]
     {
-        a.Timing is { } t ? w.Code("work_timing", t) : null,
+        // Two times: each version in "What" already says its own.
+        a.Timing is { } t && !t.Contains('/') ? w.Code("work_timing", t) : null,
         a.Role is { } r ? w.T("Servers with the role ", "Serwery o roli ") + r : null,
         a.SchemaMigration is { } s ? w.Code("schema_migration", s) : null,
         a.Reversible is { } v ? w.Code("reversible", v) : null,
@@ -286,7 +290,7 @@ public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator,
                 ? words.T("Update ", "Aktualizacja ") + $"{step.From.VersionLabel} → {step.To.VersionLabel} · {installation.InstallationExternalId}"
                 : words.T("Agree on the environment before ", "Uzgodnić środowisko przed ") + $"{step.To.VersionLabel} · {installation.InstallationExternalId}"
                     + (step.Work.Count == 0 ? "" : ": " + string.Join("; ", step.Work.Select(x => string.Join(words.T(" or ", " lub "), x.Options.Select(o => UpgradeWords.Range(o.Range, words))))));
-            tasks.Add(new($"upgrade/{installationId:N}/{step.To.Id:N}/{(c.Type == CampaignTaskType.Update ? 'u' : 'c')}", c.Type.Value, title, installationId, installation.InstallationExternalId));
+            tasks.Add(new($"upgrade/{installationId:N}/{Sha($"{step.From.Id:N}/{step.To.Id:N}")[..32]}/{(c.Type == CampaignTaskType.Update ? 'u' : 'c')}", c.Type.Value, title, installationId, installation.InstallationExternalId));
         }
 
         var added = await drafts.AddAsync(campaign, "upgrade_plan", planId, tasks, confirmed, actor, ct);

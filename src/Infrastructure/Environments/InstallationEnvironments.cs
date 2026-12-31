@@ -33,7 +33,11 @@ public sealed record EnvironmentRow(EnvironmentComponent Component, Guid? NodeId
 /// <summary>Everything about one installation: what counts now, and what was recorded, newest first.</summary>
 public sealed record InstallationEnvironmentView(EnvironmentSettings Settings, IReadOnlyList<EnvironmentRow> Rows, IReadOnlyList<EnvironmentComponent> Unknown,
     IReadOnlyList<EnvironmentFact> History, IReadOnlyDictionary<Guid, EnvironmentComponent> Components, IReadOnlyDictionary<Guid, string> Nodes,
-    IReadOnlyDictionary<Guid, string> Sources, IReadOnlyDictionary<Guid, string> People);
+    IReadOnlyDictionary<Guid, string> Sources, IReadOnlyDictionary<Guid, string> People)
+{
+    /// <summary>Components known only for some of the servers in use, with the servers nothing is known about.</summary>
+    public IReadOnlyList<(EnvironmentComponent Component, IReadOnlyList<string> Servers)> Incomplete { get; init; } = [];
+}
 
 /// <summary>
 /// The readings of many installations at once, for conditions and upgrade paths. What was never recorded reads as unknown,
@@ -85,13 +89,17 @@ public sealed partial class InstallationEnvironments(AftoryDbContext db, ITenant
             .OrderBy(r => r.NodeId is null ? "" : nodes.GetValueOrDefault(r.NodeId.Value), StringComparer.Ordinal)
             .ThenBy(r => r.Component.Kind).ThenBy(r => r.Component.Name, StringComparer.Ordinal).ThenBy(r => r.Component.Id).ToList();
         var known = rows.Select(r => r.Component.Id).ToHashSet();
+        var used = await db.Nodes.AsNoTracking().Where(n => n.InstallationId == installationId && n.Status != UnitStatus.Decommissioned).Select(n => n.Id).ToListAsync(ct);
+        var incomplete = rows.GroupBy(r => r.Component.Id).Where(g => g.All(r => r.NodeId is not null))
+            .Select(g => (g.First().Component, Servers: (IReadOnlyList<string>)[.. used.Where(n => g.All(r => r.NodeId != n)).Select(n => nodes[n]).Order(StringComparer.Ordinal)]))
+            .Where(x => x.Servers.Count > 0).OrderBy(x => x.Component.Name, StringComparer.Ordinal).ToList();
         var facts = rows.SelectMany(r => r.Reading.Others.Append(r.Reading.Fact!)).Concat(history).ToList();
         var sourceIds = facts.Where(f => f.SourceId is not null).Select(f => f.SourceId!.Value).Distinct().ToList();
         return new(settings, rows,
             [.. components.Values.Where(c => c.RemovedAt is null && !known.Contains(c.Id)).OrderBy(c => c.Kind).ThenBy(c => c.Name, StringComparer.Ordinal)],
             history, components, nodes,
             await db.Sources.AsNoTracking().Where(s => sourceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct),
-            await db.NamesAsync(facts.Select(f => f.RecordedBy), ct));
+            await db.NamesAsync(facts.Select(f => f.RecordedBy), ct)) { Incomplete = incomplete };
     }
 
     public async Task<EnvironmentIndex> IndexAsync(IReadOnlyCollection<Guid> installationIds, CancellationToken ct)

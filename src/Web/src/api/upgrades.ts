@@ -35,6 +35,7 @@ export interface UpgradeNeed {
   status: 'met' | 'unmet' | 'undecided';
   gap: string;
   basis: 'confirmed' | 'declared';
+  servers: string[];
 }
 
 export interface UpgradeWorkOption {
@@ -98,12 +99,13 @@ export interface UpgradeAnswer {
 }
 
 export interface UpgradeObstacle {
-  kind: 'component' | 'product' | 'description' | 'start';
+  kind: 'component' | 'product' | 'description' | 'start' | 'server_list';
   role: string | null;
   anyOf: UpgradeRange[];
   product: UpgradeDependency | null;
   gap: string;
   installations: number;
+  release: ReleaseName | null;
 }
 
 export interface UpgradeGroupChange {

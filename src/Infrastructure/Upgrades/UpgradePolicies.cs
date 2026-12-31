@@ -199,6 +199,7 @@ public sealed class UpgradePolicies(AftoryDbContext db, ITenantScope scope, Audi
         var others = (await db.Releases.AsNoTracking().Where(r => wanted.Contains(r.ProductId)).Select(r => new { r.Id, r.ProductId }).ToListAsync(ct)).Select(r => (r.ProductId, r.Id)).ToHashSet();
         // Needs of products this person does not see were not shown to them, so they stay as they were.
         var kept = (latest?.Releases ?? []).ToDictionary(r => r.ReleaseId, r => r.Products.Where(p => !visible.ContainsKey(p.ProductId)).ToList());
+        var stored = (latest?.Releases ?? []).ToDictionary(r => r.ReleaseId, r => r.Needs.SelectMany(n => n.AnyOf).ToList());
         var releases = new List<ReleaseRequirements>();
         var seen = new HashSet<Guid>();
         foreach (var (r, i) in given.Select((r, i) => (r, i)))
@@ -237,7 +238,7 @@ public sealed class UpgradePolicies(AftoryDbContext db, ITenantScope scope, Audi
                         errors[$"{need}.role"] = "At most 64 characters.";
                     }
 
-                    needs.Add(new([.. alternatives.Select((a, k) => resolver.Resolve(a, $"{need}.anyOf[{k}]", errors)).OfType<ComponentRange>()], Text(n.Role)));
+                    needs.Add(new([.. alternatives.Select((a, k) => resolver.Resolve(a, $"{need}.anyOf[{k}]", errors, stored.GetValueOrDefault(id))).OfType<ComponentRange>()], Text(n.Role)));
                 }
             }
 

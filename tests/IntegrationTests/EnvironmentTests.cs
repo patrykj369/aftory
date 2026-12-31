@@ -212,6 +212,9 @@ public class EnvironmentTests(PostgresApiFactory factory) : IClassFixture<Postgr
         Assert.Equal(("in_scope", "conditions_met"), (await ImpactAsync())["new"]);
         await lab.ComponentsAsync();
         Assert.Equal(("possibly_in_scope", "condition_undecided"), (await ImpactAsync())["new"]);
+        // The rest of the description can still be changed; another range of the removed component cannot be written.
+        await Put(lab.Security, $"known-issues/{issue}", IssueContent("A better title", conditions: [When("16.0", null)]), 2);
+        await Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Put, $"known-issues/{issue}", IssueContent(conditions: [When("15.0", null)]), 3, "conditions[0].componentKey");
         await lab.ComponentsAsync("engine:database:dotted");
 
         Task Bad(string field, params object[] conditions) => Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Post, "known-issues",

@@ -91,6 +91,11 @@ public class EnvironmentRulesTests
         var list = new VersionRange(null, null, ["Jammy", "noble"]);
         Assert.True(list.Holds(VersionComparison.Listed, "jammy"));
         Assert.False(list.Holds(VersionComparison.Listed, "focal"));
+        // A spelling that cannot be compared with the list may be one of its versions, so nobody is ruled out by it.
+        var numbers = new VersionRange(null, null, ["15.4", "15.5"]);
+        Assert.Null(numbers.Holds(VersionComparison.Dotted, "15.4-1"));
+        Assert.True(numbers.Holds(VersionComparison.Dotted, "15.4"));
+        Assert.False(numbers.Holds(VersionComparison.Dotted, "15.6"));
         Assert.NotNull(new VersionRange("1", null, null).Problem(VersionComparison.Listed));
         Assert.Null(list.Problem(VersionComparison.Listed));
     }

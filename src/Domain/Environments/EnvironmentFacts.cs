@@ -248,7 +248,9 @@ public sealed record VersionRange(string? From, string? Below, IReadOnlyList<str
 
         if (Versions is { Count: > 0 })
         {
-            return Versions.Any(v => EnvironmentRules.Same(comparison, v, value));
+            // "15.4-1" beside a list of "15.4" may well be the same version, so a spelling that cannot be compared stays open.
+            return Versions.Any(v => EnvironmentRules.Same(comparison, v, value)) ? true
+                : comparison != VersionComparison.Listed && Versions.Any(v => EnvironmentRules.Compare(comparison, v, value) is null) ? null : false;
         }
 
         var low = From is null ? 0 : EnvironmentRules.Compare(comparison, value, From);

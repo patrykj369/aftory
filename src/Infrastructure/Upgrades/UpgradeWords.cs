@@ -31,6 +31,8 @@ public static class UpgradeWords
     private static string Now(IReadOnlyList<string> values, ReportWords w) => values.Count == 0 ? ""
         : w.T(" (now: ", " (teraz: ") + string.Join(", ", values.Select(v => v.Length == 0 ? w.T("not there", "nie ma go") : v)) + ")";
 
+    private static string On(NeedView n, ReportWords w) => n.Servers.Count == 0 ? "" : w.T(" (servers: ", " (serwery: ") + string.Join(", ", n.Servers) + ")";
+
     private static string Need(NeedView n, ReportWords w) => n.Kind switch
     {
         "product" when n.Product?.ProductName is { } name => $"{name}: {string.Join(w.T(" or ", " lub "), n.Product.Versions)}",
@@ -70,7 +72,7 @@ public static class UpgradeWords
                 foreach (var need in s.Needs.Where(n => n.Status == "undecided"))
                 {
                     var about = Need(need, w);
-                    Add(need.Kind == "description" ? Producer : Data, s.From, s.To, (about.Length > 0 ? about + ": " : "") + w.Code("environment_gap", need.Gap), null, need.Role);
+                    Add(need.Kind == "description" ? Producer : Data, s.From, s.To, (about.Length > 0 ? about + ": " : "") + w.Code("environment_gap", need.Gap) + On(need, w), null, need.Role);
                 }
 
                 foreach (var need in s.Needs.Where(n => n is { Kind: "product", Status: "unmet" }))
@@ -80,7 +82,10 @@ public static class UpgradeWords
 
                 foreach (var work in s.Work)
                 {
-                    Add(Environment, s.From, s.To, string.Join(w.T(" or ", " lub "), work.Options.Select(o => Range(o.Range, w) + Now(o.Values, w))), work.Options[0].Timing, work.Role);
+                    // Alternatives may fall at different times; then each says its own.
+                    var timings = work.Options.Select(o => o.Timing).Distinct().ToList();
+                    Add(Environment, s.From, s.To, string.Join(w.T(" or ", " lub "), work.Options.Select(o => Range(o.Range, w) + Now(o.Values, w)
+                        + (timings.Count > 1 ? $" [{w.Code("work_timing", o.Timing)}]" : ""))), timings.Count == 1 ? timings[0] : string.Join(" / ", work.Options.Select(o => o.Timing)), work.Role);
                 }
 
                 Add(Upgrade, s.From, s.To, $"{s.From.VersionLabel} → {s.To.VersionLabel}", step: s);
@@ -93,14 +98,14 @@ public static class UpgradeWords
     public static readonly string[] ActionColumns =
     [
         "customer", "installation_external_id", "environment", "outcome", "basis", "order", "kind", "from_release", "to_release", "what", "timing", "server_role", "schema_migration", "reversible",
-        "note", "support_ended", "target", "policy_revision", "evaluated_at",
+        "note", "support_ended", "target", "policy_revision", "evaluated_at", "statement",
     ];
 
     public static IEnumerable<string[]> ActionRows(UpgradeAnswer answer, IEnumerable<InstallationUpgrade> rows, ReportWords w) => rows.SelectMany(r => Actions(r, answer.Target, w).Select(a => new[]
     {
         r.CustomerName, r.InstallationExternalId, r.Environment, r.Outcome, r.Basis, a.Order.ToString(System.Globalization.CultureInfo.InvariantCulture), a.Kind, a.From?.VersionLabel ?? "",
         a.To?.VersionLabel ?? "", a.What, a.Timing ?? "", a.Role ?? "", a.SchemaMigration ?? "", a.Reversible ?? "", a.Note ?? "", a.Kind == Upgrade ? (a.SupportEnded ? "true" : "false") : "",
-        answer.Target.VersionLabel, answer.PolicyRevision?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", ImpactView.Time(answer.EvaluatedAt),
+        answer.Target.VersionLabel, answer.PolicyRevision?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", ImpactView.Time(answer.EvaluatedAt), Statement(w),
     }));
 
     /// <summary>What to do at every customer, one line per action; a cell never starts a formula (T-SEC-05).</summary>

@@ -72,6 +72,7 @@ public sealed class UpgradeRules
         Allowed = transitions.Where(t => t.Rule == TransitionRule.Allowed).ToLookup(t => t.FromReleaseId);
         Written = transitions.ToLookup(t => t.FromReleaseId);
         Requirements = (policy?.Releases ?? []).ToDictionary(r => r.ReleaseId);
+        Products = Requirements.Values.SelectMany(r => r.Products).Select(p => p.ProductId).ToHashSet();
         Components = [.. Requirements.Values.SelectMany(r => r.Needs).SelectMany(n => n.AnyOf).Select(a => a.ComponentId).Distinct().Order()];
         static string Range(ComponentRange r) => $"{r.ComponentId}[{r.From}|{r.Below}|{string.Join('|', (r.Versions ?? []).Order(StringComparer.Ordinal))}]";
         var lines = new List<string>();
@@ -91,6 +92,8 @@ public sealed class UpgradeRules
     public IReadOnlyDictionary<Guid, ReleaseRequirements> Requirements { get; }
     /// <summary>The components some release asks about; facts about others change nothing.</summary>
     public IReadOnlyList<Guid> Components { get; }
+    /// <summary>The products some release needs; links to others change nothing.</summary>
+    public IReadOnlySet<Guid> Products { get; }
     public string Sha256 { get; }
 }
 
@@ -112,7 +115,11 @@ public sealed record UpgradeInput(Guid InstallationId, Guid TargetReleaseId, Upg
 public sealed record AlternativeFinding(ComponentRange Range, NeedStatus Status, EnvironmentGap Gap, IReadOnlyList<string> Values);
 
 /// <summary>A need compared with the installation. <c>Need</c> or <c>Product</c> is set; neither when the list itself is not complete.</summary>
-public sealed record NeedFinding(ReleaseNeed? Need, ProductNeed? Product, NeedStatus Status, EnvironmentGap Gap, PathBasis Basis, IReadOnlyList<AlternativeFinding> Alternatives);
+public sealed record NeedFinding(ReleaseNeed? Need, ProductNeed? Product, NeedStatus Status, EnvironmentGap Gap, PathBasis Basis, IReadOnlyList<AlternativeFinding> Alternatives)
+{
+    /// <summary>The servers that keep the need open or do not meet it; empty when that is every server it asks about.</summary>
+    public IReadOnlyList<Guid> Nodes { get; init; } = [];
+}
 
 /// <summary>What to change in the environment, and when. One of the options is enough.</summary>
 public sealed record EnvironmentWork(ReleaseNeed Need, IReadOnlyList<WorkOption> Options);
@@ -171,7 +178,7 @@ public static class UpgradePaths
         lines.AddRange(input.Nodes.Select(n => $"server {n.Id} {n.Role} {n.ReleaseId}"));
         lines.AddRange(asked.Select(c => $"component {c} {(input.Components.TryGetValue(c, out var x) ? x.Comparison.ToString() : "removed")}"));
         lines.AddRange(input.Facts.Where(f => asked.Contains(f.ComponentId)).Select(f => $"fact {f.NodeId} {f.ComponentId} {f.Reading.Class} {(f.Reading.Usable ? "" : f.Reading.Reason)} {(f.Reading.Fact is { } x ? x.Value ?? "(absent)" : "")}"));
-        lines.AddRange(input.Dependencies.Select(d => $"uses {d.ProductId} {d.InstallationId} {(d.ReleaseIds is { } ids ? string.Join(' ', ids.Order()) : "unconfirmed")}"));
+        lines.AddRange(input.Dependencies.Where(d => input.Rules.Products.Contains(d.ProductId)).Select(d => $"uses {d.ProductId} {d.InstallationId} {(d.ReleaseIds is { } ids ? string.Join(' ', ids.Order()) : "unconfirmed")}"));
         lines.AddRange(input.HiddenProducts.Select(p => $"hidden {p}"));
         return Sha(lines);
     }
@@ -257,7 +264,7 @@ public static class UpgradePaths
                     var same = $"{need.Need!.Role}|{string.Join('|', need.Need.AnyOf.Select(a => a.ComponentId + a.Range().ToString()).Order(StringComparer.Ordinal))}";
                     if (planned.Add(same))
                     {
-                        work.Add(new(need.Need, [.. need.Alternatives.Select(a => Option(t.FromReleaseId, need.Need.Role, a))]));
+                        work.Add(new(need.Need, [.. need.Alternatives.Select(a => Option(t.FromReleaseId, need.Need, a))]));
                     }
                 }
 
@@ -268,16 +275,24 @@ public static class UpgradePaths
         }
 
         /// <summary>Compares what the next release needs with what the present one needs, so that a change does not stop what runs now.</summary>
-        private WorkOption Option(Guid present, string? role, AlternativeFinding wanted)
+        private WorkOption Option(Guid present, ReleaseNeed asked, AlternativeFinding wanted)
         {
-            var next = wanted.Range;
+            var (next, role) = (wanted.Range, asked.Role);
             if (!input.Rules.Requirements.TryGetValue(present, out var described) || !described.Complete || !input.Components.TryGetValue(next.ComponentId, out var component))
             {
                 return new(next, WorkTiming.Check, wanted.Values);
             }
 
+            var there = described.Needs.Where(n => n.Role is null || role is null || string.Equals(n.Role, role, StringComparison.OrdinalIgnoreCase)).ToList();
+            // The present release needs what this one would replace, and does not name the replacement: it may stop working.
+            var replaced = asked.AnyOf.Select(a => a.ComponentId).Where(c => c != next.ComponentId).ToHashSet();
+            if (there.Any(n => n.AnyOf.All(a => a.ComponentId != next.ComponentId) && n.AnyOf.Any(a => replaced.Contains(a.ComponentId))))
+            {
+                return new(next, WorkTiming.Check, wanted.Values);
+            }
+
             // Needs of the present release about the same component; one of another component alone says nothing about this one.
-            var now = described.Needs.Where(n => (n.Role is null || role is null || string.Equals(n.Role, role, StringComparison.OrdinalIgnoreCase)) && n.AnyOf.Any(a => a.ComponentId == next.ComponentId)).ToList();
+            var now = there.Where(n => n.AnyOf.Any(a => a.ComponentId == next.ComponentId)).ToList();
             var both = next;
             foreach (var need in now)
             {
@@ -364,8 +379,23 @@ public static class UpgradePaths
             // The word a person gave matters only where the answer stands on it.
             var decisive = status == NeedStatus.Met ? judged.Where(j => j.Finding.Status == NeedStatus.Met) : judged;
             var basis = status == NeedStatus.Met ? (decisive.All(j => j.Declared) ? PathBasis.Declared : PathBasis.Confirmed) : decisive.Any(j => j.Declared) ? PathBasis.Declared : PathBasis.Confirmed;
-            return new(need, null, status, status == NeedStatus.Undecided ? judged.First(j => j.Finding.Status == NeedStatus.Undecided).Finding.Gap : EnvironmentGap.None, basis, [.. judged.Select(j => j.Finding)]);
+            return new(need, null, status, status == NeedStatus.Undecided ? judged.First(j => j.Finding.Status == NeedStatus.Undecided).Finding.Gap : EnvironmentGap.None, basis, [.. judged.Select(j => j.Finding)])
+            {
+                Nodes = status == NeedStatus.Met ? [] : Behind(need, asked, status),
+            };
         }
+
+        /// <summary>The servers on which no alternative is met, when they are not all of them. Undecided: those with an open question.</summary>
+        private List<Guid> Behind(ReleaseNeed need, List<UpgradeNode> asked, NeedStatus status)
+        {
+            List<bool?> Of(UpgradeNode n) => [.. need.AnyOf.Select(a => input.Components.TryGetValue(a.ComponentId, out var c) && Reading(n, a.ComponentId) is { Usable: true } r ? a.Range().Holds(c.Comparison, r.Fact!.Value) : null)];
+            var behind = asked.Where(n => Of(n) is var of && !of.Contains(true) && (status == NeedStatus.Unmet || of.Contains(null))).Select(n => n.Id).ToList();
+            return behind.Count == asked.Count ? [] : behind;
+        }
+
+        /// <summary>A server reads its own fact, or the one of the whole installation.</summary>
+        private EnvironmentReading Reading(UpgradeNode node, Guid component) =>
+            _facts.GetValueOrDefault((node.Id, component)) ?? _facts.GetValueOrDefault((null, component)) ?? EnvironmentReading.Unknown;
 
         private (AlternativeFinding Finding, bool Declared) Judge(ComponentRange range, IReadOnlyList<UpgradeNode> asked)
         {
@@ -374,9 +404,7 @@ public static class UpgradePaths
                 return (new(range, NeedStatus.Undecided, EnvironmentGap.ComponentRemoved, []), false);
             }
 
-            // A server reads its own fact, or the one of the whole installation.
-            var whole = _facts.GetValueOrDefault((null, range.ComponentId)) ?? EnvironmentReading.Unknown;
-            var readings = asked.Select(n => _facts.GetValueOrDefault((n.Id, range.ComponentId)) ?? whole).DefaultIfEmpty(whole).Distinct().ToList();
+            var readings = asked.Select(n => Reading(n, range.ComponentId)).DefaultIfEmpty(_facts.GetValueOrDefault((null, range.ComponentId)) ?? EnvironmentReading.Unknown).Distinct().ToList();
             var values = readings.Where(r => r.Fact is not null).Select(r => r.Fact!.Value ?? "").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             var inside = readings.Select(r => (Reading: r, Holds: r.Usable ? range.Range().Holds(component.Comparison, r.Fact!.Value) : null)).ToList();
             var open = inside.Where(i => i.Holds is null).Select(i => EnvironmentGaps.Of(i.Reading)).OrderBy(g => g).ToList();

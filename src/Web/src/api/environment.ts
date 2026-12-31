@@ -80,6 +80,8 @@ export interface InstallationEnvironment {
   declaredDays: number;
   items: EnvironmentReading[];
   unknown: EnvironmentComponent[];
+  /** Known only for some of the servers: the servers nothing is known about. */
+  incomplete: { component: EnvironmentComponent; servers: string[] }[];
   history: EnvironmentFact[];
 }
 
@@ -92,12 +94,12 @@ export interface EnvironmentFactInput {
 }
 
 export interface EnvironmentSourceFact {
-  installationExternalId?: string | null;
+  installationExternalId: string | null;
   nodeExternalId?: string | null;
-  componentKey?: string | null;
+  componentKey: string | null;
   value?: string | null;
   absent?: boolean | null;
-  observedAt?: string | null;
+  observedAt: string;
 }
 
 export type FactClass = EnvironmentReading['class'];

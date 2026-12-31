@@ -104,6 +104,18 @@ export function UpgradePolicyPanel({ tenant, productId, client = defaultClient }
     setMessage(null);
     setWork({ ...current, ...next });
   };
+  /** The server names the place of a mistake by its position; here it gets the name of the release. */
+  const why = (err: unknown) => {
+    if (!(err instanceof ApiError && err.errors)) return problemText(err, t('env.failed'));
+    const names = releaseNames(releases);
+    return Object.entries(err.errors)
+      .map(([at, texts]) => {
+        const place = /^releases\[(\d+)\]/.exec(at)?.[1];
+        const name = place && names.get(current.releases[Number(place)]?.releaseId ?? '');
+        return (name ? `${name}: ` : '') + texts.join(' ');
+      })
+      .join(' ');
+  };
   const save = (note: string) => {
     setBusy(true);
     client
@@ -120,7 +132,7 @@ export function UpgradePolicyPanel({ tenant, productId, client = defaultClient }
             setWork(null);
             reload();
           }
-          setMessage({ role: 'alert', text: stale ? t('env.changedMeanwhile') : problemText(err, t('env.failed')) });
+          setMessage({ role: 'alert', text: stale ? t('env.changedMeanwhile') : why(err) });
         },
       )
       .finally(() => setBusy(false));

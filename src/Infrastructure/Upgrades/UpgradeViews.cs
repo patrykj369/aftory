@@ -23,7 +23,11 @@ public sealed record AlternativeView(RangeView Range, string Status, string Gap,
 public sealed record DependencyView(Guid? ProductId, string? ProductName, IReadOnlyList<string> Versions);
 
 /// <summary>A need compared with the installation: "component", "product", or "description" when the list itself is not complete.</summary>
-public sealed record NeedView(string Kind, string? Role, IReadOnlyList<AlternativeView> AnyOf, DependencyView? Product, string Status, string Gap, string Basis);
+public sealed record NeedView(string Kind, string? Role, IReadOnlyList<AlternativeView> AnyOf, DependencyView? Product, string Status, string Gap, string Basis)
+{
+    /// <summary>The servers that keep the need open or do not meet it; empty when that is every server it asks about.</summary>
+    public IReadOnlyList<string> Servers { get; init; } = [];
+}
 
 public sealed record WorkOptionView(RangeView Range, string Timing, IReadOnlyList<string> Values);
 
@@ -44,8 +48,8 @@ public sealed record InstallationUpgrade(Guid InstallationId, string Installatio
 
 public sealed record UpgradeAnswer(UpgradeReleaseRef Target, bool TargetSupportEnded, DateTimeOffset? TargetSupportUntil, int? PolicyRevision, string Algorithm, DateTimeOffset EvaluatedAt);
 
-/// <summary>What stands in the way of how many installations.</summary>
-public sealed record Obstacle(string Kind, string? Role, IReadOnlyList<RangeView> AnyOf, DependencyView? Product, string Gap, int Installations);
+/// <summary>What stands in the way of how many installations. <c>Release</c> is the one whose list of requirements is not complete.</summary>
+public sealed record Obstacle(string Kind, string? Role, IReadOnlyList<RangeView> AnyOf, DependencyView? Product, string Gap, int Installations, UpgradeReleaseRef? Release = null);
 
 /// <summary>Every installation of the product that is in use, in exactly one group.</summary>
 public sealed record UpgradeReadiness(UpgradeAnswer Answer, IReadOnlyDictionary<string, int> Groups, IReadOnlyDictionary<string, int> DeclaredBasis, int Total, bool Truncated,

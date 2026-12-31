@@ -53,7 +53,14 @@ export function needText(n: Pick<UpgradeNeed, 'kind' | 'product'> & { ranges: Pa
 }
 
 export function obstacleText(o: UpgradeObstacle, t: Words): string {
-  const what = o.kind === 'start' ? t('upgrade.startUnknown') : needText({ kind: o.kind, product: o.product, ranges: o.anyOf }, t);
+  const what =
+    o.kind === 'start'
+      ? t('upgrade.startUnknown')
+      : o.kind === 'server_list'
+        ? t('upgrade.serverList')
+        : o.kind === 'description' && o.release
+          ? t('upgrade.needDescriptionOf').replace('{version}', o.release.versionLabel)
+          : needText({ kind: o.kind, product: o.product, ranges: o.anyOf }, t);
   return o.role ? `${what} (${t('upgrade.onRole').replace('{role}', o.role)})` : what;
 }
 
@@ -109,6 +116,7 @@ function Step({ step: s, number }: { step: UpgradeStep; number: number }) {
                   t,
                 )}
               {n.role && <span className="observation__sub">{t('upgrade.onRole').replace('{role}', n.role)}</span>}
+              {n.servers.length > 0 && <span className="observation__sub">{t('upgrade.onServers').replace('{list}', n.servers.join(', '))}</span>}
               {n.gap !== 'none' && n.kind !== 'description' && <span className="observation__sub">{t(`fact.gap.${n.gap}` as MessageKey)}</span>}
               {n.status === 'met' && n.basis === 'declared' && <span className="observation__sub">{t('upgrade.basisDeclared')}</span>}
             </li>

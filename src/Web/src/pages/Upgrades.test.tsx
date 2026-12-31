@@ -44,6 +44,7 @@ const step = (over: Partial<UpgradeStep> = {}): UpgradeStep => ({
       status: 'unmet',
       gap: 'none',
       basis: 'confirmed',
+      servers: ['db-2'],
     },
   ],
   work: [{ role: null, options: [{ range, timing: 'before', values: ['14.9'] }] }],
@@ -108,6 +109,7 @@ describe('UpgradePathPanel', () => {
     expect(await screen.findByText('Environment first')).toBeTruthy();
     expect(screen.getByText('5.0 → 5.1')).toBeTruthy();
     expect(screen.getByText('5.1 → 5.2')).toBeTruthy();
+    expect(screen.getAllByText('on the servers db-2').length).toBeGreaterThan(0);
     expect(screen.getAllByText('PostgreSQL from 15', { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByText('Before the update: the release that runs now works with it as well.')).toBeTruthy();
     expect(screen.getAllByText(/There is no way back after this step\./)).toHaveLength(2);
@@ -121,7 +123,7 @@ describe('UpgradePathPanel', () => {
       </I18nProvider>,
     );
     expect(screen.getByText(/Nobody has confirmed the server list/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Confirm the server list' }).getAttribute('href')).toBe('/installations/i1');
+    expect(screen.getByRole('link', { name: 'Servers of this installation' }).getAttribute('href')).toBe('/installations/i1');
     expect(screen.queryByText(/It is not confirmed which release runs/)).toBeNull();
     rerender(
       <I18nProvider>
@@ -140,8 +142,11 @@ describe('UpgradeReadinessPage', () => {
     declaredBasis: { environment_first: 1 },
     total: 3,
     truncated: false,
-    obstacles: [{ kind: 'component', role: null, anyOf: [range], product: null, gap: 'none', installations: 1 }],
-    gaps: [],
+    obstacles: [{ kind: 'component', role: null, anyOf: [range], product: null, gap: 'none', installations: 1, release: null }],
+    gaps: [
+      { kind: 'server_list', role: null, anyOf: [], product: null, gap: 'missing', installations: 2, release: null },
+      { kind: 'description', role: null, anyOf: [], product: null, gap: 'requirements_incomplete', installations: 1, release: ref('5.1') },
+    ],
     matching: 3,
     items: [installation],
     nextCursor: null,
@@ -167,11 +172,26 @@ describe('UpgradeReadinessPage', () => {
     expect(await screen.findByText('There are more than 2000 installations, so only the first 2000 are counted.')).toBeTruthy();
   });
 
+  it('says why there is no way: nobody described it, or the producer forbade it', async () => {
+    show({
+      ...readiness,
+      items: [
+        { ...installation, outcome: 'no_confirmed_path', noPath: 'not_described' },
+        { ...installation, installationId: 'i2', outcome: 'no_confirmed_path', noPath: 'forbidden' },
+      ],
+    });
+    expect(await screen.findByText(/^Nobody has described how to get there/)).toBeTruthy();
+    expect(screen.getByText('The producer forbade every way that leads there.')).toBeTruthy();
+  });
+
   it('counts every installation once, says what holds them back, and narrows to one result', async () => {
     const client = show();
     const link = await screen.findByRole('link', { name: 'inst-north' });
     expect(link.getAttribute('href')).toBe('/installations/i1?tab=updates&target=r5.2');
-    expect(screen.getByText('1 installation:')).toBeTruthy();
+    expect(screen.getAllByText('1 installation:')).toHaveLength(2);
+    // Two different things to find out, and the release whose list is not complete by its name.
+    expect(screen.getByText('It is not confirmed that these are all the servers')).toBeTruthy();
+    expect(screen.getByText('The list of requirements of 5.1 is not marked as complete')).toBeTruthy();
     expect(screen.getByText('5.0 → 5.1 → 5.2')).toBeTruthy();
     expect(screen.getByText(statement)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Environment first/ }));

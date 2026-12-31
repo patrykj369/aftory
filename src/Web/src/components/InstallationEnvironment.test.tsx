@@ -44,6 +44,7 @@ const view: InstallationEnvironment = {
     },
   ],
   unknown: [{ id: 'k2', key: 'windows', name: 'Windows Server', kind: 'os', comparison: 'dotted' }],
+  incomplete: [{ component, servers: ['srv-02'] }],
   history: [fact()],
 };
 const nodes = [{ id: 'n1', externalId: 'srv-01', status: 'active' }] as InstalledNode[];
@@ -69,6 +70,7 @@ describe('InstallationEnvironmentPanel', () => {
     expect(within(row).getByText('Other data say: 15.4 (Entered by hand).')).toBeTruthy();
     expect(within(row).getByText('Source Inventory')).toBeTruthy();
     expect(screen.getByText('Nothing known about: Windows Server.')).toBeTruthy();
+    expect(screen.getByText('PostgreSQL: nothing known on the servers srv-02.')).toBeTruthy();
   });
 
   it('records a declaration for one server', async () => {
@@ -88,7 +90,7 @@ describe('InstallationEnvironmentPanel', () => {
   });
 
   it('leads to the settings when nothing is defined yet, and offers no form', async () => {
-    show({ ...view, items: [], unknown: [], history: [] });
+    show({ ...view, items: [], unknown: [], incomplete: [], history: [] });
     expect((await screen.findByRole('link', { name: 'Open the settings' })).getAttribute('href')).toBe('/settings/environment');
     expect(screen.queryByRole('button')).toBeNull();
   });

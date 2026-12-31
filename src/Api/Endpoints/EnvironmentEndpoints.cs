@@ -38,7 +38,10 @@ internal static class EnvironmentEndpoints
     public sealed record ReadingDto(ComponentDto Component, Guid? NodeId, string? NodeExternalId, string Class, string Reason, FactDto Fact, DateTimeOffset ValidUntil,
         IReadOnlyList<FactDto> Others);
 
-    public sealed record InstallationEnvironmentDto(int SourceDays, int DeclaredDays, IReadOnlyList<ReadingDto> Items, IReadOnlyList<ComponentDto> Unknown, IReadOnlyList<FactDto> History);
+    public sealed record IncompleteDto(ComponentDto Component, IReadOnlyList<string> Servers);
+
+    public sealed record InstallationEnvironmentDto(int SourceDays, int DeclaredDays, IReadOnlyList<ReadingDto> Items, IReadOnlyList<ComponentDto> Unknown, IReadOnlyList<IncompleteDto> Incomplete,
+        IReadOnlyList<FactDto> History);
 
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
@@ -118,6 +121,6 @@ internal static class EnvironmentEndpoints
         return new(v.Settings.SourceDays, v.Settings.DeclaredDays,
             [.. v.Rows.Select(r => new ReadingDto(ToDto(r.Component), r.NodeId, Node(r.NodeId), SnakeEnumPublic.ToWire(r.Reading.Class), SnakeEnumPublic.ToWire(r.Reading.Reason),
                 Fact(r.Reading.Fact!), r.Reading.ValidUntil!.Value, [.. r.Reading.Others.Select(Fact)]))],
-            [.. v.Unknown.Select(ToDto)], [.. v.History.Select(Fact)]);
+            [.. v.Unknown.Select(ToDto)], [.. v.Incomplete.Select(x => new IncompleteDto(ToDto(x.Component), x.Servers))], [.. v.History.Select(Fact)]);
     }
 }

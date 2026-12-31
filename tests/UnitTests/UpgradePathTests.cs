@@ -245,4 +245,44 @@ public class UpgradePathTests
         var option = UpgradePaths.Evaluate(input).Paths.Single().Steps.Single().Work.Single().Options.Single();
         Assert.Equal((WorkTiming.Before, "15", "16"), (option.Timing, option.Range.From, option.Range.Below));
     }
+
+    [Fact]
+    public void An_alternative_the_present_release_does_not_name_is_checked_first()
+    {
+        var other = Id(102);
+        var components = new Dictionary<Guid, EnvironmentComponent>(Components) { [other] = new() { Id = other, Key = "second", Name = "Second", Kind = ComponentKind.Database, Comparison = VersionComparison.Dotted } };
+        WorkTiming[] Timings(params ComponentRange[] present)
+        {
+            var policy = Policy([Describes(51, Need(present)), Describes(52, Need(Range("15"), Range("2019", component: other)))], Step(51, 52));
+            var input = Input(52, policy, [51], Fact("14"), Fact(null, component: other)) with { Components = components };
+            return [.. UpgradePaths.Evaluate(input).Paths.Single().Steps.Single().Work.Single().Options.Select(o => o.Timing)];
+        }
+
+        // Release 51 runs on the engine alone: a newer engine suits it, the other product may stop it.
+        Assert.Equal([WorkTiming.Before, WorkTiming.Check], Timings(Range("13")));
+        // Nothing the present release needs is replaced.
+        Assert.Equal([WorkTiming.Before, WorkTiming.Before], Timings(Range("12", component: Os)));
+    }
+
+    [Fact]
+    public void The_servers_that_hold_the_step_up_are_named_unless_all_of_them_do()
+    {
+        var policy = Policy([Describes(52, Need(Range("15")))], Step(51, 52));
+        NeedFinding With(params UpgradeFact[] facts) => UpgradePaths.Evaluate(Input(52, policy, [51, 51, 51], facts)).Paths.Single().Steps.Single().Needs.Single();
+        var open = With(Fact("15.1", node: Id(10)), Fact("16", node: Id(11)));
+        Assert.Equal((NeedStatus.Undecided, Id(12)), (open.Status, Assert.Single(open.Nodes)));
+        var unmet = With(Fact("15.1", node: Id(10)), Fact("14", node: Id(11)), Fact("16", node: Id(12)));
+        Assert.Equal((NeedStatus.Unmet, Id(11)), (unmet.Status, Assert.Single(unmet.Nodes)));
+        Assert.Empty(With(Fact("14")).Nodes);
+        Assert.Empty(With(Fact("15")).Nodes);
+    }
+
+    [Fact]
+    public void A_link_to_a_product_no_release_needs_changes_nothing()
+    {
+        var input = Input(52, Policy([new(Id(52), true, [], [new(Other, [Id(300)])])], Step(51, 52)), [51]);
+        string With(params UpgradeDependency[] uses) => UpgradePaths.Evaluate(input with { Dependencies = uses }).InputSha256;
+        Assert.Equal(With(), With(new UpgradeDependency(Id(201), Id(3), [Id(400)])));
+        Assert.NotEqual(With(), With(new UpgradeDependency(Other, Id(3), [Id(300)])));
+    }
 }

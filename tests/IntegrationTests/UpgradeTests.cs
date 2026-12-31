@@ -137,6 +137,32 @@ public class UpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
         var actions = await lab.Viewer.GetStringAsync(U($"products/{lab.Product("app")}/upgrade-readiness/export?targetReleaseId={lab.Release("5.2")}&content=actions&lang=pl"));
         Assert.Contains("15 lub nowsza (teraz: 14.8)", actions, StringComparison.Ordinal);
         Assert.Contains("Producent nie opisał przejścia", actions, StringComparison.Ordinal);
+        // The sentence that promises nothing goes with every form of the answer, in the language of the file.
+        Assert.All(actions.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1), line => Assert.Contains("nie gwarantuje powodzenia", line, StringComparison.Ordinal));
+        Assert.Contains("does not guarantee", csv, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task What_is_missing_names_the_server_and_the_release()
+    {
+        var lab = await BaseAsync(withPolicy: false);
+        await Put(lab.Security, Path(lab), new { releases = new[] { new { releaseId = lab.Release("5.2"), complete = false, needs = new[] { Engine("15") } } }, transitions = new[] { Step(lab, "5.1", "5.2") } }, 0);
+        await lab.AddInstallationAsync("half", "g", Servers(("db-1", "5.1"), ("db-2", "5.1")));
+        await Post(lab.Operator, $"installations/{lab.Installation("half")}/environment", new { items = new[] { new { componentKey = "engine", nodeId = lab.Node("half/db-1"), value = "15.2" } } }, HttpStatusCode.Created);
+
+        var environment = await Get(lab.Viewer, $"installations/{lab.Installation("half")}/environment");
+        Assert.Equal(("engine", "db-2"), (S(environment["incomplete"]![0]!["component"]!["key"]), S(environment["incomplete"]![0]!["servers"]!.AsArray().Single())));
+        Assert.Empty(environment["unknown"]!.AsArray());
+        var path = await Get(lab.Viewer, $"installations/{lab.Installation("half")}/upgrade-path?targetReleaseId={lab.Release("5.2")}");
+        Assert.Equal(["db-2"], path["installation"]!["paths"]![0]!["steps"]![0]!["needs"]![0]!["servers"]!.AsArray().Select(s => S(s)));
+        var incomplete = (await ReadinessAsync(lab))["gaps"]!.AsArray().Single(g => S(g!["kind"]) == "description")!;
+        Assert.Equal("5.2", S(incomplete["release"]!["versionLabel"]));
+
+        // A component that leaves the dictionary keeps its place in the policy, so the rest of it can still be changed.
+        var dictionary = await Get(lab.Admin, "environment-components");
+        await Put(lab.Admin, "environment-components", new { components = new[] { new { key = "cache", name = "Cache", kind = "service", comparison = "dotted" } }, sourceDays = 30, declaredDays = 365 }, N(dictionary["revision"]));
+        await Put(lab.Security, Path(lab), new { releases = new[] { new { releaseId = lab.Release("5.2"), complete = true, needs = new[] { Engine("15") } } }, transitions = new[] { Step(lab, "5.1", "5.2") } }, 1);
+        await Refused(HttpStatusCode.BadRequest, lab.Security, HttpMethod.Put, Path(lab), new { releases = new[] { Needs(lab, "5.2", Engine("16")) } }, 2, "releases[0].needs[0].anyOf[0].componentKey");
     }
 
     [Fact]
@@ -223,6 +249,14 @@ public class UpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
         var changed = await Get(lab.Viewer, $"upgrade-plans/{id}");
         Assert.True(changed["summary"]!["dataChanged"]!.GetValue<bool>());
         Assert.Equal(plan["document"]!.ToJsonString(), changed["document"]!.ToJsonString());
+
+        // The plan states support dates, so an end of support is a change of what it stands on.
+        var next = await Post(lab.Operator, $"customers/{lab.Customer("b")}/upgrade-plans", new { targetReleaseId = lab.Release("5.2") }, HttpStatusCode.Created);
+        await Put(lab.Admin, $"products/{lab.Product("app")}/lifecycle-policy", new
+        {
+            channels = new[] { new { name = "stable", isDefault = true, releases = new[] { new { releaseId = lab.Release("5.2"), supportUntil = At(DateTimeOffset.UtcNow.AddYears(1)) } } } },
+        }, 0);
+        Assert.True((await Get(lab.Viewer, $"upgrade-plans/{G(next["summary"]!["id"])}"))["summary"]!["dataChanged"]!.GetValue<bool>());
         Assert.Single((await Get(lab.Viewer, $"customers/{customer}/upgrade-plans")).AsArray());
     }
 

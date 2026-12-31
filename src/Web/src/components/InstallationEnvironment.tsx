@@ -54,6 +54,15 @@ export function InstallationEnvironmentPanel({
     return f.recordedByName ? t('env.originBy').replace('{origin}', from).replace('{name}', f.recordedByName) : from;
   };
   const time = (iso: string) => <time dateTime={iso}>{formatDateTime(new Date(iso))}</time>;
+  /** Without a time from the source only the moment of recording is known, and the screen says which one it is. */
+  const since = (f: EnvironmentFact) =>
+    f.observedAt ? (
+      <>
+        {t('env.observed')} {time(f.observedAt)}
+      </>
+    ) : (
+      <time dateTime={f.recordedAt}>{t('env.recordedAt').replace('{time}', formatDateTime(new Date(f.recordedAt)))}</time>
+    );
   const inDictionary = view ? view.items.map((r) => r.component).concat(view.unknown) : [];
   const components = inDictionary.filter((c, n) => inDictionary.findIndex((x) => x.id === c.id) === n);
 
@@ -106,7 +115,7 @@ export function InstallationEnvironmentPanel({
                   </td>
                   <td data-label={t('env.origin')}>
                     {origin(r.fact)}
-                    <span className="observation__sub">{time(r.fact.observedAt ?? r.fact.recordedAt)}</span>
+                    <span className="observation__sub">{since(r.fact)}</span>
                   </td>
                   <td data-label={t('env.validUntil')}>{time(r.validUntil)}</td>
                 </tr>
@@ -119,6 +128,11 @@ export function InstallationEnvironmentPanel({
       {view && view.items.length > 0 && view.unknown.length > 0 && (
         <p className="hint">{t('env.unknown').replace('{list}', view.unknown.map((c) => c.name).join(', '))}</p>
       )}
+      {view?.incomplete.map((x) => (
+        <p key={x.component.id} className="hint">
+          {t('env.incomplete').replace('{component}', x.component.name).replace('{list}', x.servers.join(', '))}
+        </p>
+      ))}
       {editable && components.length > 0 && (
         <AddForm label={t('env.enter')}>
           <EnterFact
@@ -143,7 +157,7 @@ export function InstallationEnvironmentPanel({
                   <strong>
                     {f.componentName} {value(f)}
                   </strong>
-                  {time(f.recordedAt)}
+                  {since(f)}
                 </div>
                 <span className="observation__sub">
                   {f.nodeExternalId ?? t('env.wholeInstallation')}, {origin(f)}

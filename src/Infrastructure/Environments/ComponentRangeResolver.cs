@@ -16,17 +16,27 @@ public sealed class ComponentRangeResolver(IReadOnlyDictionary<string, Environme
         new(await db.EnvironmentComponents.AsNoTracking().Where(c => c.RemovedAt == null).ToDictionaryAsync(c => c.Key, StringComparer.Ordinal, ct));
 
     /// <summary>Null after a mistake, which goes to <paramref name="errors"/> under the field <paramref name="at"/>.</summary>
-    public ComponentRange? Resolve(ComponentRangeInput? input, string at, Dictionary<string, string> errors)
+    /// <remarks>
+    /// <paramref name="stored"/> are the ranges the previous revision holds here. One that comes back unchanged stays as it is, also when its component was
+    /// taken off the dictionary or compares versions in another way now, so that an unrelated change can still be saved.
+    /// </remarks>
+    public ComponentRange? Resolve(ComponentRangeInput? input, string at, Dictionary<string, string> errors, IEnumerable<ComponentRange>? stored = null)
     {
+        static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        List<string>? versions = input?.Versions is { Count: > 0 } given ? [.. given.Select(v => v?.Trim() ?? "").Distinct(StringComparer.Ordinal)] : null;
+        if (input is not null && stored?.FirstOrDefault(s => s.Key == input.ComponentKey?.Trim() && s.From == Text(input.From) && s.Below == Text(input.Below)
+            && (s.Versions ?? []).ToHashSet(StringComparer.Ordinal).SetEquals(versions ?? [])) is { } same)
+        {
+            return same;
+        }
+
         if (input is null || !components.TryGetValue(input.ComponentKey?.Trim() ?? "", out var component))
         {
             errors[$"{at}.componentKey"] = "Not on the dictionary of environment components.";
             return null;
         }
 
-        static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        var range = new ComponentRange(component.Id, component.Key, component.Name, Text(input.From), Text(input.Below),
-            input.Versions is { Count: > 0 } ? [.. input.Versions.Select(v => v?.Trim() ?? "").Distinct(StringComparer.Ordinal)] : null);
+        var range = new ComponentRange(component.Id, component.Key, component.Name, Text(input.From), Text(input.Below), versions);
         if (range.Range().Problem(component.Comparison) is { } problem)
         {
             errors[$"{at}.range"] = problem;
