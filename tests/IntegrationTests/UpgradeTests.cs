@@ -334,4 +334,34 @@ public class UpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresAp
             Assert.DoesNotContain(csv.Split(["\r\n", ","], StringSplitOptions.None), cell => cell.TrimStart('"').StartsWith('='));
         }
     }
+
+    [Fact]
+    public async Task Two_builds_with_one_label_are_told_apart_in_answers_plans_and_strategies()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.AddReleaseAsync("old");
+        await lab.AddReleaseAsync("b2", version: "1.4.1");
+        await lab.AddReleaseAsync("b3", version: "1.4.1");
+        await lab.AddInstallationAsync("one", "a", Servers(("web", "b3")));
+        await Put(lab.Security, Path(lab), new { releases = new[] { Needs(lab, "b2") }, transitions = new[] { Step(lab, "b3", "b2") } }, 0);
+
+        var readiness = await ReadinessAsync(lab, "b2");
+        var step = readiness["items"]![0]!["paths"]![0]!["steps"]![0]!;
+        Assert.Equal(("1.4.1 (b2)", "1.4.1 (b3)", "1.4.1 (b2)"), (S(readiness["answer"]!["target"]!["versionLabel"]), S(step["from"]!["versionLabel"]), S(step["to"]!["versionLabel"])));
+        var plan = G((await Post(lab.Operator, $"customers/{lab.Customer("a")}/upgrade-plans", new { targetReleaseId = lab.Release("b2") }, HttpStatusCode.Created))["summary"]!["id"]);
+        Assert.Contains("1.4.1 (b3) → 1.4.1 (b2)", await lab.Viewer.GetStringAsync(U($"upgrade-plans/{plan}/export?format=html&lang=en")), StringComparison.Ordinal);
+
+        await Put(lab.Security, $"products/{lab.Product("app")}/lifecycle-policy", new
+        {
+            channels = new[]
+            {
+                new { name = "all", isDefault = true, releases = new[] { "old", "b2", "b3" }.Select(r => new { releaseId = lab.Release(r), supportUntil = (string?)null }), allowedReleaseIds = Array.Empty<Guid>() },
+            },
+            exceptions = Array.Empty<object>(),
+        }, 0);
+        var issue = await lab.AddIssueAsync("BUG-2", decisions: [("b3", "affected"), ("b2", "fixed")]);
+        var strategies = await Post(lab.Operator, "patch-strategies/preview", new { productId = lab.Product("app"), knownIssueId = issue });
+        Assert.Equal("1.4.1 (b2)", S(strategies["branches"]![0]!["target"]!["label"]));
+        Assert.Equal("old", S(strategies["branches"]![0]!["releases"]!.AsArray().Single(r => S(r!["releaseExternalId"]) == "old")!["versionLabel"]));
+    }
 }

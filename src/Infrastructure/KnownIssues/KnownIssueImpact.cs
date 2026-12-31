@@ -9,6 +9,7 @@ using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
+using Aftory.Infrastructure.Products;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.KnownIssues;
@@ -72,16 +73,15 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
     {
         var evaluated = pairs.Select(p => p.Exposure).ToList();
         var releaseIds = evaluated.SelectMany(e => e.Nodes).Select(n => n.Evidence.Result.ReleaseId).OfType<Guid>().Distinct().ToList();
-        var releases = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).Select(r => new IssueReleaseRef(r.Id, r.ExternalId, r.VersionLabel))
-            .ToDictionaryAsync(r => r.Id, ct);
+        var releases = (await ReleaseLabels.ListAsync(db, db.Releases.Where(r => releaseIds.Contains(r.Id)), ct))
+            .ToDictionary(r => r.Id, r => new IssueReleaseRef(r.Id, r.ExternalId, r.Name));
         var inputs = evaluated.SelectMany(e => e.Result.Inputs).Distinct().ToList();
         var observed = await db.Observations.AsNoTracking().Where(o => inputs.Contains(o.Id)).Select(o => new { o.Id, o.ObservedAt }).ToDictionaryAsync(o => o.Id, o => o.ObservedAt, ct);
         var installations = evaluated.Select(e => e.Installation.Installation.Id).Distinct().ToList();
-        var declared = (await (from n in db.Nodes.AsNoTracking()
-                               where installations.Contains(n.InstallationId) && n.DeclaredAt != null
-                               join r in db.Releases.AsNoTracking() on n.DeclaredReleaseId equals (Guid?)r.Id into named
-                               from r in named.DefaultIfEmpty()
-                               select new { n.InstallationId, Version = r == null ? n.DeclaredVersion : r.VersionLabel }).ToListAsync(ct))
+        var entered = await db.Nodes.AsNoTracking().Where(n => installations.Contains(n.InstallationId) && n.DeclaredAt != null)
+            .Select(n => new { n.InstallationId, n.DeclaredReleaseId, n.DeclaredVersion }).ToListAsync(ct);
+        var named = await ReleaseLabels.ReadAsync(db, [.. entered.Select(n => n.DeclaredReleaseId).OfType<Guid>().Distinct()], ct);
+        var declared = entered.Select(n => (n.InstallationId, Version: n.DeclaredReleaseId is { } r && named.TryGetValue(r, out var name) ? name : n.DeclaredVersion))
             .Where(d => d.Version != null).ToLookup(d => d.InstallationId, d => d.Version!);
 
         var judge = await conditions.ForAsync([.. pairs.Select(p => p.Issue.Counting).Distinct()], installations, ct);
@@ -178,7 +178,7 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
             string[] cells =
             [
                 impact.Issue.Issue.ExternalId, i.Installation.ExternalId, i.CustomerName, i.ProductName, SnakeEnumPublic.ToWire(i.Installation.Environment),
-                SnakeEnumPublic.ToWire(r.Group), r.Reason, string.Join(' ', r.Releases.Select(x => x.VersionLabel)), string.Join(' ', r.Declared),
+                SnakeEnumPublic.ToWire(r.Group), r.Reason, string.Join("; ", r.Releases.Select(x => x.VersionLabel)), string.Join("; ", r.Declared),
                 ImpactView.Time(r.ObservedAt), ImpactView.Time(r.Exposure.Result.ValidUntil),
                 string.Join("; ", r.Conditions.Select(c => $"{c.Condition.Key} {c.Condition.Range()}: {SnakeEnumPublic.ToWire(c.Result)}{(c.Gap == EnvironmentGap.None ? "" : " " + SnakeEnumPublic.ToWire(c.Gap))}")),
                 i.NodesInScope.ToString(CultureInfo.InvariantCulture),

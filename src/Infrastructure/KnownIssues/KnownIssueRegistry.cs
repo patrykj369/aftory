@@ -14,6 +14,7 @@ using Aftory.Infrastructure.Notifications;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Products;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -183,7 +184,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
             .ThenByDescending(a => a.Id).ToListAsync(ct);
         var releaseIds = assessments.Select(a => a.ReleaseId).Distinct().ToList();
         return new(revisions, assessments,
-            await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.VersionLabel, ct),
+            await ReleaseLabels.ReadAsync(db, releaseIds, ct),
             await db.NamesAsync([.. revisions.SelectMany(r => new[] { r.CreatedBy, r.ApprovedBy }), .. assessments.SelectMany(a => new[] { a.CreatedBy, a.ApprovedBy, a.ReviewRequiredBy })], ct));
     }
 

@@ -144,7 +144,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
 
     private async Task<(Context? Context, Change<UpgradeReadiness>? Refusal)> ContextAsync(Guid productId, Guid targetReleaseId, bool allowUnsupported, CancellationToken ct)
     {
-        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == productId).Select(r => new UpgradeReleaseRef(r.Id, r.ExternalId, r.VersionLabel)).ToDictionaryAsync(r => r.Id, ct);
+        var releases = await UpgradeReleaseRef.ReadAsync(db, db.Releases.Where(r => r.ProductId == productId), ct);
         if (!releases.TryGetValue(targetReleaseId, out var target))
         {
             return (null, Change.Invalid<UpgradeReadiness>("targetReleaseId", "A registered release of this product."));
@@ -198,7 +198,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
                 .Select(x => new Row(x.Installation, x.CustomerName, x.Topology.State, [.. byInstallation[x.Installation.Id]]))],
             await environments.IndexAsync(ids, ct), dependencies, InstallationLinks.InCycle(links.Select(l => (l.InstallationId, l.UsesInstallationId))),
             needed.Count == 0 ? new Dictionary<Guid, UpgradeReleaseRef>()
-                : await db.Releases.AsNoTracking().Where(r => needed.Contains(r.ProductId)).Select(r => new UpgradeReleaseRef(r.Id, r.ExternalId, r.VersionLabel)).ToDictionaryAsync(r => r.Id, ct));
+                : await UpgradeReleaseRef.ReadAsync(db, db.Releases.Where(r => needed.Contains(r.ProductId)), ct));
     }
 
     // ---- answering ---------------------------------------------------------------------------------------------------

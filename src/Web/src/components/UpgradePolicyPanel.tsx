@@ -17,6 +17,7 @@ import { AddForm } from './AddForm';
 import { rangeText } from './ComponentRanges';
 import { FilterSelect, ListTools } from './ListTools';
 import { Pick as PickOne } from './PickField';
+import { releaseNames, releaseOptions } from './releaseNames';
 import { canApprovePolicy } from './ReleaseLifecycle';
 import { useShown } from './ShowMore';
 import { TargetRelease } from './TargetRelease';
@@ -197,10 +198,6 @@ export function UpgradePolicyPanel({ tenant, productId, client = defaultClient }
   );
 }
 
-function ReleaseLabel({ release }: { release: Release | undefined }) {
-  return <span className="mono">{release?.versionLabel ?? '—'}</span>;
-}
-
 function Requirements({
   tenant,
   productId,
@@ -224,6 +221,7 @@ function Requirements({
   const [editing, setEditing] = useState<string | null>(null);
   const { shown, more } = useShown(releases, productId);
   const of = new Map(rows.map((r) => [r.releaseId, r]));
+  const names = releaseNames(releases);
   return (
     <section className="panel" aria-labelledby="policy-requirements">
       <div>
@@ -247,7 +245,7 @@ function Requirements({
                 return (
                   <tr key={release.id}>
                     <td colSpan={4}>
-                      <h3>{t('upgradePolicy.editOf').replace('{version}', release.versionLabel)}</h3>
+                      <h3>{t('upgradePolicy.editOf').replace('{version}', names.get(release.id) ?? '')}</h3>
                       <RequirementsForm
                         tenant={tenant}
                         productId={productId}
@@ -255,7 +253,7 @@ function Requirements({
                         requirements={r}
                         others={rows
                           .filter((x) => x.releaseId !== release.id && x.needs.length + x.products.length > 0)
-                          .map((x) => ({ requirements: x, version: releases.find((y) => y.id === x.releaseId)?.versionLabel ?? '' }))}
+                          .map((x) => ({ requirements: x, version: names.get(x.releaseId) ?? '' }))}
                         components={components}
                         client={client}
                         onSave={(next) => {
@@ -271,7 +269,7 @@ function Requirements({
               return (
                 <tr key={release.id}>
                   <th scope="row">
-                    <ReleaseLabel release={release} />
+                    <span className="mono">{names.get(release.id)}</span>
                   </th>
                   <td data-label={t('upgradePolicy.needs')}>
                     {nothing ? (
@@ -305,7 +303,7 @@ function Requirements({
                       <button
                         type="button"
                         className="button-quiet"
-                        aria-label={t('upgradePolicy.editOf').replace('{version}', release.versionLabel)}
+                        aria-label={t('upgradePolicy.editOf').replace('{version}', names.get(release.id) ?? '')}
                         onClick={() => setEditing(release.id)}
                       >
                         {t('env.edit')}
@@ -344,7 +342,7 @@ function Transitions({
   const { t } = useI18n();
   const [about, setAbout] = useState('');
   const order = useMemo(() => new Map(releases.map((r, n) => [r.id, n])), [releases]);
-  const name = new Map(releases.map((r) => [r.id, r.versionLabel]));
+  const name = releaseNames(releases);
   const at = (id: string) => order.get(id) ?? releases.length;
   const sorted = [...rows]
     .filter((x) => !about || x.fromReleaseId === about || x.toReleaseId === about)
@@ -375,7 +373,7 @@ function Transitions({
             label={t('upgradePolicy.aboutRelease')}
             all={t('upgradePolicy.allReleases')}
             value={about}
-            options={releases.map((r) => ({ value: r.id, label: r.versionLabel, hint: r.releaseExternalId }))}
+            options={releaseOptions(releases)}
             onChange={setAbout}
           />
         </ListTools>
@@ -523,7 +521,7 @@ function TransitionForm({
 }) {
   const { t } = useI18n();
   const [x, setX] = useState(transition ?? blank);
-  const options = (without: string) => releases.filter((r) => r.id !== without).map((r) => ({ value: r.id, label: r.versionLabel, hint: r.releaseExternalId }));
+  const options = (without: string) => releaseOptions(releases).filter((r) => r.value !== without);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!x.fromReleaseId || !x.toReleaseId) return;
@@ -658,12 +656,7 @@ function AllowChannel({ releases, channels, rows, versions, onAdd }: ShortcutPro
         </label>
         <label className="field">
           <span>{t('upgradePolicy.to')}</span>
-          <PickOne
-            value={target}
-            all={t('upgradePolicy.chooseRelease')}
-            options={releases.map((r) => ({ value: r.id, label: r.versionLabel, hint: r.releaseExternalId }))}
-            onChange={setTarget}
-          />
+          <PickOne value={target} all={t('upgradePolicy.chooseRelease')} options={releaseOptions(releases)} onChange={setTarget} />
         </label>
         <Change {...facts} onChange={(c) => setFacts({ ...facts, ...c })} />
       </div>
@@ -692,12 +685,7 @@ function RequireStop({ releases, rows, versions, onAdd }: ShortcutProps) {
       <p className="hint">{t('upgradePolicy.requireStopLead')}</p>
       <label className="field">
         <span>{t('upgradePolicy.stop')}</span>
-        <PickOne
-          value={stop}
-          all={t('upgradePolicy.chooseRelease')}
-          options={releases.slice(1, -1).map((r) => ({ value: r.id, label: r.versionLabel, hint: r.releaseExternalId }))}
-          onChange={setStop}
-        />
+        <PickOne value={stop} all={t('upgradePolicy.chooseRelease')} options={releaseOptions(releases).slice(1, -1)} onChange={setStop} />
       </label>
       {stop && (
         <Pairs pairs={pairs} versions={versions} left={replaced > 0 ? tn('upgradePolicy.replacesAllowed', replaced) : undefined} onAdd={() => onAdd(pairs)} />

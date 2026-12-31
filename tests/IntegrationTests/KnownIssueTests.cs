@@ -99,6 +99,10 @@ public class KnownIssueTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Equal(3, releases.Count);
         Assert.Equal("review_required", S(releases.Single(r => S(r!["releaseExternalId"]) == "4.2-build2")!["counting"]!["status"]));
         Assert.Null(releases.Single(r => S(r!["releaseExternalId"]) == "4.3")!["counting"]);
+
+        // The two are told apart wherever the label would stand alone.
+        Assert.Contains("4.2 (4.2-build2)", await lab.Viewer.GetStringAsync(U($"known-issues/{id}/impact/export")), StringComparison.Ordinal);
+        Assert.Equal(["4.2 (4.2-build1)", "4.2 (4.2-build2)"], (await Get(lab.Viewer, $"known-issues/{id}/history"))["assessments"]!.AsArray().Select(a => S(a!["versionLabel"])).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]

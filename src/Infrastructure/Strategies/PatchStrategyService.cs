@@ -23,6 +23,7 @@ using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
+using Aftory.Infrastructure.Products;
 using Aftory.Infrastructure.Reports;
 using Aftory.Infrastructure.Upgrades;
 using Microsoft.EntityFrameworkCore;
@@ -222,7 +223,8 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         }
 
         var releases = (await db.Releases.AsNoTracking().Where(r => r.ProductId == productId).Select(r => new { r.Id, r.ExternalId, r.VersionLabel, r.RegisteredAt }).ToListAsync(ct)).ToDictionary(r => r.Id);
-        UpgradeReleaseRef Ref(Guid id) => new(id, releases[id].ExternalId, releases[id].VersionLabel);
+        var labelled = await UpgradeReleaseRef.ReadAsync(db, db.Releases.Where(r => r.ProductId == productId), ct);
+        UpgradeReleaseRef Ref(Guid id) => labelled[id];
         var decided = await exposure.DecidedAsync(about.Subject, [.. releases.Keys], ct);
         var errors = new Dictionary<string, string>();
         var numbers = Numbers.Read(request, [.. lifecycle.Channels.Select(c => c.Name)], errors);
@@ -246,20 +248,20 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
             bool Good(Guid r) => decided.GetValueOrDefault(r)?.Outcome is AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected;
             if (input?.ReleaseId is { } chosen)
             {
-                if (!releases.TryGetValue(chosen, out var release) || !Good(chosen))
+                if (!releases.ContainsKey(chosen) || !Good(chosen))
                 {
                     errors[$"{at}.releaseId"] = "A release of this product with an approved decision that it has the fix or never had the problem.";
                     return (null, null);
                 }
 
-                return (new(chosen, release.VersionLabel, false, null, false), chosen);
+                return (new(chosen, labelled[chosen].VersionLabel, false, null, false), chosen);
             }
 
             // A registered release with the fix comes before a planned one. "Not affected" counts only for the newest release of the branch.
             var fix = input?.Planned is not null ? null : listed.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Fixed).Concat(listed.Take(1).Where(Good)).Select(r => (Guid?)r).FirstOrDefault();
             if (fix is { } have)
             {
-                return (new(have, releases[have].VersionLabel, false, null, false), have);
+                return (new(have, labelled[have].VersionLabel, false, null, false), have);
             }
 
             var planned = input?.Planned;
@@ -741,7 +743,7 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         }
 
         var releaseIds = names.Values.Select(n => n.TargetReleaseId ?? campaign.TargetReleaseId).OfType<Guid>().Distinct().ToList();
-        var labels = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.VersionLabel, ct);
+        var labels = await ReleaseLabels.ReadAsync(db, releaseIds, ct);
         var tasks = new List<TaskDraft>();
         var fixedHere = strategy.Branches.Where(b => b.Action == SnakeEnumPublic.ToWire(BranchAction.FixHere)).Select(b => b.Branch).ToHashSet(StringComparer.Ordinal);
         var planned = document.Branches.Where(b => fixedHere.Contains(b.Name) && b.Target is { Planned: true }).ToList();

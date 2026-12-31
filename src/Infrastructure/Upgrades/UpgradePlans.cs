@@ -129,7 +129,7 @@ public sealed class UpgradePlans(AftoryDbContext db, UpgradeEvaluator evaluator,
         var releases = plans.Select(p => p.TargetReleaseId).Distinct().ToList();
         var products = plans.Select(p => p.ProductId).Concat(plans.SelectMany(p => p.RelatedProducts)).Distinct().ToList();
         var customerNames = await db.Customers.AsNoTracking().Where(c => customers.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
-        var targets = await db.Releases.AsNoTracking().Where(r => releases.Contains(r.Id)).Select(r => new UpgradeReleaseRef(r.Id, r.ExternalId, r.VersionLabel)).ToDictionaryAsync(r => r.Id, ct);
+        var targets = await UpgradeReleaseRef.ReadAsync(db, db.Releases.Where(r => releases.Contains(r.Id)), ct);
         var productNames = await db.Products.AsNoTracking().Where(p => products.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var people = await db.NamesAsync(plans.Select(p => p.CreatedBy), ct);
         var today = new Dictionary<(Guid, Guid), (string Inputs, bool Hidden)>();

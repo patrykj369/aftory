@@ -297,6 +297,15 @@ describe('UpgradePolicyPanel', () => {
     );
   });
 
+  it('tells two builds with one version label apart, also in a list to choose from', async () => {
+    const twins = [{ ...release('5.2', '3'), id: 'r5.2b', releaseExternalId: 'lab-5.2b' }, ...releases];
+    show('administrator', { listReleases: vi.fn(() => Promise.resolve(page(twins))) });
+    expect(await screen.findByRole('button', { name: 'Requirements of 5.2 (lab-5.2b)' })).toBeTruthy();
+    const from = screen.getByLabelText('From release');
+    expect(within(from).getByRole('option', { name: '5.2 (lab-5.2)' })).toBeTruthy();
+    expect(within(from).getByRole('option', { name: '5.1' })).toBeTruthy();
+  });
+
   it('lets an Operator check the effect but not save, and a Viewer only read', async () => {
     show('operator');
     fireEvent.click(await screen.findByRole('button', { name: 'Remove 5.0 → 5.2' }));

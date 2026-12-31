@@ -2,6 +2,7 @@
 import type { Release } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import { Pick as PickOne } from './PickField';
+import { releaseOptions } from './releaseNames';
 
 /** The release somebody wants to get to. One after its end of support needs a word of consent, asked for only when it is needed. */
 export function TargetRelease({
@@ -26,7 +27,7 @@ export function TargetRelease({
         <PickOne
           value={value}
           all={t('upgrade.chooseTarget')}
-          options={releases.map((r) => ({ value: r.id, label: r.versionLabel, hint: r.releaseExternalId }))}
+          options={releaseOptions(releases)}
           onChange={(target) => onChange({ target, allowUnsupported: false })}
         />
       </label>

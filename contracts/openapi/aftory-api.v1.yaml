@@ -16327,7 +16327,9 @@ components:
       required: [assessment, versionLabel, createdBy, approvedBy, reviewRequiredBy]
       properties:
         assessment: { $ref: '#/components/schemas/KnownIssueAssessment' }
-        versionLabel: { type: string }
+        versionLabel:
+          type: string
+          description: The version label, with the identifier in brackets where another release of the product has the same label.
         createdBy: { type: [string, 'null'] }
         approvedBy: { type: [string, 'null'] }
         reviewRequiredBy: { type: [string, 'null'] }
@@ -16371,7 +16373,9 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Id' }
         releaseExternalId: { type: string }
-        versionLabel: { type: string }
+        versionLabel:
+          type: string
+          description: The version label. Where another release of the product has the same label, the identifier follows in brackets.
 
     KnownIssueInstallation:
       type: object

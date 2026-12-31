@@ -8,6 +8,7 @@ import type { UpgradeProductNeed, UpgradeRequirements } from '../api/upgrades';
 import { useI18n } from '../i18n/I18nProvider';
 import { rangeInput } from './ComponentRanges';
 import { NeedsFields, needDrafts, nextRow } from './NeedsFields';
+import { releaseNames } from './releaseNames';
 import { useLoaded } from './useLoaded';
 
 export type RequirementsClient = Pick<typeof productsApi, 'listProducts' | 'listReleases'>;
@@ -166,6 +167,7 @@ function ProductNeed({
       [client, tenant.tenantId, need.productId],
     ),
   );
+  const names = releaseNames(releases.kind === 'ready' ? releases.value : []);
   return (
     <fieldset className="roles">
       <legend>{t('upgradePolicy.productReleases').replace('{product}', need.productName)}</legend>
@@ -184,7 +186,7 @@ function ProductNeed({
               checked={need.releaseIds.includes(r.id)}
               onChange={(e) => onChange(e.target.checked ? [...need.releaseIds, r.id] : need.releaseIds.filter((x) => x !== r.id))}
             />
-            <span className="mono">{r.versionLabel}</span>
+            <span className="mono">{names.get(r.id)}</span>
           </label>
         ))}
       <div>

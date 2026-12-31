@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Products;
+using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Products;
+
 namespace Aftory.Infrastructure.Upgrades;
 
 // The answers with names in them, the same for the screen, the exports and the stored plan. Codes are in their wire spelling.
 
-public sealed record UpgradeReleaseRef(Guid Id, string ReleaseExternalId, string VersionLabel);
+/// <summary>A release in an answer or a plan. The label carries the identifier where another release of the product has the same one (<see cref="ReleaseLabels"/>).</summary>
+public sealed record UpgradeReleaseRef(Guid Id, string ReleaseExternalId, string VersionLabel)
+{
+    public static async Task<Dictionary<Guid, UpgradeReleaseRef>> ReadAsync(AftoryDbContext db, IQueryable<Release> releases, CancellationToken ct) =>
+        (await ReleaseLabels.ListAsync(db, releases, ct)).ToDictionary(r => r.Id, r => new UpgradeReleaseRef(r.Id, r.ExternalId, r.Name));
+}
 
 public sealed record RangeView(string Key, string Name, string? From, string? Below, IReadOnlyList<string>? Versions);
 
