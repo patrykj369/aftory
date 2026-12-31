@@ -61,6 +61,7 @@ import { Flows } from './pages/Flows';
 import { GapPlanner } from './pages/GapPlanner';
 import { Teams } from './pages/Teams';
 import { TechnicalFilePage } from './pages/TechnicalFile';
+import { PatchStrategiesPage } from './pages/PatchStrategiesPage';
 import { UpgradePlanPage } from './pages/UpgradePlanPage';
 import { UpgradeReadinessPage } from './pages/UpgradeReadinessPage';
 import { Versions } from './pages/Versions';
@@ -207,6 +208,7 @@ export function App() {
   else if (path === '/ai-assistant') page = <AiAssistant key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/about') page = <About />;
   else if (path === '/settings') page = <Settings tenant={tenant} />;
+  else if (path === '/patch-strategies') page = <PatchStrategiesPage key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/settings/environment') page = <EnvironmentSettings key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/settings/actions') page = <ActionCatalog key={tenant.tenantId} tenant={tenant} />;
   else if (path === '/settings/vulnerability-sources') page = <VulnerabilitySources key={tenant.tenantId} tenant={tenant} />;

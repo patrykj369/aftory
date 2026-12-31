@@ -58,7 +58,7 @@ export const menuGroups: MenuGroup[] = [
           { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
         ],
       },
-      { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'], icon: 'campaigns', waiting: 'campaigns' },
+      { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/', '/patch-strategies'], icon: 'campaigns', waiting: 'campaigns' },
       { key: 'nav.planner', href: '/planner', icon: 'planner' },
       { key: 'nav.drill', href: '/drill', icon: 'drill' },
     ],

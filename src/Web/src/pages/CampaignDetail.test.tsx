@@ -130,6 +130,7 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     updateCampaign: vi.fn(() => Promise.resolve(detail())),
     changeScope: vi.fn(() => Promise.resolve(detail({ newInstallations: [] }))),
     createTask: vi.fn(() => Promise.resolve(task({ id: 'task-2' }))),
+    setInstallationTargets: vi.fn(() => Promise.resolve(detail())),
     updateTask: vi.fn(() => Promise.resolve(task({ status: 'done' }))),
     closeCampaign: vi.fn(() => Promise.resolve(detail())),
     reopenCampaign: vi.fn(() => Promise.resolve(detail())),
@@ -179,6 +180,23 @@ describe('CampaignDetail', () => {
         targetReleaseId: 'r2',
       }),
     );
+  });
+
+  it('puts the target of one installation before the one of the campaign, and lets a person set and clear it', async () => {
+    const [b102, b200] = [
+      { id: 'r2', externalId: 'lab-app-b102', versionLabel: '1.4.1' },
+      { id: 'r3', externalId: 'lab-app-b200', versionLabel: '2.0' },
+    ];
+    const base = detail();
+    const installations = base.installations.map((r) => (r.exposure.installationExternalId === 'inst-1' ? { ...r, targetRelease: b200 } : r));
+    const api = renderPage(
+      ['operator'],
+      client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations, targetRelease: b102, targetCandidates: [b102, b200] }))) }),
+    );
+    expect(await screen.findByText(/lab-app-b200/, { selector: 'td *, td' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'As the campaign: inst-1' }));
+    await waitFor(() => expect(api.setInstallationTargets).toHaveBeenCalledWith('t1', expect.any(String), [installations[0]?.exposure.installationId], ''));
   });
 
   it('shows a large scope twenty at a time and finds one installation in it', async () => {
@@ -307,6 +325,7 @@ describe('CampaignDetail', () => {
         .map((a) => [a.textContent, a.getAttribute('href')?.split('?')[1]]),
     ).toEqual([
       ['Installations', undefined],
+      ['Strategies', 'tab=strategies'],
       ['Gap planner', 'tab=plan'],
       ['Tasks (1)', 'tab=tasks'],
       ['Communication', 'tab=communication'],

@@ -18,7 +18,7 @@ const source = (folder: string) =>
     .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
     .map((f) => readFileSync(`src/${folder}/${f}`, 'utf8'))
     .join('\n');
-const code = source('pages') + source('components') + source('guide');
+const code = source('pages') + source('components') + source('components/strategies') + source('guide');
 
 describe('the instructions', () => {
   it('have a name of their own and lead on to an instruction that exists', () => {

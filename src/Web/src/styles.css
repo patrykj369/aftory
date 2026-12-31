@@ -5340,3 +5340,43 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
 .panel .catalog__item h3 {
   margin: 0;
 }
+
+/* Patch strategies (docs/116): what comes out of a comparison, strategies in columns. */
+.strategy-verdict {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--elevated);
+}
+.strategy-verdict p,
+.strategy-verdict ul {
+  margin: 6px 0 0;
+}
+.strategy-verdict--not_enough_data {
+  border-left-color: var(--border);
+}
+.strategy-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.strategy-table td,
+.strategy-table thead th {
+  vertical-align: top;
+  min-width: 150px;
+}
+.strategy-table thead .tag {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+}
+.strategy-hours__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.strategy-hours__pair input {
+  min-width: 0;
+}

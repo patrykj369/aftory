@@ -5,6 +5,7 @@
 import { customerView } from './customerView';
 import { environment } from './environment';
 import { knownIssues } from './knownIssues';
+import { strategies } from './strategies';
 import { upgrades } from './upgrades';
 import type { Locale } from './core';
 
@@ -15,6 +16,7 @@ const en = {
   ...environment.en,
   ...knownIssues.en,
   ...upgrades.en,
+  ...strategies.en,
   'guide.button': 'Guide',
   'guide.title': 'Guide',
   'guide.lead': 'Step-by-step instructions that lead you through the real screens. You see the ones your role can carry out.',
@@ -4683,6 +4685,7 @@ const pl: Record<MessageKey, string> = {
   ...environment.pl,
   ...knownIssues.pl,
   ...upgrades.pl,
+  ...strategies.pl,
   'guide.button': 'Instrukcja',
   'guide.title': 'Instrukcja',
   'guide.lead': 'Instrukcje krok po kroku, które prowadzą przez prawdziwe ekrany. Widzisz te, które możesz wykonać w swojej roli.',

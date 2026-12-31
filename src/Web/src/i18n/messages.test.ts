@@ -4,6 +4,7 @@ import { customerView } from './customerView';
 import { environment } from './environment';
 import { knownIssues } from './knownIssues';
 import { locales, messages } from './messages';
+import { strategies } from './strategies';
 import { upgrades } from './upgrades';
 
 describe('messages', () => {
@@ -17,7 +18,7 @@ describe('messages', () => {
 
   // The files of single areas are spread into one object, where a repeated key silently takes the place of the first one.
   it('has every key in one file only', () => {
-    const parts = [customerView, environment, knownIssues, upgrades];
+    const parts = [customerView, environment, knownIssues, upgrades, strategies];
     const keys = parts.flatMap((p) => Object.keys(p.en));
     expect(keys.filter((k, n) => keys.indexOf(k) !== n)).toEqual([]);
     for (const p of parts) expect(messages.en).toMatchObject(p.en);

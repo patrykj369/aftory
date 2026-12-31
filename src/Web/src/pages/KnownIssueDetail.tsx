@@ -448,6 +448,9 @@ function IssueCampaign({ tenant, issue, canEdit, client }: { tenant: Membership;
             href={`/campaigns?${new URLSearchParams({ knownIssueId: issue.id, issue: issue.externalId, productId: issue.product.id }).toString()}`}
           >
             {t('issues.startCampaign')}
+          </Link>{' '}
+          <Link href={`/patch-strategies?${new URLSearchParams({ knownIssueId: issue.id, issue: issue.externalId, productId: issue.product.id }).toString()}`}>
+            {t('strategy.compareLink')}
           </Link>
         </p>
       )}

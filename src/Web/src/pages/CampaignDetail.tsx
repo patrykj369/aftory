@@ -22,6 +22,7 @@ import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
 import { SubjectLink } from '../components/SubjectField';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { PatchStrategies, type PatchStrategiesClient } from '../components/strategies/PatchStrategies';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { Link, useSearchParam } from '../router';
@@ -33,7 +34,10 @@ import * as jiraApi from '../api/jira';
 import { TaskJira, useCampaignJira, type JiraClient } from './Jira';
 import { canEditRegistry } from './Products';
 
-export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
+export type CampaignClient = Pick<
+  typeof campaignsApi,
+  'getCampaign' | 'updateCampaign' | 'changeScope' | 'setInstallationTargets' | 'createTask' | 'updateTask'
+> &
   ClosureClient &
   ReportsClient;
 
@@ -44,7 +48,7 @@ const defaultClient: CampaignClient = {
 
 type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: Detail };
 
-const tabs = ['installations', 'plan', 'tasks', 'communication', 'exceptions', 'reports'] as const;
+const tabs = ['installations', 'strategies', 'plan', 'tasks', 'communication', 'exceptions', 'reports'] as const;
 type Tab = (typeof tabs)[number];
 
 /** What the list shows: the five undecided states stand together, because each of them asks somebody to check. */
@@ -64,6 +68,7 @@ export function CampaignDetail({
   planner,
   reporting,
   aiClient,
+  strategies,
 }: {
   tenant: Membership;
   campaignId: string;
@@ -72,6 +77,7 @@ export function CampaignDetail({
   planner?: PlannerClient;
   reporting?: AdviceClient;
   aiClient?: AiAssistClient;
+  strategies?: PatchStrategiesClient;
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const asked = useSearchParam('tab');
@@ -146,10 +152,14 @@ export function CampaignDetail({
   const inForce = detail.exceptions.filter((x) => x.inForce);
   const exceptionEnds = new Map(inForce.map((x) => [x.installationId, x.expiresAt]));
   const words = subjectWords(c.subject.kind, t);
+  const ownTargets = new Map(detail.installations.flatMap((r) => (r.targetRelease ? [[r.exposure.installationId, r.targetRelease] as const] : [])));
+  /** The target of the installation comes before the one of the campaign (docs/116 §8). */
+  const targetOf = (r: ExposureRow) => ownTargets.get(r.installationId) ?? detail.targetRelease;
   const nextOf = (r: ExposureRow) => {
     const until = exceptionEnds.get(r.installationId);
     if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
-    if (r.reason === 'node_affected' && detail.targetRelease) return t('campaign.next.install').replace('{release}', detail.targetRelease.externalId);
+    const target = targetOf(r);
+    if (r.reason === 'node_affected' && target) return t('campaign.next.install').replace('{release}', target.externalId);
     return t(`campaign.next.${r.reason}` as MessageKey);
   };
   /** The control that starts what comes next; the words beside it say why. */
@@ -161,7 +171,7 @@ export function CampaignDetail({
       </Link>
     );
     if (r.reason === 'node_affected') {
-      if (!detail.targetRelease)
+      if (!targetOf(r))
         return (
           <button
             type="button"
@@ -247,6 +257,12 @@ export function CampaignDetail({
                 return ok;
               })
             }
+          />
+          <OwnTargets
+            rows={detail.installations}
+            candidates={detail.targetCandidates}
+            busy={busy}
+            onSave={(installationId, releaseId) => run(client.setInstallationTargets(tenant.tenantId, c.id, [installationId], releaseId))}
           />
         </section>
       )}
@@ -350,6 +366,26 @@ export function CampaignDetail({
         </>
       )}
 
+      {tab === 'strategies' && (
+        <PatchStrategies
+          tenant={tenant}
+          productId={c.productId}
+          subject={c.subject}
+          campaign={{
+            id: c.id,
+            dueAt: c.dueAt,
+            running: c.status === 'open' || c.status === 'reopened',
+            installations: detail.installations.map(({ exposure: r }) => ({
+              id: r.installationId,
+              externalId: r.installationExternalId,
+              customerName: r.customer.name,
+            })),
+          }}
+          onDecided={() => setVersion((v) => v + 1)}
+          client={strategies}
+        />
+      )}
+
       {tab === 'plan' && <CampaignPlan tenant={tenant} campaignId={c.id} client={planner} onApproved={() => setVersion((v) => v + 1)} />}
 
       {tab === 'tasks' && (
@@ -415,6 +451,91 @@ export function CampaignDetail({
         </>
       )}
     </>
+  );
+}
+
+/** Installations that go to another release than the campaign, as after a decision about strategies. */
+function OwnTargets({
+  rows,
+  candidates,
+  busy,
+  onSave,
+}: {
+  rows: Detail['installations'];
+  candidates: Detail['targetCandidates'];
+  busy: boolean;
+  onSave: (installationId: string, releaseId: string) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const [installation, setInstallation] = useState('');
+  const [release, setRelease] = useState('');
+  const own = rows.filter((r) => r.targetRelease);
+  const { shown, more } = useShown(own, '');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!installation || !release) return;
+    void onSave(installation, release).then((ok) => {
+      if (ok) setInstallation('');
+    });
+  };
+  if (own.length === 0 && candidates.length === 0) return null;
+  return (
+    <div className="subsection">
+      <h3>{t('campaign.ownTargets')}</h3>
+      <p className="hint">{t('campaign.ownTargetsLead')}</p>
+      {own.length > 0 && (
+        <ul className="campaign-excluded">
+          {shown.map((r) => (
+            <li key={r.exposure.installationId}>
+              <span>
+                <Link href={`/installations/${r.exposure.installationId}`} className="mono">
+                  {r.exposure.installationExternalId}
+                </Link>
+                <span className="observation__sub">{t('campaign.ownTarget').replace('{release}', r.targetRelease?.externalId ?? '')}</span>
+              </span>
+              <button
+                type="button"
+                className="button-quiet"
+                aria-label={`${t('campaign.sameTarget')}: ${r.exposure.installationExternalId}`}
+                disabled={busy}
+                onClick={() => void onSave(r.exposure.installationId, '')}
+              >
+                {t('campaign.sameTarget')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {more}
+      {candidates.length > 0 && (
+        <form className="form-inline" onSubmit={submit}>
+          <label className="field">
+            <span>{t('base.installation')}</span>
+            <PickOne
+              value={installation}
+              required
+              all={t('issues.chooseInstallation')}
+              options={rows.map(({ exposure: r }) => ({ value: r.installationId, label: r.installationExternalId, hint: r.customer.name }))}
+              onChange={setInstallation}
+            />
+          </label>
+          <label className="field field--select">
+            <span>{t('campaign.itsTarget')}</span>
+            <select value={release} onChange={(e) => setRelease(e.target.value)} required>
+              <option value="">{t('upgradePolicy.chooseRelease')}</option>
+              {candidates.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.externalId} ({r.versionLabel})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button-secondary" disabled={busy || !installation || !release}>
+            {t('campaign.setItsTarget')}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 

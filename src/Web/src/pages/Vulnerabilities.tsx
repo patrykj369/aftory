@@ -236,6 +236,12 @@ export function Vulnerabilities({
                 </Link>
               )}
               <Link
+                href={`/patch-strategies?${new URLSearchParams({ vulnerabilityId: result.page.vulnerabilityId, ...(result.filter.productId ? { productId: result.filter.productId } : {}) }).toString()}`}
+                className="exposure__all"
+              >
+                {t('strategy.compareLink')}
+              </Link>
+              <Link
                 href={questionHref('affected_customers', {
                   vulnerabilityId: result.page.vulnerabilityId,
                   productId: result.filter.productId ?? undefined,

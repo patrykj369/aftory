@@ -64,7 +64,7 @@ describe('InstallationEnvironmentPanel', () => {
 
   it('shows what counts, how sure it is, and what says otherwise', async () => {
     show(view);
-    const row = (await screen.findByRole('rowheader')).closest('tr')!;
+    const row = (await screen.findByRole('rowheader')).closest('tr') as HTMLElement;
     expect(within(row).getByText('Conflicting')).toBeTruthy();
     expect(within(row).getByText('Other data say: 15.4 (Entered by hand).')).toBeTruthy();
     expect(within(row).getByText('Source Inventory')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('InstallationEnvironmentPanel', () => {
   it('records a declaration for one server', async () => {
     const client = show(view);
     fireEvent.click(await screen.findByText('Enter by hand', { selector: 'summary' }));
-    const form = screen.getByRole('button', { name: 'Enter by hand' }).closest('form')!;
+    const form = screen.getByRole('button', { name: 'Enter by hand' }).closest('form') as HTMLElement;
     fireEvent.change(within(form).getByLabelText('Component'), { target: { value: 'windows' } });
     fireEvent.change(within(form).getByLabelText('Where'), { target: { value: 'n1' } });
     fireEvent.change(within(form).getByLabelText('Version'), { target: { value: ' 10.0.20348 ' } });
