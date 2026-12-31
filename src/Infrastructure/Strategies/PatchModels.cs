@@ -26,9 +26,14 @@ public sealed record BranchPlanInput(string? Branch, [property: JsonConverter(ty
 
 public sealed record PatchStrategyInput(string? Key, string? Name, IReadOnlyList<BranchPlanInput?>? Branches);
 
-/// <summary>The question. Without strategies Aftory builds the templates of docs/116 §4.</summary>
+/// <summary>
+/// The question. Without strategies Aftory builds the templates of docs/116 §4. <c>LtsBranch</c> null means the channel whose
+/// name says so, empty means none. <c>NewestBranch</c> null means the choice of docs/116 §3. <c>NoDeadline</c> leaves out also
+/// the due date of the campaign.
+/// </summary>
 public sealed record PatchRequest(Guid? ProductId, string? VulnerabilityId, Guid? KnownIssueId, string? Title, DateOnly? StartsOn, DateTimeOffset? Deadline, int? UndecidedLimitPercent, string? LtsBranch,
-    IReadOnlyList<string>? BackportBranches, IReadOnlyList<PatchBranchInput?>? Branches, PatchCostsInput? Costs, PatchCapacityInput? Capacity, IReadOnlyList<PatchStrategyInput?>? Strategies);
+    IReadOnlyList<string>? BackportBranches, IReadOnlyList<PatchBranchInput?>? Branches, PatchCostsInput? Costs, PatchCapacityInput? Capacity, IReadOnlyList<PatchStrategyInput?>? Strategies,
+    string? NewestBranch = null, bool? NoDeadline = null);
 
 // ---- the answer; codes in their wire spelling -----------------------------------------------------------------------------
 
@@ -51,7 +56,10 @@ public sealed record OpenInstallation(Guid InstallationId, string InstallationEx
 
 public sealed record StrategyView(string Key, string? Name, string? Template, IReadOnlyList<BranchPlanView> Branches, IReadOnlyDictionary<string, int> Groups, int Covered, int CoveredProduction,
     int CoveredCustomers, int CoveredDeclared, int AfterEnvironment, EffortView Engineering, EffortView Maintenance, EffortView Rollout, EffortView Service, EffortView Total, StrategyTimeView Time,
-    int FixedBranches, bool Dominated, int ProductionLeft, IReadOnlyList<OpenInstallation> Open);
+    int FixedBranches, bool Dominated, int ProductionLeft, IReadOnlyList<OpenInstallation> Open, IReadOnlyList<ReachedByRelease> Reached);
+
+/// <summary>The installations a strategy takes to one release, right away or after a change of their environment.</summary>
+public sealed record ReachedByRelease(Guid? ReleaseId, string Label, bool Planned, IReadOnlyList<Guid> InstallationIds);
 
 /// <summary>A template that could not be built, and why.</summary>
 public sealed record TemplateNotBuilt(string Template, string Reason, string? SameAs);
@@ -75,4 +83,9 @@ public sealed record PatchComparisonView(PatchComparisonSummary Summary, PatchDo
 
 public sealed record PatchApproval(string? StrategyKey, string? Reason, string? InputSha256, Guid? ReplacesDecisionId, string? CampaignOwnerRef, string? CampaignTitle);
 
-public sealed record PatchApproved(PatchDecisionView Decision, Guid CampaignId, bool CampaignCreated, int TargetsSet);
+/// <summary>
+/// What a decision did. <c>TargetsSet</c>: installations of the campaign that got a registered release as their target.
+/// <c>Waiting</c>: those whose release is only planned, so a person sets their target later. <c>OutsideCampaign</c>:
+/// installations the strategy reaches that are not in the campaign.
+/// </summary>
+public sealed record PatchApproved(PatchDecisionView Decision, Guid CampaignId, bool CampaignCreated, int TargetsSet, int Waiting, int OutsideCampaign);

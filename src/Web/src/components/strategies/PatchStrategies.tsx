@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client';
 import * as environmentApi from '../../api/environment';
 import type { Membership } from '../../api/identity';
 import * as strategiesApi from '../../api/patchStrategies';
-import type { PatchComparison, PatchComparisonDocument, PatchDecision, PatchStrategyRequest } from '../../api/patchStrategies';
+import type { PatchApproved, PatchComparison, PatchComparisonDocument, PatchDecision, PatchStrategyRequest } from '../../api/patchStrategies';
 import * as upgradesApi from '../../api/upgrades';
 import type { TaskDraftPreview } from '../../api/upgrades';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -45,7 +45,8 @@ export interface StrategyCampaign {
   id: string;
   dueAt: string | null;
   running: boolean;
-  installations: { id: string; externalId: string; customerName: string }[];
+  /** `done`: the release with the fix is already confirmed there, or the running one never had the problem. */
+  installations: { id: string; externalId: string; customerName: string; done: boolean }[];
 }
 
 /** Where to release the fix and whom it reaches: compare, decide, turn the decision into tasks (FR-122 to FR-130, docs/116). */
@@ -55,6 +56,7 @@ export function PatchStrategies({
   subject,
   campaign,
   onDecided,
+  onTasks,
   client = defaultClient,
 }: {
   tenant: Membership;
@@ -62,11 +64,13 @@ export function PatchStrategies({
   subject: Subject;
   campaign?: StrategyCampaign;
   onDecided?: () => void;
+  onTasks?: () => void;
   client?: PatchStrategiesClient;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, tn, formatDateTime } = useI18n();
   const [filters, setFilters] = useFilters(['comparison']);
   const [asking, setAsking] = useState<{ request: PatchStrategyRequest | null } | null>(null);
+  const [done, setDone] = useState<PatchApproved | null>(null);
   const writes = canEditRegistry(tenant);
   const { kind, id, identifier } = subject;
   const [saved, reloadSaved] = useLoaded(
@@ -88,7 +92,18 @@ export function PatchStrategies({
 
   return (
     <>
-      {decided.length > 0 && campaign && <Decisions tenant={tenant} decisions={decided} campaign={campaign} client={client} />}
+      {decided.length > 0 && campaign && <Decisions tenant={tenant} decisions={decided} campaign={campaign} onTasks={onTasks} client={client} />}
+      {done && (
+        <p className="notice" role="status">
+          {[
+            tn('strategy.doneTargets', done.targetsSet),
+            done.waiting > 0 && tn('strategy.doneWaiting', done.waiting),
+            done.outsideCampaign > 0 && tn('strategy.doneOutside', done.outsideCampaign),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+      )}
 
       {asking ? (
         <NewComparison
@@ -168,11 +183,12 @@ export function PatchStrategies({
           tenant={tenant}
           comparisonId={filters.comparison}
           onAgain={writes ? (request) => setAsking({ request }) : undefined}
-          onApproved={(approvedCampaign) => {
+          onApproved={(approved) => {
+            setDone(approved);
             reloadSaved();
             reloadDecisions();
             onDecided?.();
-            if (approvedCampaign !== campaignId) navigate(`/campaigns/${approvedCampaign}?tab=strategies`);
+            if (approved.campaignId !== campaignId) navigate(`/campaigns/${approved.campaignId}?tab=strategies`);
           }}
           client={client}
         />
@@ -347,7 +363,7 @@ function SavedComparison({
   tenant: Membership;
   comparisonId: string;
   onAgain?: (request: PatchStrategyRequest) => void;
-  onApproved: (campaignId: string) => void;
+  onApproved: (approved: PatchApproved) => void;
   client: PatchStrategiesClient;
 }) {
   const { t, locale } = useI18n();
@@ -401,7 +417,7 @@ function SavedComparison({
               client.approvePatchStrategy(tenant.tenantId, s.id, body).then(
                 (r) => {
                   reload();
-                  onApproved(r.campaignId);
+                  onApproved(r);
                 },
                 (err: unknown) => {
                   reload();
@@ -489,11 +505,13 @@ function Decisions({
   tenant,
   decisions,
   campaign,
+  onTasks,
   client,
 }: {
   tenant: Membership;
   decisions: PatchDecision[];
   campaign: StrategyCampaign;
+  onTasks?: () => void;
   client: PatchStrategiesClient;
 }) {
   const { t, formatDateTime } = useI18n();
@@ -521,7 +539,7 @@ function Decisions({
       {item(now)}
       {canEditRegistry(tenant) && campaign.running && (
         <AddForm label={t('strategy.tasks')}>
-          <DecisionTasks key={now.id} tenant={tenant} decision={now} campaign={campaign} client={client} />
+          <DecisionTasks key={now.id} tenant={tenant} decision={now} campaign={campaign} onTasks={onTasks} client={client} />
         </AddForm>
       )}
       {earlier.length > 0 && (
@@ -548,11 +566,13 @@ function DecisionTasks({
   tenant,
   decision,
   campaign,
+  onTasks,
   client,
 }: {
   tenant: Membership;
   decision: PatchDecision;
   campaign: StrategyCampaign;
+  onTasks?: () => void;
   client: PatchStrategiesClient;
 }) {
   const { t, locale } = useI18n();
@@ -569,8 +589,8 @@ function DecisionTasks({
   const [error, setError] = useState<string | null>(null);
   const document = comparison.kind === 'ready' ? comparison.value.document : null;
   const strategy = document?.strategies.find((s) => s.key === decision.strategyKey);
-  const left = new Set(strategy?.open.filter((o) => o.group !== 'needs_environment').map((o) => o.installationId));
-  const reached = document ? campaign.installations.filter((i) => document.scope.installationIds.includes(i.id) && !left.has(i.id)) : [];
+  const goes = new Map(strategy?.reached.flatMap((r) => r.installationIds.map((i) => [i, r.label])));
+  const reached = campaign.installations.filter((i) => goes.has(i.id) && !i.done);
   const { shown, more } = useShown(reached, decision.id);
   if (comparison.kind === 'loading') return <p className="hint">{t('products.loading')}</p>;
   if (comparison.kind === 'failed')
@@ -589,10 +609,16 @@ function DecisionTasks({
     setError(null);
     client
       .addPatchDecisionTasks(tenant.tenantId, decision.id, { backports: backports && toMake, installationIds: [...picked], lang: locale, previewSha256 })
-      .then(setPreview, (err: unknown) => {
-        if (err instanceof ApiError && err.status === 409) setPreview(null);
-        setError(problemText(err, t('env.failed')));
-      })
+      .then(
+        (next) => {
+          setPreview(next);
+          if (previewSha256) onTasks?.();
+        },
+        (err: unknown) => {
+          if (err instanceof ApiError && err.status === 409) setPreview(null);
+          setError(problemText(err, t('env.failed')));
+        },
+      )
       .finally(() => setBusy(false));
   };
   const every = reached.slice(0, maxTasks);
@@ -644,7 +670,10 @@ function DecisionTasks({
                   }}
                 />
                 <span>
-                  <span className="mono">{i.externalId}</span> <span className="hint">{i.customerName}</span>
+                  <span className="mono">{i.externalId}</span>{' '}
+                  <span className="hint">
+                    {i.customerName}, {goes.get(i.id)}
+                  </span>
                 </span>
               </label>
             ))}

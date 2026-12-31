@@ -64,7 +64,8 @@ export function StrategyForm({
   const set = (next: Partial<Draft>) => onChange({ ...draft, ...next });
   const of = (name: string) => draft.branches[name] ?? emptyBranch;
   const setBranch = (name: string, next: Partial<BranchDraft>) => set({ branches: { ...draft.branches, [name]: { ...of(name), ...next } } });
-  const lts = draft.lts || d.branches.find((b) => b.lts)?.name || '';
+  const lts = draft.lts ?? d.branches.find((b) => b.lts)?.name ?? '';
+  const newest = draft.newest ?? d.branches.find((b) => b.newest)?.name ?? '';
   const hoursGiven =
     Object.values(draft.costs).some((h) => h.from || h.to) || Object.values(draft.branches).some((b) => Object.values(b.hours).some((h) => h.from || h.to));
 
@@ -78,7 +79,14 @@ export function StrategyForm({
       <h3>{t('strategy.branches')}</h3>
       <p className="hint">{t('strategy.branchesLead')}</p>
       {d.branches.map((b) => (
-        <BranchFields key={b.name} branch={b} branches={d.branches} rules={rules} draft={of(b.name)} onChange={(next) => setBranch(b.name, next)} />
+        <BranchFields
+          key={b.name}
+          branch={{ ...b, newest: b.name === newest }}
+          branches={d.branches}
+          rules={rules}
+          draft={of(b.name)}
+          onChange={(next) => setBranch(b.name, next)}
+        />
       ))}
 
       <h3>{t('strategy.costs')}</h3>
@@ -128,6 +136,19 @@ export function StrategyForm({
 
       <h3>{t('strategy.which')}</h3>
       <p className="hint">{t(draft.own.length > 0 ? 'strategy.whichOwn' : 'strategy.whichLead')}</p>
+      {d.branches.length > 1 && (
+        <label className="field field--narrow">
+          <span>{t('strategy.newestField')}</span>
+          <select value={newest} onChange={(e) => set({ newest: e.target.value })}>
+            {d.branches.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{t('strategy.newestHint')}</span>
+        </label>
+      )}
       {draft.own.length === 0 && d.branches.length > 1 && (
         <div className="form-row form-row--even">
           <label className="field">
@@ -215,7 +236,7 @@ function BranchFields({
   onChange: (next: Partial<BranchDraft>) => void;
 }) {
   const { t, tn, formatDate } = useI18n();
-  // A registered release that has the fix needs no work, so there is nothing to estimate.
+  // A registered release that has the fix needs no work any more; only keeping an older channel does.
   const ready = b.target !== null && !b.target.planned;
   const facts = [
     b.newest && t('strategy.newest'),
@@ -224,11 +245,26 @@ function BranchFields({
     b.supported && b.supportUntil && t('strategy.supportedUntil').replace('{date}', formatDate(new Date(b.supportUntil))),
     tn('strategy.branchInstallations', b.installations),
   ].filter((x): x is string => !!x);
+  const hours = (k: (typeof branchHours)[number]) => (
+    <HoursField key={k} label={t(`strategy.branch.${k}`)} value={draft.hours[k]} onChange={(h) => onChange({ hours: { ...draft.hours, [k]: h } })} />
+  );
+  const months = (
+    <label className="field">
+      <span>{t('strategy.months')}</span>
+      <input type="number" min={0} max={240} value={draft.months} onChange={(e) => onChange({ months: e.target.value })} />
+    </label>
+  );
   return (
     <fieldset className="roles roles--block">
       <legend className="mono">{b.name}</legend>
       <p className="hint">{facts.join(' ')}</p>
       {ready && b.target && <p>{t('strategy.hasFix').replace('{version}', b.target.label)}</p>}
+      {ready && !b.newest && (
+        <div className="form-row form-row--even">
+          {hours('maintenance')}
+          {months}
+        </div>
+      )}
       {!ready && b.releases.length > 0 && (
         <>
           <div className="form-row form-row--even">
@@ -266,18 +302,8 @@ function BranchFields({
           )}
           {draft.fix !== 'not_possible' && (
             <div className="form-row form-row--even">
-              {branchHours.map((k) => (
-                <HoursField
-                  key={k}
-                  label={t(`strategy.branch.${k}`)}
-                  value={draft.hours[k]}
-                  onChange={(h) => onChange({ hours: { ...draft.hours, [k]: h } })}
-                />
-              ))}
-              <label className="field">
-                <span>{t('strategy.months')}</span>
-                <input type="number" min={0} max={240} value={draft.months} onChange={(e) => onChange({ months: e.target.value })} />
-              </label>
+              {branchHours.filter((k) => k !== 'maintenance' || !b.newest).map(hours)}
+              {!b.newest && months}
             </div>
           )}
         </>
@@ -370,7 +396,8 @@ function PlannedRules({
 }) {
   const { t } = useI18n();
   const { needs, updatesFrom } = draft;
-  const releases = branches.flatMap((b) => b.releases);
+  // A release can belong to several channels.
+  const releases = [...new Map(branches.flatMap((b) => b.releases).map((r) => [r.id, r])).values()];
   return (
     <>
       <label className="check">

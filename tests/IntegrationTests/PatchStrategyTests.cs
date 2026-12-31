@@ -236,10 +236,18 @@ public class PatchStrategyTests(PostgresApiFactory factory) : IClassFixture<Post
         Assert.Equal([G(second["decision"]!["id"]), G(first["decision"]!["id"])], history.Select(d => G(d!["id"])));
         Assert.Equal(G(first["decision"]!["id"]), G(history[0]!["replacesId"]));
 
-        foreach (var (format, needle) in new[] { ("json", "newest_and_lts"), ("html", "5.2+fix"), ("csv", "lts-old-engine") })
+        foreach (var (format, needle) in new[]
+                 {
+                     ("json", "newest_and_lts"), ("html", "5.2+fix"), ("csv", "lts-old-engine"),
+                     // The same names as on the screen, what people entered, and why neither strategy won.
+                     ("html", "Najnowszy kanał i długie wsparcie"), ("html", "40–80 h (team)"), ("html", "Objęte instalacje: gorzej"), ("csv", "40–80 h (team)"),
+                 })
         {
             Assert.Contains(needle, await lab.Viewer.GetStringAsync(U($"patch-strategies/{id}/export?format={format}&lang=pl")), StringComparison.Ordinal);
         }
+
+        // A Polish reader gets a comma, a spreadsheet keeps the point.
+        Assert.Matches(@"\d,\d(–\d+(,\d)?)? tyg\.", await lab.Viewer.GetStringAsync(U($"patch-strategies/{id}/export?format=html&lang=pl")));
 
         Assert.Equal("%PDF"u8.ToArray(), (await lab.Viewer.GetByteArrayAsync(U($"patch-strategies/{id}/export?format=pdf")))[..4]);
         Assert.Single((await Get(lab.Viewer, $"patch-strategies?productId={b.Product}&knownIssueId={b.Issue}")).AsArray());
@@ -315,6 +323,76 @@ public class PatchStrategyTests(PostgresApiFactory factory) : IClassFixture<Post
             new { installationIds = new[] { lab.Installation("new") }, targetReleaseId = lab.Release("o1").ToString() }, field: "targetReleaseId");
     }
 
+    [Fact]
+    public async Task A_backport_leaves_the_newest_channel_where_it_was_and_beats_the_plan_for_it()
+    {
+        var b = await BaseAsync();
+        var lab = b.Lab;
+        // The older channel gets its fix last: the date of the release must not make it the newest channel.
+        await lab.AddReleaseAsync("5.3");
+        await Put(lab.Security, $"products/{b.Product}/lifecycle-policy", new
+        {
+            channels = new[] { (Name: "v6", Default: true, Releases: new[] { "6.0", "6.1" }), (Name: "v5-lts", Default: false, Releases: ["5.2", "5.3"]) }.Select(c => new
+            {
+                name = c.Name, isDefault = c.Default, releases = c.Releases.Select(r => new { releaseId = lab.Release(r) }), allowedReleaseIds = Array.Empty<Guid>(),
+            }),
+            exceptions = Array.Empty<object>(),
+        }, 1);
+        await lab.DecideAsync(b.Issue, ("5.3", "fixed"));
+        var planned = new { name = "v5-lts", fix = "possible", planned = new { label = "5.2+fix", basedOnReleaseId = lab.Release("5.2") } };
+        async Task<JsonNode> AskAsync(string? newest, string? lts) => await Post(lab.Operator, "patch-strategies/preview",
+            new { productId = b.Product, knownIssueId = b.Issue, branches = new[] { planned }, newestBranch = newest, ltsBranch = lts });
+        static string Newest(JsonNode d) => S(d["branches"]!.AsArray().Single(x => x!["newest"]!.GetValue<bool>())!["name"]);
+        static JsonNode Target(JsonNode d) => d["branches"]!.AsArray().Single(x => S(x!["name"]) == "v5-lts")!["target"]!;
+
+        var asked = await AskAsync(null, null);
+        Assert.Equal("v6", Newest(asked));
+        // The registered release with the fix comes before the plan written earlier.
+        Assert.Equal(("5.3", false), (S(Target(asked)["label"]), Target(asked)["planned"]!.GetValue<bool>()));
+        Assert.Contains(Strategy(asked, "newest_only")["branches"]!.AsArray(), x => S(x!["branch"]) == "v6" && S(x["action"]) == "fix_here");
+
+        var said = await AskAsync("v5-lts", "");
+        Assert.Equal("v5-lts", Newest(said));
+        Assert.Contains(said["notBuilt"]!.AsArray(), n => S(n!["template"]) == "newest_and_lts" && S(n["reason"]) == "no_lts_channel");
+        await Refused(HttpStatusCode.BadRequest, lab.Operator, HttpMethod.Post, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue, newestBranch = "v9" }, field: "newestBranch");
+    }
+
+    [Fact]
+    public async Task A_decision_says_what_it_did_and_leaves_no_target_behind_at_an_excluded_installation()
+    {
+        var b = await BaseAsync();
+        var lab = b.Lab;
+        var campaign = (await Post(lab.Security, "campaigns", new { productId = b.Product, knownIssueId = b.Issue, ownerRef = "Support", dueAt = "2031-02-01T00:00:00Z" }, HttpStatusCode.Created))["campaign"]!;
+        var id = G(campaign["id"]);
+        // The due date of the campaign is the deadline, unless a person wants none.
+        Assert.NotNull((await Post(lab.Operator, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue }))["deadline"]);
+        Assert.Null((await Post(lab.Operator, "patch-strategies/preview", new { productId = b.Product, knownIssueId = b.Issue, noDeadline = true }))["deadline"]);
+        async Task<JsonNode> DecideAsync(string template, Guid? replaces)
+        {
+            var saved = await Post(lab.Operator, "patch-strategies", Question(b), HttpStatusCode.Created);
+            return await Post(lab.Security, $"patch-strategies/{G(saved["summary"]!["id"])}/approve",
+                new { strategyKey = S(Strategy(saved["document"]!, template)["key"]), reason = "Agreed.", inputSha256 = S(saved["summary"]!["inputSha256"]), replacesDecisionId = replaces });
+        }
+
+        async Task<string?> TargetAsync(string installation)
+        {
+            await using var db = new Npgsql.NpgsqlConnection(factory.ConnectionString);
+            await db.OpenAsync();
+            await using var ask = new Npgsql.NpgsqlCommand($"SELECT target_release_id::text FROM aftory.campaign_installations WHERE campaign_id = '{id}' AND installation_id = '{lab.Installation(installation)}'", db);
+            return await ask.ExecuteScalarAsync() as string;
+        }
+
+        var first = await DecideAsync("newest_and_lts", null);
+        // One goes to a registered release, two wait for one that is only planned.
+        Assert.Equal((1, 2, 0), (N(first["targetsSet"]), N(first["waiting"]), N(first["outsideCampaign"])));
+        Assert.Equal(lab.Release("6.1").ToString(), await TargetAsync("new"));
+        var scope = N((await Get(lab.Viewer, $"campaigns/{id}"))["campaign"]!["scopeRevision"]);
+        await Post(lab.Security, $"campaigns/{id}/scope/exclude", new { scopeRevision = scope, installationIds = new[] { lab.Installation("new") }, reason = "Switched off next week." });
+        var second = await DecideAsync("newest_only", G(first["decision"]!["id"]));
+        Assert.Equal(0, N(second["waiting"]));
+        Assert.Null(await TargetAsync("new"));
+    }
+
     private static async Task AssessAsync(FleetLab lab, string vulnerability, string release, string outcome)
     {
         var draft = await Put(lab.Security, $"releases/{lab.Release(release)}/assessments/{vulnerability}", new { outcome, reason = $"Checked in {release}.", evidenceRefs = new[] { "SEC-1" } }, 0);
@@ -350,6 +428,7 @@ public class PatchStrategyTests(PostgresApiFactory factory) : IClassFixture<Post
         {
             var saved = await Post(lab.Operator, "patch-strategies", new { productId = b.Product, vulnerabilityId = name }, HttpStatusCode.Created);
             Assert.Equal((campaign, 3), (G(saved["runningCampaignId"]), N(saved["document"]!["scope"]!["installations"])));
+            Assert.Contains((await Get(lab.Viewer, $"patch-strategies?productId={b.Product}&vulnerabilityId={Ghsa}")).AsArray(), c => G(c!["id"]) == G(saved["summary"]!["id"]));
         }
 
         // Nothing is known about it in the other product, for its own member and for a person who sees both.

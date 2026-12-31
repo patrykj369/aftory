@@ -72,6 +72,7 @@ const strategy = (key: 'newest_only' | 'every_supported', over: Partial<PatchStr
       target: null,
     },
   ],
+  reached: [{ releaseId: null, label: '5.x.1', planned: true, installationIds: ['i1', 'i2'] }],
   ...over,
 });
 const document: PatchComparisonDocument = {
@@ -93,7 +94,11 @@ const document: PatchComparisonDocument = {
   verdict: 'trade_off',
   recommended: null,
   missing: ['estimate_missing'],
-  comparisons: [],
+  comparisons: [
+    { key: 'newest_only', other: 'every_supported', aspect: 'effort', answer: 'better' },
+    { key: 'newest_only', other: 'every_supported', aspect: 'coverage', answer: 'worse' },
+    { key: 'every_supported', other: 'newest_only', aspect: 'effort', answer: 'worse' },
+  ],
   assumptions: ['no_calendar'],
   request: { productId: 'p1', vulnerabilityId: 'CVE-2031-0001', startsOn: '2031-01-02', branches: [], undecidedLimitPercent: 20 },
   inputSha256: 'abc',
@@ -135,9 +140,10 @@ const campaign: StrategyCampaign = {
   dueAt: null,
   running: true,
   installations: [
-    { id: 'i1', externalId: 'inst-north', customerName: 'Hospital North' },
-    { id: 'i4', externalId: 'inst-south', customerName: 'Hospital South' },
-    { id: 'i9', externalId: 'inst-added-later', customerName: 'Hospital West' },
+    { id: 'i1', externalId: 'inst-north', customerName: 'Hospital North', done: false },
+    { id: 'i2', externalId: 'inst-fixed', customerName: 'Hospital East', done: true },
+    { id: 'i4', externalId: 'inst-south', customerName: 'Hospital South', done: false },
+    { id: 'i9', externalId: 'inst-added-later', customerName: 'Hospital West', done: false },
   ],
 };
 const policy: UpgradePolicy = {
@@ -162,7 +168,7 @@ const client = (over: Partial<PatchStrategiesClient> = {}): PatchStrategiesClien
   listPatchComparisons: vi.fn(() => Promise.resolve([])),
   getPatchComparison: vi.fn(() => Promise.resolve(saved())),
   downloadPatchComparison: vi.fn(() => Promise.resolve()),
-  approvePatchStrategy: vi.fn(() => Promise.resolve({ decision, campaignId: 'c1', campaignCreated: false, targetsSet: 3 })),
+  approvePatchStrategy: vi.fn(() => Promise.resolve({ decision, campaignId: 'c1', campaignCreated: false, targetsSet: 3, waiting: 2, outsideCampaign: 0 })),
   listPatchDecisions: vi.fn(() => Promise.resolve([])),
   addPatchDecisionTasks: vi.fn(),
   getUpgradePolicy: vi.fn(() => Promise.resolve({ policy, revisions: [] })),
@@ -211,6 +217,15 @@ describe('the question about strategies', () => {
     expect(requestOf(draft, 'p1', subject, document).strategies?.map((s) => s?.key ?? s?.name)).toEqual(['newest_only', 'Ours']);
     // A channel nobody planned in an own strategy says so instead of disappearing.
     expect(requestOf(draft, 'p1', subject, document).strategies?.[1]?.branches?.[1]).toMatchObject({ branch: '4.x', action: 'not_covered' });
+  });
+
+  it('says that nobody chose a channel, chose none, or chose one', () => {
+    const draft = draftOf(null, '2031-01-02', '2031-02-01T22:59:59Z');
+    expect(requestOf(draft, 'p1', subject, document)).toMatchObject({ ltsBranch: null, newestBranch: null, noDeadline: false });
+    const none = requestOf({ ...draft, lts: '', newest: '4.x', deadline: '' }, 'p1', subject, document);
+    expect(none).toMatchObject({ ltsBranch: '', newestBranch: '4.x', deadline: null, noDeadline: true });
+    // Opened again, "none" stays none and no deadline does not turn into the one of the campaign.
+    expect(draftOf(none, '', '2031-02-01T22:59:59Z')).toMatchObject({ lts: '', newest: '4.x', deadline: '' });
   });
 
   it('comes back from a saved request with the same numbers', () => {
@@ -314,6 +329,45 @@ describe('PatchStrategies', () => {
     expect((await screen.findByRole('link', { name: 'Set the channels and support of releases' })).getAttribute('href')).toBe('/products/p1');
   });
 
+  it('shows the grounds: what each strategy gains, what people entered, and where to go next', async () => {
+    const own = saved();
+    own.document = {
+      ...document,
+      subject: { ...subject, kind: 'known_issue' },
+      strategies: [
+        strategy('newest_only', {
+          open: (['release_not_assessed', 'no_branch'] as const).map((reason) => ({
+            installationId: reason,
+            installationExternalId: `inst-${reason}`,
+            customerName: 'Hospital South',
+            production: true,
+            group: 'undecided' as const,
+            reason,
+            gap: null,
+            branch: null,
+            target: null,
+          })),
+        }),
+        strategy('every_supported'),
+      ],
+      request: {
+        ...document.request,
+        branches: [{ name: '4.x', fix: 'possible', development: { from: 8, to: 12, source: 'platform team' }, maintenanceMonths: 6 }],
+        capacity: { testing: 16 },
+      },
+    };
+    show('viewer', client({ getPatchComparison: vi.fn(() => Promise.resolve(own)) }), { campaign, at: '/campaigns/c1?comparison=k1' });
+    const against = (await screen.findByText('What each strategy gains and loses', { selector: 'summary' })).closest('details') as HTMLElement;
+    expect(within(against).getByText('better: effort')).toBeTruthy();
+    expect(within(against).getByText('worse: installations reached')).toBeTruthy();
+    const inputs = screen.getByText('What people entered', { selector: 'summary' }).closest('details') as HTMLElement;
+    expect(within(inputs).getByText('8–12 h')).toBeTruthy();
+    expect(within(inputs).getByText('platform team')).toBeTruthy();
+    expect(within(inputs).getByText('Testing, hours a week').nextSibling?.textContent).toBe('16 h');
+    expect(screen.getAllByRole('link', { name: /CVE-2031-0001/ }).some((l) => l.getAttribute('href') === '/known-issues/v1')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Set the channels and support of releases' }).getAttribute('href')).toBe('/products/p1');
+  });
+
   it('decides with a reason, warns about what the strategy leaves, and tells the campaign', async () => {
     const onDecided = vi.fn();
     const api = show('security-manager', client(), { campaign, onDecided, at: '/campaigns/c1?tab=strategies&comparison=k1' });
@@ -332,6 +386,8 @@ describe('PatchStrategies', () => {
       }),
     );
     await waitFor(() => expect(onDecided).toHaveBeenCalled());
+    // What the decision did is said, also where a person still has something to set.
+    expect(screen.getByText(/3 installations got a target release\. 2 wait for a release that is only planned/)).toBeTruthy();
   });
 
   it('asks who leads the campaign when there is none, and goes to it', async () => {
@@ -374,7 +430,9 @@ describe('PatchStrategies', () => {
     expect(screen.getByText(/It was not the recommended one/)).toBeTruthy();
     fireEvent.click(screen.getByText('Add tasks from this decision', { selector: 'summary' }));
     const north = await screen.findByRole('checkbox', { name: /inst-north/ });
-    // Not reached by the strategy, and added after the comparison.
+    // It says where each goes. Not reached by the strategy, already fixed and added after the comparison: no task.
+    expect(screen.getByText('Hospital North, 5.x.1')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /inst-fixed/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /inst-south/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /inst-added-later/ })).toBeNull();
     fireEvent.click(north);

@@ -68,12 +68,17 @@ export interface PatchStrategyRequest {
   startsOn?: string | null;
   deadline?: string | null;
   undecidedLimitPercent?: number | null;
+  /** Null: the channel whose name says so. Empty: there is none. */
   ltsBranch?: string | null;
   backportBranches?: string[] | null;
   branches?: (PatchBranchInput | null)[] | null;
   costs?: PatchCosts | null;
   capacity?: PatchCapacity | null;
   strategies?: (PatchStrategyInput | null)[] | null;
+  /** Null: the default channel of the lifecycle. */
+  newestBranch?: string | null;
+  /** True: no deadline, also when the campaign has a due date. */
+  noDeadline?: boolean | null;
 }
 
 export interface PatchFixTarget {
@@ -164,6 +169,8 @@ export interface PatchStrategy {
   dominated: boolean;
   productionLeft: number;
   open: PatchOpenInstallation[];
+  /** Which installations the strategy takes to which release, right away or after a change of the environment. */
+  reached: { releaseId: string | null; label: string; planned: boolean; installationIds: string[] }[];
 }
 
 export interface PatchTemplateNotBuilt {
@@ -262,6 +269,8 @@ export interface PatchApproved {
   campaignId: string;
   campaignCreated: boolean;
   targetsSet: number;
+  waiting: number;
+  outsideCampaign: number;
 }
 
 const enc = encodeURIComponent;

@@ -23,7 +23,7 @@ internal static class PatchStrategyEndpoints
 
     public sealed record ComparisonDto(SummaryDto Summary, PatchDocument Document, IReadOnlyList<DecisionDto> Decisions, Guid? RunningCampaignId);
 
-    public sealed record ApprovedDto(DecisionDto Decision, Guid CampaignId, bool CampaignCreated, int TargetsSet);
+    public sealed record ApprovedDto(DecisionDto Decision, Guid CampaignId, bool CampaignCreated, int TargetsSet, int Waiting, int OutsideCampaign);
 
     private static readonly Role[] Writers = [Role.Administrator, Role.SecurityManager, Role.Operator];
 
@@ -83,7 +83,7 @@ internal static class PatchStrategyEndpoints
 
         app.MapPost("/api/v1/patch-strategies/{comparisonId:guid}/approve", async (Guid comparisonId, PatchApproval body, HttpResponse response, MemberContext member, PatchStrategyService strategies,
                 CancellationToken ct) =>
-                Revisions.Answer(response, await strategies.ApproveAsync(comparisonId, body, member.UserId, ct), a => TypedResults.Ok(new ApprovedDto(ToDto(a.Decision), a.CampaignId, a.CampaignCreated, a.TargetsSet))))
+                Revisions.Answer(response, await strategies.ApproveAsync(comparisonId, body, member.UserId, ct), a => TypedResults.Ok(new ApprovedDto(ToDto(a.Decision), a.CampaignId, a.CampaignCreated, a.TargetsSet, a.Waiting, a.OutsideCampaign))))
             .WithName("ApprovePatchStrategy").WithTags("Patch strategies").RequireTenant(Approvers).WithinProducts();
 
         app.MapGet("/api/v1/campaigns/{campaignId:guid}/patch-decisions", async (Guid campaignId, PatchStrategyService strategies, CancellationToken ct) =>

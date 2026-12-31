@@ -83,7 +83,7 @@ public enum EffortItem
 public readonly record struct EffortKey(EffortItem Item, string? Branch = null);
 
 /// <param name="Name">The channel.</param>
-/// <param name="Newest">The branch that got a release last; maintenance is counted for the others.</param>
+/// <param name="Newest">The branch the product goes on in; maintenance is counted for the others.</param>
 /// <param name="Supported">Some release of the branch is still supported.</param>
 /// <param name="Fix">Whether the fix can be made there.</param>
 /// <param name="FixTarget">The release that carries the fix, registered or planned; null when neither is known.</param>
@@ -340,7 +340,8 @@ public static class PatchStrategies
     /// <summary>Development, then testing, then rollout and service side by side. No holidays, queues or service windows.</summary>
     private static StrategyTime Time(PatchInput input, Dictionary<EffortKey, int> counts)
     {
-        var teams = counts.Keys.Select(k => Team(k.Item)).OfType<EffortTeam>().Distinct().Order().ToList();
+        // Work of zero hours, written as such, needs nobody's time.
+        var teams = counts.Keys.Where(k => !(input.Estimates.TryGetValue(k, out var e) && e.To == 0)).Select(k => Team(k.Item)).OfType<EffortTeam>().Distinct().Order().ToList();
         var open = teams.Where(t => !input.WeeklyHours.ContainsKey(t)).ToList();
         if (open.Count > 0 || counts.Keys.Any(k => Team(k.Item) is not null && !input.Estimates.ContainsKey(k)))
         {

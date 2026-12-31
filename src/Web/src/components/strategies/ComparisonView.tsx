@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useState, type ReactNode } from 'react';
-import type { PatchBranchPlan, PatchComparisonDocument, PatchEffort, PatchEffortKey, PatchStrategy } from '../../api/patchStrategies';
+import type { PatchBranchPlan, PatchComparisonDocument, PatchEffort, PatchEffortKey, PatchEstimate, PatchStrategy } from '../../api/patchStrategies';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { Link } from '../../router';
+import { branchHours, costHours, teams } from './request';
 import { useShown } from '../ShowMore';
+import { SubjectLink } from '../SubjectField';
 import { TechnicalDetails } from '../TechnicalDetails';
 
 const groupTag = {
@@ -24,7 +26,7 @@ const deadlineTag = { none: 'info', meets: 'verified', misses: 'review', uncerta
 
 /** Strategies side by side, the installations each one leaves, and what the numbers stand on (docs/116 §9). */
 export function ComparisonView({ document: d }: { document: PatchComparisonDocument }) {
-  const { t, tn, formatDate } = useI18n();
+  const { t, tn, locale, formatDate } = useI18n();
   const nameOf = useStrategyName();
   const [chosen, setChosen] = useState<string | null>(null);
   const strategies = d.strategies;
@@ -34,7 +36,7 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
   // What a person can do about the installations left out: each cause has its own place.
   const waits = new Set(open?.open.map((o) => o.reason));
 
-  const amount = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const amount = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
   const span = (from: number, to: number) => (from === to ? amount(from) : `${amount(from)}–${amount(to)}`);
   const missing = (k: PatchEffortKey) => (k.branch ? `${t(`strategy.item.${k.item}`)} (${k.branch})` : t(`strategy.item.${k.item}`));
   const effort = (e: PatchEffort) =>
@@ -115,7 +117,8 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
       </div>
       <p className="hint">
         {tn('strategy.scope', d.scope.installations).replace('{production}', String(d.scope.production))}
-        {d.scope.leftOut > 0 && ` ${tn('strategy.leftOut', d.scope.leftOut)}`} {t('strategy.starts').replace('{date}', formatDate(new Date(d.startsOn)))}
+        {d.scope.leftOut > 0 && ` ${tn('strategy.leftOut', d.scope.leftOut)}`}{' '}
+        {t('strategy.starts').replace('{date}', formatDate(new Date(`${d.startsOn}T00:00:00`)))}
         {d.deadline && ` ${t('strategy.until').replace('{date}', formatDate(new Date(d.deadline)))}`}
       </p>
       {d.scope.truncated && <p className="notice">{t('readiness.truncated')}</p>}
@@ -174,6 +177,16 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
           <OpenInstallations strategy={open} />
           {waits.size > 0 && (
             <ul className="strategy-notes">
+              {waits.has('release_not_assessed') && (
+                <li>
+                  {t('strategy.next.assess')} <SubjectLink subject={d.subject} />
+                </li>
+              )}
+              {waits.has('no_branch') && (
+                <li>
+                  {t('strategy.next.channel')} <Link href={`/products/${d.product.id}`}>{t('strategy.openLifecycle')}</Link>
+                </li>
+              )}
               {waits.has('path_not_described') && (
                 <li>
                   {t('strategy.next.path')} <Link href={`/products/${d.product.id}?tab=upgrades`}>{t('readiness.openPolicy')}</Link>
@@ -193,6 +206,8 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
           )}
         </div>
       )}
+      <Against document={d} />
+      <Inputs document={d} />
       <details className="details">
         <summary>{t('strategy.assumptions')}</summary>
         <ul className="strategy-notes">
@@ -210,6 +225,125 @@ export function ComparisonView({ document: d }: { document: PatchComparisonDocum
         ]}
       />
     </>
+  );
+}
+
+const aspects = ['coverage', 'production_coverage', 'effort', 'time', 'branches'] as const;
+
+/** What each strategy gains and loses against each other one: the grounds of the result (docs/116 §7). */
+function Against({ document: d }: { document: PatchComparisonDocument }) {
+  const { t } = useI18n();
+  const nameOf = useStrategyName();
+  const pairs = d.strategies.flatMap((a, n) => d.strategies.slice(n + 1).map((b) => ({ a, b })));
+  if (pairs.length === 0 || d.comparisons.length === 0) return null;
+  const list = (key: string, other: string, answer: string) =>
+    aspects
+      .filter((x) => d.comparisons.some((c) => c.key === key && c.other === other && c.aspect === x && c.answer === answer))
+      .map((x) => t(`strategy.aspect.${x}`))
+      .join(', ');
+  return (
+    <details className="details" open={d.verdict === 'trade_off'}>
+      <summary>{t('strategy.against')}</summary>
+      <ul className="strategy-notes">
+        {pairs.map(({ a, b }) => (
+          <li key={`${a.key}:${b.key}`}>
+            <strong>{t('strategy.pair').replace('{a}', nameOf(a)).replace('{b}', nameOf(b))}</strong>
+            {(['better', 'worse', 'same', 'depends', 'unknown'] as const).map((answer) => {
+              const found = list(a.key, b.key, answer);
+              return (
+                found && (
+                  <span key={answer} className="observation__sub">
+                    {t(`strategy.answer.${answer}`).replace('{list}', found)}
+                  </span>
+                )
+              );
+            })}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** What people entered, as it was used: without it nobody can tell later what the hours stand on (FR-124). */
+function Inputs({ document: d }: { document: PatchComparisonDocument }) {
+  const { t } = useI18n();
+  const given = new Map((d.request.branches ?? []).map((b) => [b?.name, b]));
+  const hours = (e: PatchEstimate | null | undefined) =>
+    e ? (
+      <>
+        {t('strategy.hours').replace('{n}', [...new Set([e.from, e.to].filter((n) => n !== null && n !== undefined))].join('–'))}
+        {e.source && <span className="observation__sub">{e.source}</span>}
+      </>
+    ) : (
+      '—'
+    );
+  const costs = d.request.costs;
+  const capacity = d.request.capacity;
+  return (
+    <details className="details">
+      <summary>{t('strategy.inputs')}</summary>
+      <div className="table-wrap">
+        <table className="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">{t('strategy.channel')}</th>
+              <th scope="col">{t('strategy.canFix')}</th>
+              <th scope="col">{t('strategy.plannedLabel')}</th>
+              {branchHours.map((k) => (
+                <th scope="col" key={k}>
+                  {t(`strategy.branch.${k}`)}
+                </th>
+              ))}
+              <th scope="col">{t('strategy.months')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.branches.map((b) => (
+              <tr key={b.name}>
+                <th scope="row">
+                  <span className="mono">{b.name}</span>
+                  {b.newest && <span className="observation__sub">{t('strategy.newest')}</span>}
+                  {b.lts && <span className="observation__sub">{t('strategy.isLts')}</span>}
+                  {!b.supported && <span className="observation__sub">{t('strategy.unsupported')}</span>}
+                </th>
+                <td data-label={t('strategy.canFix')}>
+                  {t(b.target && !b.target.planned ? 'strategy.fix.done' : `strategy.fix.${b.fix}`)}
+                  {b.fixNote && <span className="observation__sub">{b.fixNote}</span>}
+                </td>
+                <td data-label={t('strategy.plannedLabel')}>
+                  {b.target ? <span className="mono">{b.target.label}</span> : '—'}
+                  {b.target?.basedOn && <span className="observation__sub">{t('strategy.basedOn').replace('{version}', b.target.basedOn.versionLabel)}</span>}
+                </td>
+                {branchHours.map((k) => (
+                  <td key={k} data-label={t(`strategy.branch.${k}`)}>
+                    {hours(given.get(b.name)?.[k])}
+                  </td>
+                ))}
+                <td data-label={t('strategy.months')}>{given.get(b.name)?.maintenanceMonths ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="facts">
+        {costHours.map((k) => (
+          <div key={k}>
+            <dt>{t(`strategy.cost.${k}`)}</dt>
+            <dd>{hours(costs?.[k])}</dd>
+          </div>
+        ))}
+        {teams.map((k) => {
+          const n = capacity?.[k];
+          return (
+            <div key={k}>
+              <dt>{t('strategy.weekly').replace('{team}', t(`strategy.team.${k}`))}</dt>
+              <dd>{n === null || n === undefined ? '—' : t('strategy.hours').replace('{n}', String(n))}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </details>
   );
 }
 

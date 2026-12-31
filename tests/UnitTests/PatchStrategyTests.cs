@@ -160,6 +160,13 @@ public class PatchStrategyTests
         });
         Assert.All(Enum.GetValues<EffortTeam>(), team => Assert.Contains(MissingReason.CapacityMissing, PatchStrategies.Compare(small with { WeeklyHours = Hours.Where(h => h.Key != team).ToDictionary() }).Missing));
         Assert.Contains(MissingReason.EstimateMissing, PatchStrategies.Compare(small with { Branches = [small.Branches[0], small.Branches[1] with { MaintenanceMonths = null }, small.Branches[2]] }).Missing);
+        // Work that takes no time needs nobody, so no capacity is missing for it.
+        var idle = small with
+        {
+            Estimates = small.Estimates.ToDictionary(e => e.Key, e => e.Key.Item == EffortItem.CustomerService ? new EffortRange(0, 0, "team", null) : e.Value),
+            WeeklyHours = Hours.Where(h => h.Key != EffortTeam.Service).ToDictionary(),
+        };
+        Assert.DoesNotContain(MissingReason.CapacityMissing, PatchStrategies.Compare(idle).Missing);
         // Zero is a number somebody entered.
         Assert.Equal(StrategyVerdict.Recommended, PatchStrategies.Compare(small with { Estimates = small.Estimates.ToDictionary(e => e.Key, _ => new EffortRange(0, 0, "team", null)) }).Verdict);
     }

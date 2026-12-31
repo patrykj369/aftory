@@ -40,7 +40,9 @@ export interface Draft {
   startsOn: string;
   deadline: string;
   limit: string;
-  lts: string;
+  /** Null as long as nobody chose: Aftory then says which channel it takes. Empty: there is none. */
+  lts: string | null;
+  newest: string | null;
   backports: string[];
   source: string;
   branches: Record<string, BranchDraft>;
@@ -82,9 +84,10 @@ export function draftOf(request: PatchStrategyRequest | null, today: string, dea
   return {
     title: request?.title ?? '',
     startsOn: request?.startsOn ?? today,
-    deadline: day(request ? request.deadline : deadline),
+    deadline: day(request?.deadline ?? (request?.noDeadline ? null : deadline)),
     limit: text(request?.undecidedLimitPercent) || '20',
-    lts: request?.ltsBranch ?? '',
+    lts: request?.ltsBranch ?? null,
+    newest: request?.newestBranch ?? null,
     backports: request?.backportBranches ?? [],
     source: sources.find((e) => e?.source)?.source ?? '',
     branches: Object.fromEntries(
@@ -147,8 +150,10 @@ export function requestOf(draft: Draft, productId: string, subject: Subject, bui
     title: draft.title.trim() || null,
     startsOn: draft.startsOn || null,
     deadline: draft.deadline ? new Date(`${draft.deadline}T23:59:59`).toISOString() : null,
+    noDeadline: !draft.deadline,
     undecidedLimitPercent: draft.limit === '' ? null : Number(draft.limit),
-    ltsBranch: draft.lts || null,
+    ltsBranch: draft.lts,
+    newestBranch: draft.newest,
     backportBranches: draft.backports,
     branches: names.map((name) => {
       const b = draft.branches[name] ?? emptyBranch;
