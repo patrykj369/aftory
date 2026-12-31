@@ -44,7 +44,7 @@ export function TaskDrafts({ preview, busy, onConfirm }: { preview: TaskDraftPre
             {t('drafts.confirm')}
           </button>
         )}
-        <Link href={`/campaigns/${preview.campaignId}`}>{t('drafts.openCampaign')}</Link>
+        <Link href={`/campaigns/${preview.campaignId}?tab=tasks`}>{t('drafts.openCampaign')}</Link>
       </div>
     </div>
   );

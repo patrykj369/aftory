@@ -102,7 +102,13 @@ export function Overview({
 
   const data = overview.kind === 'ready' ? overview.value : null;
   const undecided = (totals: Record<string, number>) => undecidedStates.reduce((n, x) => n + (totals[x] ?? 0), 0);
-  const empty = data !== null && data.campaigns.length === 0 && data.issueReviews.length === 0 && !data.sources?.length && !failedJobs(data);
+  const empty =
+    data !== null &&
+    data.campaigns.length === 0 &&
+    data.issueReviews.length === 0 &&
+    data.issuesWaiting.length === 0 &&
+    !data.sources?.length &&
+    !failedJobs(data);
   // With campaigns about both, the headings may not call a faulty installation vulnerable.
   const mixed = data?.campaigns.some((c) => c.subject.kind === 'known_issue') ?? false;
   const toFix: MessageKey = mixed ? 'overview.col.toFix' : 'campaign.group.affected';
@@ -366,6 +372,16 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       why: t('todo.issueReviewWhy').replace('{customer}', r.customerName).replace('{installation}', r.installationExternalId),
       href: `/known-issues/${r.issueId}?tab=releases`,
       action: t('todo.issueReviewOpen'),
+    });
+
+  for (const w of data.issuesWaiting)
+    tasks.push({
+      key: `waiting:${w.issueId}`,
+      tone: 'review',
+      title: t('todo.issueWaiting').replace('{issue}', w.issueNumber),
+      why: `${t(`todo.issueWaiting.${w.what}`)} ${w.title}, ${w.productName}.`,
+      href: `/known-issues/${w.issueId}?tab=${w.what === 'releases' ? 'releases' : 'description'}`,
+      action: t('todo.issueOpen'),
     });
 
   for (const c of data.campaigns) {

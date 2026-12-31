@@ -55,7 +55,7 @@ internal static class KnownIssueEndpoints
     public sealed record IssueDto(Guid Id, string ExternalId, NamedDto Product, string Status, int Revision, int? ApprovedRevision, bool ChangesWaiting,
         ContentDto Content, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? WithdrawnAt, string? WithdrawnReason);
 
-    public sealed record RelatedDto(Guid Id, string ExternalId, string Title, NamedDto Product, string Status);
+    public sealed record RelatedDto(Guid Id, string ExternalId, string Title, NamedDto Product, string Status, bool Own, bool Waiting);
 
     public sealed record ReferenceDto(Guid Id, string System, string Key, string Url, DateTimeOffset CreatedAt);
 
@@ -76,7 +76,7 @@ internal static class KnownIssueEndpoints
     public sealed record CountsDto(IReadOnlyDictionary<string, int> Installations, IReadOnlyDictionary<string, int> Customers, IReadOnlyDictionary<string, int> Nodes);
 
     /// <summary>Counts are null for an issue nobody approved, a withdrawn one, and a product with more installations than one answer reads.</summary>
-    public sealed record ListedIssueDto(IssueDto Issue, CountsDto? Counts);
+    public sealed record ListedIssueDto(IssueDto Issue, CountsDto? Counts, IssueCampaign? Campaign);
 
     public sealed record IssuePageDto(IReadOnlyList<ListedIssueDto> Items, int Total, bool MoreThanListed, string? NextCursor);
 
@@ -134,7 +134,8 @@ internal static class KnownIssueEndpoints
                 var take = Math.Clamp(limit ?? 50, 1, 100);
                 var page = listed.Skip(offset).Take(take).ToList();
                 var counts = await impact.CountsAsync(page, ct);
-                return TypedResults.Ok(new IssuePageDto([.. page.Select(i => new ListedIssueDto(ToDto(i), counts.GetValueOrDefault(i.Issue.Id) is { } c ? ToDto(c) : null))],
+                var campaigns = await issues.CampaignsAsync([.. page.Select(i => i.Issue.Id)], ct);
+                return TypedResults.Ok(new IssuePageDto([.. page.Select(i => new ListedIssueDto(ToDto(i), counts.GetValueOrDefault(i.Issue.Id) is { } c ? ToDto(c) : null, campaigns.GetValueOrDefault(i.Issue.Id)))],
                     listed.Count, more, Next(offset, take, listed.Count)));
             })
             .WithName("ListKnownIssues").WithTags("Known issues").RequireTenant(Roles.All).WithinProducts();
@@ -200,7 +201,7 @@ internal static class KnownIssueEndpoints
 
                 Revisions.Tag(response, detail.Issue.Issue.Revision);
                 return TypedResults.Ok(new DetailDto(ToDto(detail.Issue), detail.Issue.ChangesWaiting ? ToDto(detail.Issue.Latest) : null,
-                    [.. detail.Related.Select(r => new RelatedDto(r.Id, r.ExternalId, r.Title, new NamedDto(r.ProductId, r.ProductName), SnakeEnumPublic.ToWire(r.Status)))],
+                    [.. detail.Related.Select(r => new RelatedDto(r.Id, r.ExternalId, r.Title, new NamedDto(r.ProductId, r.ProductName), SnakeEnumPublic.ToWire(r.Status), r.Own, r.Waiting))],
                     detail.RelatedElsewhere, [.. detail.References.Select(ToDto)]));
             })
             .WithName("GetKnownIssue").WithTags("Known issues").RequireTenant(Roles.All).WithinProducts();

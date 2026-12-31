@@ -45,6 +45,8 @@ export interface Overview {
   totals: Record<string, number>;
   /** Customers said that a known issue still occurs on a release assessed as fixed (docs/114 §9). */
   issueReviews: KnownIssueReview[];
+  /** Known issues where something waits for approval: the issue, a change of its description or decisions about releases. */
+  issuesWaiting: { issueId: string; issueNumber: string; title: string; productName: string; what: 'issue' | 'changes' | 'releases' }[];
   expiring: {
     campaignId: string;
     subject: SubjectRef;

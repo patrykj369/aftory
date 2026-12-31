@@ -33,7 +33,7 @@ public sealed record NoticeEventView(CommunicationEvent Event, string? ActorName
 public sealed record NoticeDeliveryView(CommunicationDelivery Delivery, string CustomerName, string ContactName, string ContactHint);
 
 public sealed record NoticeDetail(CustomerCommunication Communication, string ProductName, CampaignSubject Subject, CommunicationRevision Current,
-    NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, string? ApprovedByName, bool EmailAvailable,
+    NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, bool Outdated, string? ApprovedByName, bool EmailAvailable,
     bool MaySend, IReadOnlyList<RevisionSummary> Revisions, IReadOnlyList<NoticeEventView> Events, IReadOnlyList<NoticeDeliveryView> Deliveries,
     IReadOnlyList<LinkedVulnerability> Linked);
 
@@ -124,7 +124,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var settings = await SettingsAsync(ct);
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == c.ProductId).Select(r => r.Id).ToListAsync(ct);
         var linked = subject.Kind == SubjectKind.Vulnerability ? await links.ForAsync(subject.Identifier, releases, ct) : [];
-        return new NoticeDetail(c, product, subject, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged,
+        return new NoticeDetail(c, product, subject, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged, await OutdatedAsync(c, ct),
             c.ApprovedBy is { } a ? names.GetValueOrDefault(a) : null, await mailer.AvailableAsync(ct), settings.SenderIds.Contains(viewer),
             [.. revisions.Select(r => new RevisionSummary(r.Number, r.Kind, r.Sha256, r.Author, r.Author is { } au ? names.GetValueOrDefault(au) : null, r.CreatedAt,
                 r.Note, r.TemplateText))],
@@ -1208,19 +1208,25 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var faulty = releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Affected).ToList();
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId ?? releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Fixed).Select(r => (Guid?)r).FirstOrDefault();
-        var own = await InstallationTargetsAsync(campaign, ct);
-        var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(fix is { } f ? [f] : []).Concat(own).Distinct()], ct);
+        var targets = await TargetsAsync(campaign, fix, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(targets).Distinct()], ct);
         return new(issue.ExternalId, said.Title, productName, said.Symptoms, Conditions(said), [.. faulty.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)],
-            said.Workaround, said.WorkaroundText, Fix(own, fix, names), campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
+            said.Workaround, said.WorkaroundText, Fix(targets, names), campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
     }
 
-    /// <summary>Releases that single installations of a campaign go to: with fixes in several channels no one release is right for everybody (docs/116 §8).</summary>
-    private async Task<List<Guid>> InstallationTargetsAsync(Campaign? campaign, CancellationToken ct) => campaign is null ? []
-        : await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaign.Id && s.Status == CampaignInstallationStatus.Included && s.TargetReleaseId != null)
-            .Select(s => s.TargetReleaseId!.Value).Distinct().ToListAsync(ct);
+    /// <summary>
+    /// Releases the installations of a campaign go to: with fixes in several channels no one release is right for everybody
+    /// (docs/116 §8). An installation without its own target goes to <paramref name="common"/>, so that release stays named too.
+    /// </summary>
+    private async Task<List<Guid>> TargetsAsync(Campaign? campaign, Guid? common, CancellationToken ct)
+    {
+        var goes = campaign is null ? [] : await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaign.Id && s.Status == CampaignInstallationStatus.Included)
+            .Select(s => s.TargetReleaseId).Distinct().ToListAsync(ct);
+        return [.. goes.DefaultIfEmpty(null).Select(r => r ?? common).OfType<Guid>().Distinct()];
+    }
 
-    private static string? Fix(List<Guid> own, Guid? campaign, IReadOnlyDictionary<Guid, string> names) => own.Count > 0
-        ? string.Join(" / ", own.Select(names.GetValueOrDefault).OfType<string>().Distinct().Order(StringComparer.Ordinal)) : campaign is { } one ? names.GetValueOrDefault(one) : null;
+    private static string? Fix(List<Guid> targets, IReadOnlyDictionary<Guid, string> names) => targets.Count == 0 ? null
+        : string.Join(" / ", targets.Select(names.GetValueOrDefault).OfType<string>().Distinct().Order(StringComparer.Ordinal));
 
     /// <summary>When the fault occurs, in one text: the comparable conditions line by line, then the sentence of the producer.</summary>
     private static string? Conditions(KnownIssueRevision said) =>
@@ -1249,11 +1255,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId
             ?? latest.Where(x => x.Outcome == AssessmentOutcome.Fixed).OrderByDescending(x => x.RegisteredAt).Select(x => (Guid?)x.ReleaseId).FirstOrDefault();
-        var own = await InstallationTargetsAsync(campaign, ct);
-        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(fix is { } f ? [f] : []).Concat(own).Distinct()], ct);
+        var targets = await TargetsAsync(campaign, fix, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(targets).Distinct()], ct);
         return new NoticeFacts(vulnerability, advisory?.Aliases.Append(advisory.Identifier).Distinct().ToList() ?? [], productName, advisory?.Summary,
             advisory?.Url, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity), advisory?.CvssScore,
-            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], Fix(own, fix, names),
+            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], Fix(targets, names),
             campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp)
         { HasSource = advisory is not null };
     }

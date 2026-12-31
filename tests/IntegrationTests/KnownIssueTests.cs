@@ -153,9 +153,9 @@ public class KnownIssueTests(PostgresApiFactory factory) : IClassFixture<Postgre
         var csv = await lab.Viewer.GetStringAsync(U($"known-issues/{id}/impact/export?group=in_scope"));
         Assert.Equal(3, csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
 
-        // The pages of the installation and of the release show it; the ones out of scope do not.
+        // The pages of the installation and of the release show it; where it does not concern the installation, it says so.
         Assert.Equal("KI-3", S((await Get(lab.Viewer, $"installations/{lab.Installation("bad")}/known-issues"))["items"]![0]!["issue"]!["externalId"]));
-        Assert.Empty((await Get(lab.Viewer, $"installations/{lab.Installation("fixed")}/known-issues"))["items"]!.AsArray());
+        Assert.Equal("out_of_scope", S((await Get(lab.Viewer, $"installations/{lab.Installation("fixed")}/known-issues"))["items"]![0]!["state"]!["group"]));
         Assert.Equal("fixed", S((await Get(lab.Viewer, $"releases/{lab.Release("4.3")}/known-issues"))["items"]![0]!["assessment"]!["outcome"]));
 
         // A sentence nobody can decide leaves the installation possibly concerned; it frees none.
@@ -295,6 +295,47 @@ public class KnownIssueTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Empty(await FoundAsync(foreign.Admin, "ki-7"));
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Get, $"known-issues/{own}");
         await Refused(HttpStatusCode.NotFound, foreign.Admin, HttpMethod.Post, $"known-issues/{own}/withdraw", new { reason = "Not mine" });
+    }
+
+    [Fact]
+    public async Task A_waiting_change_keeps_its_relations_and_what_waits_stands_under_to_do()
+    {
+        var lab = await CreateAsync(factory);
+        await lab.AddReleaseAsync("4.2");
+        await lab.AddReleaseAsync("4.3");
+        await lab.AddInstallationAsync("a-prod", "a", Servers(("web", "4.3")));
+        var second = await lab.AddIssueAsync("KI-2");
+        var third = await lab.AddIssueAsync("KI-3", content: IssueContent(relatedIssueIds: [second]));
+        async Task<List<(string, string)>> WaitingAsync(HttpClient who) =>
+            [.. (await Get(who, "overview"))["issuesWaiting"]!.AsArray().Select(w => (S(w!["issueNumber"]), S(w["what"])))];
+        Assert.Equal([("KI-2", "issue"), ("KI-3", "issue")], await WaitingAsync(lab.Viewer));
+        Assert.Empty(await WaitingAsync((await CreateAsync(factory)).Admin));
+        foreach (var id in new[] { second, third })
+        {
+            await Post(lab.Security, $"known-issues/{id}/approve", ifMatch: 1);
+        }
+
+        Assert.Empty(await WaitingAsync(lab.Viewer));
+        var first = await lab.AddIssueAsync("KI-1", decisions: [("4.2", "affected"), ("4.3", "fixed")]);
+        // A change nobody approved yet links the first one: the link is this issue's own, and it waits.
+        await Put(lab.Operator, $"known-issues/{first}", IssueContent(relatedIssueIds: [third]), 1);
+        var link = Assert.Single((await Get(lab.Viewer, $"known-issues/{first}"))["related"]!.AsArray())!;
+        Assert.Equal((third, true, true), (G(link["id"]), link["own"]!.GetValue<bool>(), link["waiting"]!.GetValue<bool>()));
+        Assert.Equal([("KI-1", "changes")], await WaitingAsync(lab.Viewer));
+        // From the other side it counts and is not written there, so it cannot be taken off there.
+        var there = Assert.Single((await Get(lab.Viewer, $"known-issues/{second}"))["related"]!.AsArray())!;
+        Assert.Equal((third, false, false), (G(there["id"]), there["own"]!.GetValue<bool>(), there["waiting"]!.GetValue<bool>()));
+        await Post(lab.Security, $"known-issues/{first}/approve", ifMatch: 2);
+        await Put(lab.Operator, $"known-issues/{first}/assessments", new { approve = false, items = new[] { new { releaseId = lab.Release("4.2"), revision = 1, outcome = "unknown", reason = "The test was wrong." } } });
+        Assert.Equal([("KI-1", "releases")], await WaitingAsync(lab.Viewer));
+
+        // An installation with the fix hears that the issue was looked at; the list names the running campaign.
+        var mine = Assert.Single((await Get(lab.Viewer, $"installations/{lab.Installation("a-prod")}/known-issues"))["items"]!.AsArray(), x => G(x!["issue"]!["id"]) == first)!;
+        Assert.Equal(("out_of_scope", "release_fixed"), (S(mine["state"]!["group"]), S(mine["state"]!["reason"])));
+        async Task<JsonNode?> CampaignAsync() => (await Get(lab.Viewer, "known-issues"))["items"]!.AsArray().Single(x => G(x!["issue"]!["id"]) == first)!["campaign"];
+        Assert.Null(await CampaignAsync());
+        var campaign = G((await Post(lab.Operator, "campaigns", new { productId = lab.Product("app"), knownIssueId = first, ownerRef = "Support" }, HttpStatusCode.Created))["campaign"]!["id"]);
+        Assert.Equal(campaign, G((await CampaignAsync())!["id"]));
     }
 
     [Fact]

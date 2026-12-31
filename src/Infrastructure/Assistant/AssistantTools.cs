@@ -415,6 +415,7 @@ public sealed class AssistantTools(DataQuestions questions, RecordSearch search,
             "release" => $"/releases/{id}",
             "campaign" => $"/campaigns/{id}",
             "vulnerability" => $"/vulnerabilities?vulnerabilityId={Uri.EscapeDataString(id)}",
+            "known_issue" => $"/known-issues/{id}",
             _ => null,
         };
         if (path is not null)

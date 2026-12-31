@@ -130,7 +130,7 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
         return result;
     }
 
-    /// <summary>Approved issues that concern an installation or may concern it; the ones out of scope are left out. Null when there is no such installation.</summary>
+    /// <summary>Approved issues of the product as they stand at one installation, the ones out of scope last: "looked at, does not concern it" is an answer too. Null when there is no such installation.</summary>
     public async Task<IReadOnlyList<IssueInstallation>?> InstallationAsync(Guid installationId, CancellationToken ct)
     {
         var product = await db.Installations.AsNoTracking().Where(i => i.Id == installationId).Select(i => (Guid?)i.ProductId).SingleOrDefaultAsync(ct);
@@ -142,7 +142,7 @@ public sealed class KnownIssueImpact(AftoryDbContext db, Exposure exposure, Know
         var approved = await issues.ListAsync(new KnownIssueFilter(productId, null, null, KnownIssueStatus.Approved, null), ct);
         var evaluated = await exposure.EvaluateAsync(SubjectKind.KnownIssue, [.. approved.Select(i => i.Issue.Id)], [installationId], ct);
         var rows = await RowsAsync([.. approved.SelectMany(i => evaluated[i.Issue.Id].Select(e => (i, e)))], ct);
-        return [.. rows.Where(r => r.Group != IssueGroup.OutOfScope).OrderBy(r => r.Group).ThenBy(r => r.Issue.Counting.Severity)
+        return [.. rows.OrderBy(r => r.Group).ThenBy(r => r.Issue.Counting.Severity)
             .ThenBy(r => r.Issue.Issue.ExternalId, StringComparer.Ordinal)];
     }
 

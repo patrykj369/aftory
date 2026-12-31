@@ -68,7 +68,9 @@ export function IssueContentForm({
   const [conditions, setConditions] = useState<(RangeDraft & { row: number })[]>(() =>
     (content?.conditions ?? []).map((c, row) => ({ ...rangeDraft(c), row })),
   );
-  const [links, setLinks] = useState<Named[]>(related);
+  const [links, setLinks] = useState<Named[]>(related.filter((r) => r.own));
+  // Written on the other issue: taking it off here would change nothing.
+  const elsewhere = related.filter((r) => !r.own);
   const limited = conditions.length > 0 || note !== '' || purls !== '' || links.length > 0;
 
   const [components] = useLoaded(useCallback((signal: AbortSignal) => client.getEnvironmentComponents(tenant.tenantId, signal), [client, tenant.tenantId]));
@@ -256,6 +258,7 @@ export function IssueContentForm({
                 />
               </label>
             )}
+            {elsewhere.length > 0 && <span className="hint">{t('issues.relatedOther').replace('{list}', elsewhere.map((r) => r.externalId).join(', '))}</span>}
             <span className="hint">{t('issues.relatedHint')}</span>
           </div>
         </div>

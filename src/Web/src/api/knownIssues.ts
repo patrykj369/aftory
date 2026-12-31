@@ -65,6 +65,10 @@ export interface RelatedKnownIssue {
   title: string;
   product: NamedRecord;
   status: 'draft' | 'approved' | 'withdrawn';
+  /** Written on this issue; the others are changed on the other one. */
+  own: boolean;
+  /** Only in a change nobody approved yet. */
+  waiting: boolean;
 }
 
 export interface KnownIssueReference {
@@ -140,6 +144,8 @@ export interface KnownIssueCounts {
 export interface ListedKnownIssue {
   issue: KnownIssue;
   counts: KnownIssueCounts | null;
+  /** The running campaign about it. */
+  campaign: { id: string; title: string } | null;
 }
 
 export interface KnownIssuePage {

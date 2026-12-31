@@ -8,6 +8,7 @@ import type { MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 import { AiAssist, AnswerPoints, type AiAssistClient } from './AiAssist';
 import { RecordLink, coded } from './DataRows';
+import { scopeWords } from './subjectWords';
 
 export type AdviceClient = Pick<typeof reportingApi, 'getCampaignAdvice' | 'getVulnerabilityAdvice'>;
 
@@ -69,6 +70,7 @@ export function RemediationAdvicePanel({
   }, [client, tenant.tenantId, campaignId, vulnerabilityId, productId, version]);
 
   const ready = advice !== null && advice !== 'failed' ? advice : null;
+  const words = scopeWords(ready?.scope ?? [], t);
   const named = ready?.scope.find((r) => r.kind === 'vulnerability')?.id;
   const refs: Record<string, string> = campaignId ? { campaignId } : { vulnerabilityId: vulnerabilityId ?? '', ...(productId ? { productId } : {}) };
   return (
@@ -87,14 +89,14 @@ export function RemediationAdvicePanel({
               return (
                 <li key={s.action}>
                   <p className="advice-steps__title">
-                    <strong>{coded(t, s.action, 'advice.action.')}</strong>
+                    <strong>{coded(words, s.action, 'advice.action.')}</strong>
                     {s.count !== null && s.unit && (
                       <span className="tag">
                         {coded(t, s.unit, 'advice.unit.')}: {s.count}
                       </span>
                     )}
                   </p>
-                  <p>{s.reasons.map((r) => coded(t, r, 'advice.reason.')).join(' ')}</p>
+                  <p>{s.reasons.map((r) => coded(words, r, 'advice.reason.')).join(' ')}</p>
                   {(href || s.records.some((r) => r.kind !== 'vulnerability' && r.id !== campaignId)) && (
                     <p className="hint">
                       {s.records
@@ -152,7 +154,7 @@ export function RemediationAdvicePanel({
                 points={detail.result?.points}
                 cited={(id) => {
                   const step = ready.steps.find((s) => stepId(s.action) === id);
-                  if (step) return <span>{coded(t, step.action, 'advice.action.')}</span>;
+                  if (step) return <span>{coded(words, step.action, 'advice.action.')}</span>;
                   return detail.sources.some((s) => s.id === id) ? <span>{t('advice.source.situation')}</span> : null;
                 }}
               />

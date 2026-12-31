@@ -63,7 +63,7 @@ internal static class NoticeEndpoints
         string Language, string Status, int Attempts, int Round, DateTimeOffset CreatedAt, DateTimeOffset? SentAt, string? LastError);
 
     public sealed record NoticeDetailDto(NoticeDto Notice, RevisionDto Current, NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients,
-        bool ScopeChanged, string? ApprovedByName, bool EmailAvailable, bool MaySend, IReadOnlyList<RevisionDto> Revisions, IReadOnlyList<EventDto> Events,
+        bool ScopeChanged, bool Outdated, string? ApprovedByName, bool EmailAvailable, bool MaySend, IReadOnlyList<RevisionDto> Revisions, IReadOnlyList<EventDto> Events,
         IReadOnlyList<DeliveryDto> Deliveries, IReadOnlyList<VulnerabilityListEndpoints.LinkedVulnerabilityDto> Linked);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -291,7 +291,7 @@ internal static class NoticeEndpoints
     private static RevisionDto ToDto(RevisionSummary r) => new(r.Number, r.Kind, r.Sha256, r.TemplateText, r.Author, r.AuthorName, r.CreatedAt, r.Note);
 
     private static NoticeDetailDto ToDto(NoticeDetail d) => new(ToDto(d.Communication, d.ProductName, d.Subject),
-        ToDto(d.Revisions.Single(r => r.Number == d.Current.Number)), d.Content, d.Overrides, d.Recipients, d.ScopeChanged, d.ApprovedByName, d.EmailAvailable,
+        ToDto(d.Revisions.Single(r => r.Number == d.Current.Number)), d.Content, d.Overrides, d.Recipients, d.ScopeChanged, d.Outdated, d.ApprovedByName, d.EmailAvailable,
         d.MaySend, [.. d.Revisions.Select(ToDto)],
         [.. d.Events.Select(e => new EventDto(e.Event.At, e.Event.Kind, e.Event.Revision, e.Event.Actor, e.ActorName, e.Event.Note, e.Event.Sha256))],
         [.. d.Deliveries.Select(x => new DeliveryDto(x.Delivery.Id, x.Delivery.Revision, x.Delivery.CustomerId, x.CustomerName, x.Delivery.ContactId,

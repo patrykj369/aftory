@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { CollectorUse, MeasurementUse, PipelineUse } from './SourceDetail';
+import { CollectorUse, EnvironmentUse, MeasurementUse, PipelineUse } from './SourceDetail';
 
 afterEach(cleanup);
 
@@ -44,6 +44,22 @@ describe('MeasurementUse', () => {
     expect(screen.getByText(/needs review/)).toBeTruthy();
   });
 });
+
+describe('EnvironmentUse', () => {
+  it('gives a command with every field the server requires', () => {
+    render(
+      <I18nProvider initialLocale="pl">
+        <EnvironmentUse />
+      </I18nProvider>,
+    );
+    const command = screen.getByLabelText('Polecenie, które wysyła środowisko').textContent ?? '';
+    const body = JSON.parse(/-d '(.*)'/.exec(command)?.[1] ?? '') as { schemaVersion: number; items: Record<string, string>[] };
+    expect(body.schemaVersion).toBe(1);
+    expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(['componentKey', 'installationExternalId', 'observedAt', 'value']);
+    expect(screen.getByText(/observedAt jest wymagane/)).toBeTruthy();
+  });
+});
+
 describe('CollectorUse', () => {
   it('shows one language at a time with the address of this Aftory and the method to allow first', () => {
     render(

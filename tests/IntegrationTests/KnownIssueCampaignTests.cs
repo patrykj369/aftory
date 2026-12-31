@@ -168,7 +168,9 @@ public class KnownIssueCampaignTests(PostgresApiFactory factory) : IClassFixture
         var campaign = await StartAsync(lab, issue);
         await Json(await Send(lab.Security, HttpMethod.Put, $"releases/{lab.Release("4.2")}/assessments/CVE-2026-7001",
             new { outcome = "affected", reason = "The parser is reachable." }, 0));
-        await Post(lab.Operator, "campaigns", new { productId = lab.Product("app"), vulnerabilityId = "CVE-2026-7001", ownerRef = "Security" }, HttpStatusCode.Created);
+        await Post(lab.Operator, "campaigns", new { productId = lab.Product("app"), vulnerabilityId = "CVE-2026-7001", title = "Zlib in the parser", ownerRef = "Security" }, HttpStatusCode.Created);
+        // Both concern the same installations; the vulnerability stands first under "to do" whatever the titles are.
+        Assert.Equal(["vulnerability", "known_issue"], (await Get(lab.Viewer, "overview"))["campaigns"]!.AsArray().Select(c => S(c!["subject"]!["kind"])));
         var plan = await Get(lab.Operator, "planner");
         Assert.Equal(["known_issue", "vulnerability"], plan["campaigns"]!.AsArray().Select(c => S(c!["subject"]!["kind"])).Order(StringComparer.Ordinal));
 

@@ -198,7 +198,8 @@ function ApprovalStep({
       if (issue.status !== 'approved' || issue.changesWaiting) await client.approveKnownIssue(tenant.tenantId, issue.id, issue.revision);
       const releases = await client.listIssueReleases(tenant.tenantId, issue.id);
       const drafts = draftsOf(releases.items);
-      if (drafts.length > 0) await client.approveIssueAssessments(tenant.tenantId, issue.id, drafts.slice(0, 200));
+      // The server takes at most 200 at once.
+      for (let n = 0; n < drafts.length; n += 200) await client.approveIssueAssessments(tenant.tenantId, issue.id, drafts.slice(n, n + 200));
       navigate(`/known-issues/${issue.id}`);
     } catch (err) {
       setError(problemText(err, t('issues.actionFailed')));

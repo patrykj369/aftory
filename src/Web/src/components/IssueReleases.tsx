@@ -24,7 +24,7 @@ export const draftsOf = (releases: KnownIssueRelease[]) =>
 export function IssueReleases({
   tenant,
   issue,
-  canEdit,
+  canEdit: mayEdit,
   canApprove,
   onChanged,
   client = issuesApi,
@@ -37,6 +37,8 @@ export function IssueReleases({
   client?: IssueReleasesClient;
 }) {
   const { t, formatDate } = useI18n();
+  // A withdrawn issue takes no decisions; approving it again comes first.
+  const canEdit = mayEdit && issue.status !== 'withdrawn';
   const [loaded, reload] = useLoaded(
     useCallback((signal: AbortSignal) => client.listIssueReleases(tenant.tenantId, issue.id, signal).then((r) => r.items), [client, tenant.tenantId, issue.id]),
   );
@@ -187,7 +189,7 @@ export function IssueReleases({
                         <form className="campaign-exclude" onSubmit={(e) => submitReview(e, r)}>
                           <label className="field">
                             <span>{t('issues.reviewReason')}</span>
-                            <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={2000} required autoFocus />
+                            <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} required autoFocus />
                           </label>
                           <p className="hint">{t('issues.reviewHint')}</p>
                           <div className="actions-row">
@@ -242,7 +244,7 @@ export function IssueReleases({
           </fieldset>
           <label className="field">
             <span>{t('issues.basis')}</span>
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={2000} required />
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} minLength={10} maxLength={2000} required />
             <span className="hint">{t('issues.basisHint')}</span>
           </label>
           {chosen.size > atOnce && (
@@ -251,8 +253,8 @@ export function IssueReleases({
             </p>
           )}
           <div className="actions-row">
-            {canApprove && issue.status !== 'withdrawn' && (
-              <button type="button" className="button-primary" disabled={busy || !reason.trim() || chosen.size > atOnce} onClick={() => save(true)}>
+            {canApprove && (
+              <button type="button" className="button-primary" disabled={busy || reason.trim().length < 10 || chosen.size > atOnce} onClick={() => save(true)}>
                 {t(issue.status === 'approved' ? 'issues.saveApproved' : 'issues.saveApprovedAll')}
               </button>
             )}

@@ -82,6 +82,7 @@ describe('Overview', () => {
       closedCampaigns: 4,
       totals: { affected: 1, fixed: 1, partial: 1 },
       issueReviews: [],
+      issuesWaiting: [{ issueId: 'k1', issueNumber: 'KI-7', title: 'Export stops halfway', productName: 'Lab App', what: 'issue' }],
       expiring: [
         {
           campaignId: 'c1',
@@ -116,6 +117,7 @@ describe('Overview', () => {
       '2 new security alerts',
       'Log4Shell in Lab App: needs another look',
       '1 installation still affected',
+      'KI-7 waits for approval',
       '1 installation to verify',
       '1 new installation outside the campaign',
       '1 confirmation expires within 7 days',
@@ -124,6 +126,7 @@ describe('Overview', () => {
     ]);
     expect(within(todo).getByText(/^Most urgent: CVE-2026-2 in Lab App\./)).toBeTruthy();
     expect(within(todo).getByRole('link', { name: 'Get the data' }).getAttribute('href')).toBe('/campaigns/c1?tab=plan');
+    expect(within(todo).getByRole('link', { name: 'Open the issue' }).getAttribute('href')).toBe('/known-issues/k1?tab=description');
     expect(within(todo).getByRole('link', { name: 'north-prod' })).toBeTruthy();
     expect(within(todo).getByText('1 jobs are retrying and 0 have run out of attempts.')).toBeTruthy();
     const row = screen.getByRole('link', { name: 'Log4Shell in Lab App' }).closest('tr') as HTMLElement;
@@ -139,6 +142,7 @@ describe('Overview', () => {
       campaigns: [],
       sources: [],
       issueReviews: [],
+      issuesWaiting: [],
       expiring: [],
       totals: {},
       closedCampaigns: 1,
@@ -194,6 +198,7 @@ describe('Overview', () => {
       campaigns: [],
       sources: [],
       issueReviews: [],
+      issuesWaiting: [],
       expiring: [],
       totals: {},
       closedCampaigns: 0,
@@ -268,6 +273,7 @@ describe('Overview', () => {
       campaigns: [],
       sources: [],
       issueReviews: [],
+      issuesWaiting: [],
       expiring: [],
       totals: {},
       closedCampaigns: 2,

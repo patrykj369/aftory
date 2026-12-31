@@ -146,11 +146,12 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
         var inScope = await db.CampaignInstallations.AsNoTracking()
             .Where(i => i.CampaignId == campaignId && i.Status == CampaignInstallationStatus.Included && concerned.Contains(i.InstallationId))
             .Select(i => i.InstallationId).ToListAsync(ct);
+        var about = notice.KnownIssueId is null ? "Security notice" : "Customer notice";
         var outcome = delivery.Status switch
         {
-            CommunicationDeliveryStatus.Sent => $"Security notice revision {delivery.Revision} accepted by the mail server for a {delivery.Language} contact. Not a confirmation of reading or of an update.",
-            CommunicationDeliveryStatus.Unknown => $"Security notice revision {delivery.Revision}: not known whether the email left.",
-            _ => $"Security notice revision {delivery.Revision} not delivered ({delivery.LastError}).",
+            CommunicationDeliveryStatus.Sent => $"{about} revision {delivery.Revision} accepted by the mail server for a {delivery.Language} contact. Not a confirmation of reading or of an update.",
+            CommunicationDeliveryStatus.Unknown => $"{about} revision {delivery.Revision}: not known whether the email left.",
+            _ => $"{about} revision {delivery.Revision} not delivered ({delivery.LastError}).",
         };
         foreach (var installation in inScope)
         {

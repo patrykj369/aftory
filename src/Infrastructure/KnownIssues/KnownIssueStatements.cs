@@ -128,13 +128,13 @@ public sealed class KnownIssueStatements(AftoryDbContext db, Exposure exposure, 
     public async Task<IReadOnlyList<ReviewRequest>> ToReviewAsync(Guid? issueId, CancellationToken ct)
     {
         var issues = await db.KnownIssues.AsNoTracking().Where(i => i.Status == KnownIssueStatus.Approved && (issueId == null || i.Id == issueId)
-            && db.KnownIssueStatements.Any(s => s.IssueId == i.Id && s.Kind != IssueStatementKind.ResolutionConfirmed)).ToDictionaryAsync(i => i.Id, i => i.ExternalId, ct);
+            && db.KnownIssueStatements.Any(s => s.IssueId == i.Id && s.Kind == IssueStatementKind.StillOccurs)).ToDictionaryAsync(i => i.Id, i => i.ExternalId, ct);
         if (issues.Count == 0)
         {
             return [];
         }
 
-        var newest = (await NewestAsync([.. issues.Keys], null, ct)).Where(s => s.Kind != IssueStatementKind.ResolutionConfirmed && s.ReleaseIds.Count > 0).ToList();
+        var newest = (await NewestAsync([.. issues.Keys], null, ct)).Where(s => s.Kind == IssueStatementKind.StillOccurs && s.ReleaseIds.Count > 0).ToList();
         var ids = newest.Select(s => s.IssueId).Distinct().ToList();
         var decisions = await db.KnownIssueAssessments.AsNoTracking().Where(a => ids.Contains(a.IssueId) && a.Status == AssessmentStatus.Approved)
             .ToDictionaryAsync(a => (a.IssueId, a.ReleaseId), ct);

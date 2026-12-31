@@ -26,6 +26,7 @@ import {
 import { AiAssist, AnswerList, AnswerPoints, type AiAssistClient } from '../components/AiAssist';
 import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns } from '../components/DataRows';
 import { MetricStrip } from '../components/Metric';
+import { scopeWords } from '../components/subjectWords';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { currentSearch, Link, navigate } from '../router';
@@ -265,6 +266,7 @@ export function Questions({
 
 function Answer({ answer: a }: { answer: DataAnswer }) {
   const { t, formatDateTime } = useI18n();
+  const words = scopeWords(a.scope, t);
   const named = new Set(a.scope.map((r) => r.kind));
   // A column whose record the question already names would repeat the same value in every row.
   const cols = (a.question === 'report_review' ? (reportColumns[a.facts.reportKind ?? ''] ?? []) : questionColumns[a.question]).filter(
@@ -275,9 +277,9 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
     name === 'dueAt'
       ? formatDateTime(new Date(value))
       : name === 'state'
-        ? coded(t, value, 'exposure.state.')
+        ? coded(words, value, 'exposure.state.')
         : name === 'reason'
-          ? coded(t, value, 'exposure.reason.')
+          ? coded(words, value, 'exposure.reason.')
           : name === 'topology'
             ? coded(t, value, 'topology.')
             : name === 'closure'
@@ -311,7 +313,7 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
         <MetricStrip
           label={t('questions.counts')}
           items={[
-            { key: 'found', label: t(`questions.found.${a.question}`), value: a.found, of: a.inScope, attention: 'affected' },
+            { key: 'found', label: words(`questions.found.${a.question}`), value: a.found, of: a.inScope, attention: 'affected' },
             { key: 'undecided', label: t('questions.undecided'), value: a.undecided, of: a.inScope, attention: 'review' },
             { key: 'clear', label: t('questions.clear'), value: a.clear, of: a.inScope },
           ]}
@@ -339,7 +341,7 @@ function Answer({ answer: a }: { answer: DataAnswer }) {
           </ul>
         </div>
       )}
-      {a.rows.length > 0 && <DataRows rows={a.rows} columns={cols} />}
+      {a.rows.length > 0 && <DataRows rows={a.rows} columns={cols} scope={a.scope} />}
       {a.totalRows > a.rows.length && (
         <p className="hint">{t('questions.moreRows').replace('{shown}', String(a.rows.length)).replace('{total}', String(a.totalRows))}</p>
       )}

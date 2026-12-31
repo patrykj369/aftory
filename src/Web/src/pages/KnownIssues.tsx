@@ -12,6 +12,13 @@ import { useLoaded } from '../components/useLoaded';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, useFilters } from '../router';
+
+/** Why a row has no numbers: nobody approved it, it is withdrawn, or the product has more installations than one list reads. */
+const notCounted: Record<ListedKnownIssue['issue']['status'], MessageKey> = {
+  draft: 'issues.notCounted',
+  withdrawn: 'issues.notCountedWithdrawn',
+  approved: 'issues.notCountedMany',
+};
 import { canEditRegistry } from './Products';
 
 export type KnownIssuesClient = Pick<typeof issuesApi, 'listKnownIssues'> & Pick<typeof productsApi, 'listProducts'>;
@@ -132,10 +139,11 @@ export function KnownIssues({ tenant, client = defaultClient }: { tenant: Member
                   <th scope="col">{t('base.product')}</th>
                   <th scope="col">{t('issues.status')}</th>
                   <th scope="col">{t('issues.installations')}</th>
+                  <th scope="col">{t('issues.campaignRunning')}</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map(({ issue, counts }) => (
+                {items.map(({ issue, counts, campaign }) => (
                   <tr key={issue.id}>
                     <td data-label={t('issues.issue')}>
                       <IssueName issue={issue} />
@@ -146,7 +154,10 @@ export function KnownIssues({ tenant, client = defaultClient }: { tenant: Member
                       {issue.changesWaiting && <span className="hint observation__sub">{t('issues.changesWaiting')}</span>}
                     </td>
                     <td data-label={t('issues.installations')}>
-                      {counts ? <Counts counts={counts} /> : <span className="hint">{t('issues.notCounted')}</span>}
+                      {counts ? <Counts counts={counts} /> : <span className="hint">{t(notCounted[issue.status])}</span>}
+                    </td>
+                    <td data-label={t('issues.campaignRunning')}>
+                      {campaign ? <Link href={`/campaigns/${campaign.id}`}>{campaign.title}</Link> : <span className="hint">{t('issues.campaignNone')}</span>}
                     </td>
                   </tr>
                 ))}

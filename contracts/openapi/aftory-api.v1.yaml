@@ -10177,7 +10177,7 @@ paths:
       tags: [Known issues]
       operationId: listInstallationKnownIssues
       summary: >-
-        Approved issues of the product with the group of this installation.
+        Approved issues of the product with the group of this installation and the reason, also where they do not concern it.
       x-aftory-status: implemented
       x-aftory-task: PSCP-178
       parameters:
@@ -10298,6 +10298,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InstallationEnvironment' }
         '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /ingest/environment:
@@ -10520,6 +10521,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InstallationLinks' }
         '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
 
   /installations/{installationId}/links/{linkId}:
@@ -13329,7 +13331,7 @@ components:
               role: { type: string }
               language: { type: string, enum: [en, pl] }
               hint: { type: string }
-        contactProblem: { type: [string, 'null'], enum: [no_contact, unverified, stale, do_not_contact, null] }
+        contactProblem: { type: [string, 'null'], enum: [no_contact, no_technical_contact, unverified, stale, do_not_contact, null] }
     NoticeRecipients:
       type: object
       required: [customers, truncated]
@@ -13350,7 +13352,7 @@ components:
         note: { type: [string, 'null'] }
     CustomerNoticeDetail:
       type: object
-      required: [notice, current, content, overrides, recipients, scopeChanged, emailAvailable, maySend, revisions, events, deliveries, linked]
+      required: [notice, current, content, overrides, recipients, scopeChanged, outdated, emailAvailable, maySend, revisions, events, deliveries, linked]
       properties:
         linked:
           type: array
@@ -13362,6 +13364,7 @@ components:
         overrides: { $ref: '#/components/schemas/NoticeOverrides' }
         recipients: { $ref: '#/components/schemas/NoticeRecipients' }
         scopeChanged: { type: boolean, description: The recipients worked out now differ from the current revision's. }
+        outdated: { type: boolean, description: The description of the known issue changed after this text was written. The text saved again, also without a change, says that somebody checked it. }
         approvedByName: { type: [string, 'null'] }
         emailAvailable: { type: boolean }
         maySend: { type: boolean, description: The caller is on the organisation's list of senders. }
@@ -14613,8 +14616,22 @@ components:
 
     Overview:
       type: object
-      required: [campaigns, truncated, closedCampaigns, totals, expiring, sources, jobs, evaluatedAt, issueReviews]
+      required: [campaigns, truncated, closedCampaigns, totals, expiring, sources, jobs, evaluatedAt, issueReviews, issuesWaiting]
       properties:
+        issuesWaiting:
+          type: array
+          description: Known issues where something waits for a Security Manager, the oldest first, at most 20.
+          items:
+            type: object
+            required: [issueId, issueNumber, title, productName, what]
+            properties:
+              issueId: { $ref: '#/components/schemas/Id' }
+              issueNumber: { type: string }
+              title: { type: string }
+              productName: { type: string }
+              what:
+                enum: [issue, changes, releases]
+                description: The issue itself, a change of its description, or the decisions about releases.
         issueReviews:
           type: array
           description: Customers who still have a known issue on a release decided to have the fix (PSCP-181). A person looks at the decision again.
@@ -16253,13 +16270,15 @@ components:
 
     RelatedKnownIssue:
       type: object
-      required: [id, externalId, title, product, status]
+      required: [id, externalId, title, product, status, own, waiting]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         externalId: { type: string }
         title: { type: string }
         product: { $ref: '#/components/schemas/NamedRecord' }
         status: { enum: [draft, approved, withdrawn] }
+        own: { type: boolean, description: Written in the newest revision of this issue. The others are written on the other issue and changed there. }
+        waiting: { type: boolean, description: Only in a change that nobody approved yet. }
 
     KnownIssueReference:
       type: object
@@ -16353,10 +16372,19 @@ components:
 
     ListedKnownIssue:
       type: object
-      required: [issue, counts]
+      required: [issue, counts, campaign]
       properties:
         issue: { $ref: '#/components/schemas/KnownIssue' }
         counts: { oneOf: [{ $ref: '#/components/schemas/KnownIssueCounts' }, { type: 'null' }] }
+        campaign:
+          description: The running campaign about the issue.
+          oneOf:
+            - type: object
+              required: [id, title]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                title: { type: string }
+            - { type: 'null' }
 
     KnownIssuePage:
       type: object
@@ -16582,12 +16610,21 @@ components:
 
     InstallationEnvironment:
       type: object
-      required: [sourceDays, declaredDays, items, unknown, history]
+      required: [sourceDays, declaredDays, items, unknown, incomplete, history]
       properties:
         sourceDays: { type: integer }
         declaredDays: { type: integer }
         items: { type: array, items: { $ref: '#/components/schemas/EnvironmentReading' } }
         unknown: { type: array, items: { $ref: '#/components/schemas/EnvironmentComponent' } }
+        incomplete:
+          description: Components known only for some of the servers, with the servers nothing is known about.
+          type: array
+          items:
+            type: object
+            required: [component, servers]
+            properties:
+              component: { $ref: '#/components/schemas/EnvironmentComponent' }
+              servers: { type: array, items: { type: string } }
         history: { type: array, items: { $ref: '#/components/schemas/EnvironmentFact' } }
 
     EnvironmentFactInput:
@@ -16602,13 +16639,14 @@ components:
 
     EnvironmentSourceFact:
       type: object
+      required: [installationExternalId, componentKey, observedAt]
       properties:
         installationExternalId: { type: [string, 'null'] }
         nodeExternalId: { type: [string, 'null'] }
         componentKey: { type: [string, 'null'] }
         value: { type: [string, 'null'] }
         absent: { type: [boolean, 'null'] }
-        observedAt: { type: [string, 'null'], format: date-time }
+        observedAt: { type: string, format: date-time, description: When the source saw this. }
 
     UpgradeRange:
       type: object
@@ -16639,7 +16677,7 @@ components:
 
     UpgradeNeed:
       type: object
-      required: [kind, role, anyOf, product, status, gap, basis]
+      required: [kind, role, anyOf, product, status, gap, basis, servers]
       properties:
         kind: { enum: [component, product, description] }
         role: { type: [string, 'null'] }
@@ -16648,6 +16686,7 @@ components:
         status: { enum: [met, unmet, undecided] }
         gap: { type: string }
         basis: { enum: [confirmed, declared] }
+        servers: { type: array, items: { type: string }, description: The servers that keep the need open or do not meet it; empty when that is every server it asks about. }
 
     UpgradeWorkOption:
       type: object
@@ -16725,14 +16764,17 @@ components:
 
     UpgradeObstacle:
       type: object
-      required: [kind, role, anyOf, product, gap, installations]
+      required: [kind, role, anyOf, product, gap, installations, release]
       properties:
-        kind: { enum: [component, product, description, start] }
+        kind: { enum: [component, product, description, start, server_list] }
         role: { type: [string, 'null'] }
         anyOf: { type: array, items: { $ref: '#/components/schemas/UpgradeRange' } }
         product: { oneOf: [{ $ref: '#/components/schemas/UpgradeDependency' }, { type: 'null' }] }
         gap: { type: string }
         installations: { type: integer }
+        release:
+          description: The release whose list of requirements is not complete (description only).
+          oneOf: [{ $ref: '#/components/schemas/ReleaseName' }, { type: 'null' }]
 
     UpgradeGroupChange:
       type: object
@@ -17080,7 +17122,9 @@ components:
         startsOn: { type: [string, 'null'], format: date }
         deadline: { type: [string, 'null'], format: date-time }
         undecidedLimitPercent: { type: [integer, 'null'] }
-        ltsBranch: { type: [string, 'null'] }
+        ltsBranch: { type: [string, 'null'], description: The channel with long support. Null means the one whose name says so; an empty text means none. }
+        newestBranch: { type: [string, 'null'], description: The channel the product goes on in. Null means the default channel of the lifecycle. }
+        noDeadline: { type: [boolean, 'null'], description: True compares without a deadline also when the campaign has a due date. }
         backportBranches: { type: [array, 'null'], items: { type: string } }
         branches: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/PatchBranchInput' }, { type: 'null' }] } }
         costs: { oneOf: [{ $ref: '#/components/schemas/PatchCosts' }, { type: 'null' }] }
@@ -17161,7 +17205,7 @@ components:
 
     PatchStrategy:
       type: object
-      required: [key, name, template, branches, groups, covered, coveredProduction, coveredCustomers, coveredDeclared, afterEnvironment, engineering, maintenance, rollout, service, total, time, fixedBranches, dominated, productionLeft, open]
+      required: [key, name, template, branches, groups, covered, coveredProduction, coveredCustomers, coveredDeclared, afterEnvironment, engineering, maintenance, rollout, service, total, time, fixedBranches, dominated, productionLeft, open, reached]
       properties:
         key: { type: string }
         name: { type: [string, 'null'] }
@@ -17183,6 +17227,17 @@ components:
         dominated: { type: boolean }
         productionLeft: { type: integer }
         open: { type: array, items: { $ref: '#/components/schemas/PatchOpenInstallation' } }
+        reached:
+          description: The installations the strategy takes to each release, right away or after a change of their environment.
+          type: array
+          items:
+            type: object
+            required: [releaseId, label, planned, installationIds]
+            properties:
+              releaseId: { type: [string, 'null'], format: uuid }
+              label: { type: string }
+              planned: { type: boolean }
+              installationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
 
     PatchTemplateNotBuilt:
       type: object
@@ -17299,9 +17354,11 @@ components:
 
     PatchApproved:
       type: object
-      required: [decision, campaignId, campaignCreated, targetsSet]
+      required: [decision, campaignId, campaignCreated, targetsSet, waiting, outsideCampaign]
       properties:
         decision: { $ref: '#/components/schemas/PatchDecision' }
         campaignId: { $ref: '#/components/schemas/Id' }
         campaignCreated: { type: boolean }
         targetsSet: { type: integer }
+        waiting: { type: integer, description: Installations of the campaign whose release is only planned; a person sets their target when it is registered. }
+        outsideCampaign: { type: integer, description: Installations the strategy reaches that are not in the campaign. }

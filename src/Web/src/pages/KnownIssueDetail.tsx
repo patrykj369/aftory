@@ -191,7 +191,7 @@ export function KnownIssuePage({
           <form className="form" onSubmit={withdraw}>
             <label className="field">
               <span>{t('issues.withdrawReason')}</span>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} required autoFocus />
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} required autoFocus />
             </label>
             <div className="actions-row">
               <button type="submit" className="button-danger" disabled={busy || !reason.trim()}>
@@ -224,7 +224,7 @@ export function KnownIssuePage({
           </>
         ) : (
           <section className="panel">
-            <p className="hint">{t('issues.notCounted')}</p>
+            <p className="hint">{t(issue.status === 'withdrawn' ? 'issues.notCountedWithdrawn' : 'issues.notCounted')}</p>
           </section>
         ))}
 
@@ -335,7 +335,11 @@ function Impact({ tenant, issue, client }: { tenant: Membership; issue: KnownIss
               '{list}',
               issueGroups.map((g) => `${t(`issues.group.${g}` as MessageKey).toLowerCase()} ${counts.customers[g] ?? 0}`).join(', '),
             )}{' '}
-            {t('issues.customersHint')}
+            {t('issues.customersHint')}{' '}
+            {t('issues.serversLine').replace(
+              '{list}',
+              issueGroups.map((g) => `${t(`issues.group.${g}` as MessageKey).toLowerCase()} ${counts.nodes[g] ?? 0}`).join(', '),
+            )}
           </p>
           {customers.kind === 'ready' && (customers.value.length > 1 || customerId) && (
             <label className="field field--narrow">
@@ -446,14 +450,16 @@ function IssueCampaign({ tenant, issue, canEdit, client }: { tenant: Membership;
           ))}
         </ul>
       )}
-      {!running && canEdit && (
+      {!running && (
         <p>
-          <Link
-            className="button-secondary"
-            href={`/campaigns?${new URLSearchParams({ knownIssueId: issue.id, issue: issue.externalId, productId: issue.product.id }).toString()}`}
-          >
-            {t('issues.startCampaign')}
-          </Link>{' '}
+          {canEdit && (
+            <Link
+              className="button-secondary"
+              href={`/campaigns?${new URLSearchParams({ knownIssueId: issue.id, issue: issue.externalId, productId: issue.product.id }).toString()}`}
+            >
+              {t('issues.startCampaign')}
+            </Link>
+          )}{' '}
           <Link href={`/patch-strategies?${new URLSearchParams({ knownIssueId: issue.id, issue: issue.externalId, productId: issue.product.id }).toString()}`}>
             {t('strategy.compareLink')}
           </Link>
@@ -531,6 +537,7 @@ function Description({
                   </Link>{' '}
                   <span className="hint">
                     {r.product.name}, {t(`issues.status.${r.status}` as MessageKey).toLowerCase()}
+                    {r.waiting && `, ${t('issues.relatedWaiting')}`}
                   </span>
                 </li>
               ))}
@@ -744,7 +751,8 @@ function Statements({ tenant, issue, canEdit, client }: { tenant: Membership; is
           {more}
         </>
       )}
-      {canEdit && <NewStatement tenant={tenant} issue={issue} client={client} onAdded={reload} />}
+      {canEdit && issue.status !== 'approved' && <p className="hint">{t('issues.statementAfterApproval')}</p>}
+      {canEdit && issue.status === 'approved' && <NewStatement tenant={tenant} issue={issue} client={client} onAdded={reload} />}
     </section>
   );
 }

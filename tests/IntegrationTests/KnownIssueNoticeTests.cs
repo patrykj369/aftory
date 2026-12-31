@@ -144,6 +144,27 @@ public class KnownIssueNoticeTests(PostgresApiFactory factory) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_notice_names_the_target_of_the_campaign_beside_the_one_a_single_installation_has()
+    {
+        var lab = await CreateAsync(factory);
+        foreach (var r in new[] { "4.2", "4.3", "4.4" })
+        {
+            await lab.AddReleaseAsync(r);
+        }
+
+        await lab.AddInstallationAsync("a-prod", "a", Servers(("web", "4.2")));
+        await lab.AddInstallationAsync("b-prod", "b", Servers(("web", "4.2")));
+        var product = lab.Product("app");
+        var issue = await lab.AddIssueAsync("KI-1", decisions: [("4.2", "affected"), ("4.3", "fixed"), ("4.4", "fixed")]);
+        var campaign = G((await Post(lab.Security, "campaigns", new { productId = product, knownIssueId = issue, ownerRef = "Support", targetReleaseId = lab.Release("4.4") }, HttpStatusCode.Created))["campaign"]!["id"]);
+        await Post(lab.Operator, $"campaigns/{campaign}/scope/target", new { installationIds = new[] { lab.Installation("a-prod") }, targetReleaseId = lab.Release("4.3").ToString() });
+        var notice = await Post(lab.Operator, "customer-notices", new { productId = product, knownIssueId = issue }, HttpStatusCode.Created);
+        // Customer b goes to 4.4: a text with 4.3 alone would send them to a release nobody planned for them.
+        Assert.False(notice["outdated"]!.GetValue<bool>());
+        Assert.Contains("4.3 / 4.4", S(notice["content"]!["en"]!["body"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task What_a_customer_says_is_kept_beside_the_evidence_and_changes_nothing()
     {
         var lab = await CreateAsync(factory);
@@ -167,6 +188,10 @@ public class KnownIssueNoticeTests(PostgresApiFactory factory) : IClassFixture<P
         Assert.Equal(1, N((await Get(lab.Viewer, $"campaigns/{campaign}"))["totals"]!["affected"]));
         await Refused(HttpStatusCode.UnprocessableEntity, lab.Security, HttpMethod.Post, $"campaigns/{campaign}/close", new { reason = "The customer confirmed it." });
         Assert.Empty((await Get(lab.Viewer, $"known-issues/{issue}/statements"))["toReview"]!.AsArray());
+
+        // "It happened" is news from before, not a word against the fix.
+        await Post(lab.Operator, $"known-issues/{issue}/statements", Said("b-prod", "occurrence_reported"), HttpStatusCode.Created);
+        Assert.Empty((await Get(lab.Viewer, "overview"))["issueReviews"]!.AsArray());
 
         // "It is still there" on a release with the fix: a person is asked to look at the decision again, nothing else moves.
         await Post(lab.Operator, $"known-issues/{issue}/statements", Said("b-prod", "still_occurs"), HttpStatusCode.Created);
@@ -220,11 +245,13 @@ public class KnownIssueNoticeTests(PostgresApiFactory factory) : IClassFixture<P
         await Put(lab.Security, $"known-issues/{issue}", IssueContent("The workaround loses data"), 1);
         await Post(lab.Security, $"known-issues/{issue}/approve", ifMatch: 2);
         await Refused(HttpStatusCode.Conflict, lab.Admin, HttpMethod.Post, $"{path}/send", new { revision = 1 });
+        Assert.True((await Get(lab.Security, path))["outdated"]!.GetValue<bool>());
 
         // The same words saved again say that a person checked them; the approval starts over.
         var text = (await Get(lab.Security, path))["content"]!.DeepClone();
         var saved = await Put(lab.Security, path, new { revision = 1, content = text });
         Assert.Equal((2, "draft"), (N(saved["notice"]!["revision"]), S(saved["notice"]!["state"])));
+        Assert.False(saved["outdated"]!.GetValue<bool>());
         await Post(lab.Security, $"{path}/submit", new { revision = 2 });
         await Post(lab.Security, $"{path}/approve", await ReadAsync());
         await Post(lab.Admin, $"{path}/send", new { revision = 2 }, HttpStatusCode.Accepted);

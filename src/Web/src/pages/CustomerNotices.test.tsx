@@ -126,6 +126,7 @@ const detail = (over: Partial<CustomerNoticeDetail> = {}, n: Partial<CustomerNot
     ],
   },
   scopeChanged: false,
+  outdated: false,
   approvedByName: null,
   emailAvailable: true,
   maySend: true,
@@ -326,6 +327,26 @@ describe('CustomerNoticeDetailPage', () => {
     inEnglish(<CustomerNoticeDetailPage tenant={tenant(['security-manager'])} noticeId={noticeId} client={notSender} aiClient={noAi} />);
     expect(await screen.findByText('You are not on the list of people who may send. Ask an Administrator.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send…' })).toBeNull();
+  });
+
+  it('speaks about a known issue as a known issue, and says what a changed description asks for', async () => {
+    const d = detail();
+    const about = { subject: { kind: 'known_issue' as const, id: 'k1', identifier: 'KI-7', title: 'Export stops halfway' } };
+    const customers = d.recipients.customers.map((c) => ({ ...c, contacts: [], contactProblem: 'no_technical_contact' as const }));
+    const c = client({
+      getNotice: vi.fn(() => Promise.resolve(detail({ outdated: true, recipients: { ...d.recipients, customers } }, about))),
+      reviseNotice: vi.fn(() => Promise.reject(new ApiError(409, 'The known issue is withdrawn or has not been approved, so nobody is written to about it.'))),
+    });
+    inEnglish(<CustomerNoticeDetailPage tenant={tenant(['administrator'])} noticeId={noticeId} client={c} aiClient={noAi} />);
+    expect(await screen.findByText(/no included customer has a current technical contact/)).toBeTruthy();
+    expect(screen.getByText(/The description of the known issue changed after this text was written/)).toBeTruthy();
+    // The text may be right as it is, so it can be saved without a change.
+    fireEvent.click(screen.getByRole('button', { name: 'The text is still right: save it' }));
+    await waitFor(() => expect(c.reviseNotice).toHaveBeenCalled());
+    expect(await screen.findByText('The known issue is withdrawn or not approved, so nobody is written to about it.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /Recipients/ }));
+    expect((await screen.findAllByText('No technical contact')).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/vulnerab|affected|security/i);
   });
 
   it('explains a conflict in plain words when recipients changed', async () => {

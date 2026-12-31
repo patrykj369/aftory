@@ -23,14 +23,14 @@ public sealed record SourceAttention(Guid Id, string Name, string Status, string
 
 public sealed record OverviewResult(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns,
     IReadOnlyDictionary<string, int> Totals, IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, int FailingJobs,
-    int DeadLetteredJobs, DateTimeOffset EvaluatedAt, IReadOnlyList<ReviewRequest> IssueReviews);
+    int DeadLetteredJobs, DateTimeOffset EvaluatedAt, IReadOnlyList<ReviewRequest> IssueReviews, IReadOnlyList<WaitingIssue> IssuesWaiting);
 
 /// <summary>
 /// The start page (docs/04, docs/36): campaigns that need someone, ordered by urgency, with their live state counts,
 /// results about to expire, sources that are silent or stopped, and failing jobs. Every number is computed now from
 /// the evidence engine, like the campaign screen, never from a cached summary.
 /// </summary>
-public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, ITenantScope scope, KnownIssueStatements statements,
+public sealed class Overview(AftoryDbContext db, CampaignClosure closure, IntegrationHealth health, ITenantScope scope, KnownIssueStatements statements, KnownIssueRegistry issues,
     IClock clock)
 {
     /// <summary>At most this many campaigns are evaluated for one overview; each one evaluates its whole scope.</summary>
@@ -90,16 +90,19 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
         }
 
         var ordered = rows.OrderByDescending(r => r.ReviewRequired).ThenByDescending(r => r.Status == "reopened")
+            // A vulnerability at a customer never waits below a fault without security consequences.
+            .ThenByDescending(r => r.VulnerabilityId is not null)
             .ThenByDescending(r => r.Totals.GetValueOrDefault("affected")).ThenBy(r => r.DueAt ?? DateTimeOffset.MaxValue).ThenBy(r => r.Title, StringComparer.Ordinal)
             .ToList();
 
         // Customers who still have a known issue on a release that was decided to have the fix (docs/114 §7).
         var reviews = (await statements.ToReviewAsync(null, ct)).Take(MaxReviews).ToList();
+        var waiting = await issues.WaitingAsync(MaxReviews, ct);
         if (scope.Products is not null)
         {
             // Sources and jobs belong to the whole organisation (PSCP-149): the answer says that it leaves them out, not that all is well.
             return new OverviewResult(ordered, candidates.Count > MaxCampaigns, all.Count(c => CampaignClosure.IsClosed(c.Status)), totals,
-                [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)], null, 0, 0, now, reviews);
+                [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)], null, 0, 0, now, reviews, waiting);
         }
 
         // The same states the integration status shows (docs/40), limited to those that need someone.
@@ -111,6 +114,6 @@ public sealed class Overview(AftoryDbContext db, CampaignClosure closure, Integr
             [.. expiring.OrderBy(e => e.ValidUntil).Take(expiringLimit)],
             [.. sources.Select(h => new SourceAttention(h.SourceId, h.Name, h.Status,
                 h.State == SourceHealthStates.AwaitingFirstContact ? "never_seen" : h.State, h.LastContactAt))],
-            jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now, reviews);
+            jobs.GetValueOrDefault(JobState.Failed), jobs.GetValueOrDefault(JobState.DeadLettered), now, reviews, waiting);
     }
 }

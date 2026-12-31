@@ -157,7 +157,10 @@ export function ClosureHistory({ tenant, client, detail }: { tenant: Membership;
                 <summary>{t('closure.unitsThen').replace('{count}', String(e.units.length))}</summary>
                 <span className="observation__sub">
                   {e.units
-                    .map((u) => `${names.get(u.installationId) ?? u.installationExternalId}: ${t(`exposure.state.${u.state}` as MessageKey).toLowerCase()}`)
+                    .map(
+                      (u) =>
+                        `${names.get(u.installationId) ?? u.installationExternalId}: ${subjectWords(c.subject.kind, t)(`exposure.state.${u.state}` as MessageKey).toLowerCase()}`,
+                    )
                     .join(' · ')}
                 </span>
               </details>
@@ -300,9 +303,9 @@ export function ExceptionsPanel({
 
 /** What the server writes into the log when a customer notice goes out (NoticeJobs.cs), always in English. */
 const noticeWords: [RegExp, MessageKey][] = [
-  [/^Security notice revision (\d+) accepted by the mail server/, 'communications.notice.sent'],
-  [/^Security notice revision (\d+): not known whether the email left/, 'communications.notice.unknown'],
-  [/^Security notice revision (\d+) not delivered \((.*)\)\.$/, 'communications.notice.failed'],
+  [/^(?:Security|Customer) notice revision (\d+) accepted by the mail server/, 'communications.notice.sent'],
+  [/^(?:Security|Customer) notice revision (\d+): not known whether the email left/, 'communications.notice.unknown'],
+  [/^(?:Security|Customer) notice revision (\d+) not delivered \((.*)\)\.$/, 'communications.notice.failed'],
 ];
 
 function noticeOutcome(outcome: string, t: (key: MessageKey) => string): string | null {

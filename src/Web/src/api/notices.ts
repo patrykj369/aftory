@@ -70,7 +70,7 @@ export interface NoticeOverrides {
 
 export type Inclusion = 'affected' | 'potentially_affected' | 'to_verify' | 'evidence_fixed' | 'evidence_not_affected' | 'out_of_scope';
 export type CustomerReason = 'affected' | 'potentially_affected' | 'to_verify' | 'added_by_person' | 'resolved_by_evidence' | 'excluded_by_person';
-export type ContactProblem = 'no_contact' | 'unverified' | 'stale' | 'do_not_contact';
+export type ContactProblem = 'no_contact' | 'no_technical_contact' | 'unverified' | 'stale' | 'do_not_contact';
 
 export interface NoticeRecipientInstallation {
   installationId: string;
@@ -141,6 +141,8 @@ export interface CustomerNoticeDetail {
   overrides: NoticeOverrides;
   recipients: { customers: NoticeRecipientCustomer[]; truncated: boolean };
   scopeChanged: boolean;
+  /** The description of the known issue changed after this text was written. */
+  outdated: boolean;
   approvedByName: string | null;
   emailAvailable: boolean;
   maySend: boolean;

@@ -1608,6 +1608,16 @@ td > .tag:first-child {
 .form-inline__full {
   flex-basis: 100%;
 }
+/* What a person has picked so far in a form that takes several records. */
+.chosen-list {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .field input[type='search'] {
   font: inherit;
   color: var(--text);

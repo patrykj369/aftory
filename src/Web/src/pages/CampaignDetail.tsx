@@ -155,6 +155,10 @@ export function CampaignDetail({
   const ownTargets = new Map(detail.installations.flatMap((r) => (r.targetRelease ? [[r.exposure.installationId, r.targetRelease] as const] : [])));
   /** The target of the installation comes before the one of the campaign (docs/116 §8). */
   const targetOf = (r: ExposureRow) => ownTargets.get(r.installationId) ?? detail.targetRelease;
+  const suggestedTitle = (installationId: string | null) => {
+    const target = (installationId && ownTargets.get(installationId)) || detail.targetRelease;
+    return target ? t('campaign.next.install').replace('{release}', target.externalId) : '';
+  };
   const nextOf = (r: ExposureRow) => {
     const until = exceptionEnds.get(r.installationId);
     if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
@@ -248,6 +252,7 @@ export function CampaignDetail({
         <section className="panel" aria-labelledby="campaign-target">
           <h2 id="campaign-target">{t('campaign.target')}</h2>
           <TargetRelease
+            subject={c.subject.kind}
             candidates={detail.targetCandidates}
             current={detail.targetRelease}
             busy={busy}
@@ -262,7 +267,7 @@ export function CampaignDetail({
             rows={detail.installations}
             candidates={detail.targetCandidates}
             busy={busy}
-            onSave={(installationId, releaseId) => run(client.setInstallationTargets(tenant.tenantId, c.id, [installationId], releaseId))}
+            onSave={(ids, releaseId) => run(client.setInstallationTargets(tenant.tenantId, c.id, ids, releaseId))}
           />
         </section>
       )}
@@ -301,7 +306,7 @@ export function CampaignDetail({
                 <button
                   key={g}
                   type="button"
-                  className={`count-filter count-filter--${g}${(g === 'all' ? detail.installations.length : count(g)) === 0 ? ' is-zero' : ''}`}
+                  className={`count-filter count-filter--${g === 'affected' && detail.campaign.subject.kind === 'known_issue' ? 'fault' : g}${(g === 'all' ? detail.installations.length : count(g)) === 0 ? ' is-zero' : ''}`}
                   aria-pressed={group === g}
                   onClick={() => setGroup(g)}
                 >
@@ -379,9 +384,11 @@ export function CampaignDetail({
               id: r.installationId,
               externalId: r.installationExternalId,
               customerName: r.customer.name,
+              done: groupOf(r.state) === 'resolved',
             })),
           }}
           onDecided={() => setVersion((v) => v + 1)}
+          onTasks={() => setVersion((v) => v + 1)}
           client={strategies}
         />
       )}
@@ -424,7 +431,7 @@ export function CampaignDetail({
                 key={askedInstallation ?? 'any'}
                 installations={detail.installations.map((r) => r.exposure)}
                 forInstallation={askedInstallation}
-                suggestedTitle={detail.targetRelease ? t('campaign.next.install').replace('{release}', detail.targetRelease.externalId) : ''}
+                suggestedTitle={suggestedTitle(askedInstallation)}
                 busy={busy}
                 onAdd={(input) => run(client.createTask(tenant.tenantId, c.id, input))}
               />
@@ -464,18 +471,20 @@ function OwnTargets({
   rows: Detail['installations'];
   candidates: Detail['targetCandidates'];
   busy: boolean;
-  onSave: (installationId: string, releaseId: string) => Promise<boolean>;
+  onSave: (installationIds: string[], releaseId: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
-  const [installation, setInstallation] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
   const [release, setRelease] = useState('');
   const own = rows.filter((r) => r.targetRelease);
   const { shown, more } = useShown(own, '');
+  const left = rows.filter((r) => !chosen.includes(r.exposure.installationId));
+  const names = new Map(rows.map((r) => [r.exposure.installationId, r.exposure.installationExternalId]));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!installation || !release) return;
-    void onSave(installation, release).then((ok) => {
-      if (ok) setInstallation('');
+    if (chosen.length === 0 || !release) return;
+    void onSave(chosen, release).then((ok) => {
+      if (ok) setChosen([]);
     });
   };
   if (own.length === 0 && candidates.length === 0) return null;
@@ -498,7 +507,7 @@ function OwnTargets({
                 className="button-quiet"
                 aria-label={`${t('campaign.sameTarget')}: ${r.exposure.installationExternalId}`}
                 disabled={busy}
-                onClick={() => void onSave(r.exposure.installationId, '')}
+                onClick={() => void onSave([r.exposure.installationId], '')}
               >
                 {t('campaign.sameTarget')}
               </button>
@@ -510,15 +519,36 @@ function OwnTargets({
       {candidates.length > 0 && (
         <form className="form-inline" onSubmit={submit}>
           <label className="field">
-            <span>{t('base.installation')}</span>
+            <span>{t('campaign.addInstallation')}</span>
             <PickOne
-              value={installation}
-              required
+              value=""
               all={t('issues.chooseInstallation')}
-              options={rows.map(({ exposure: r }) => ({ value: r.installationId, label: r.installationExternalId, hint: r.customer.name }))}
-              onChange={setInstallation}
+              options={left.map(({ exposure: r }) => ({ value: r.installationId, label: r.installationExternalId, hint: r.customer.name }))}
+              onChange={(id) => id && setChosen([...chosen, id])}
             />
           </label>
+          {left.length > 1 && (
+            <button type="button" className="button-quiet" onClick={() => setChosen(rows.map((r) => r.exposure.installationId))}>
+              {t('campaign.addAll').replace('{n}', String(rows.length))}
+            </button>
+          )}
+          {chosen.length > 0 && (
+            <ul className="chosen-list" aria-label={t('campaign.chosenInstallations')}>
+              {chosen.slice(0, 20).map((id) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="button-quiet"
+                    aria-label={t('campaign.removeChosen').replace('{name}', names.get(id) ?? '')}
+                    onClick={() => setChosen(chosen.filter((x) => x !== id))}
+                  >
+                    <span className="mono">{names.get(id)}</span> ×
+                  </button>
+                </li>
+              ))}
+              {chosen.length > 20 && <li className="hint">{t('campaign.chosenMore').replace('{n}', String(chosen.length - 20))}</li>}
+            </ul>
+          )}
           <label className="field field--select">
             <span>{t('campaign.itsTarget')}</span>
             <select value={release} onChange={(e) => setRelease(e.target.value)} required>
@@ -530,7 +560,7 @@ function OwnTargets({
               ))}
             </select>
           </label>
-          <button type="submit" className="button-secondary" disabled={busy || !installation || !release}>
+          <button type="submit" className="button-secondary" disabled={busy || chosen.length === 0 || !release}>
             {t('campaign.setItsTarget')}
           </button>
         </form>
@@ -540,17 +570,20 @@ function OwnTargets({
 }
 
 function TargetRelease({
+  subject,
   candidates,
   current,
   busy,
   onSave,
 }: {
+  subject: Detail['campaign']['subject']['kind'];
   candidates: Detail['targetCandidates'];
   current: Detail['targetRelease'];
   busy: boolean;
   onSave: (releaseId: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
+  const words = subjectWords(subject, t);
   const saved = current?.id ?? '';
   const [chosen, setChosen] = useState(saved);
   // The assessment behind a target can be withdrawn later; the current target stays visible until a person changes it.
@@ -561,7 +594,7 @@ function TargetRelease({
     void onSave(chosen);
   };
 
-  if (options.length === 0) return <p className="hint campaign-target">{t('campaign.targetEmpty')}</p>;
+  if (options.length === 0) return <p className="hint campaign-target">{words('campaign.targetEmpty')}</p>;
   return (
     <form className="form-inline campaign-target" onSubmit={submit}>
       <label className="field field--select">
@@ -578,7 +611,7 @@ function TargetRelease({
       <button type="submit" className="button-secondary" disabled={busy || chosen === saved}>
         {chosen === '' && saved !== '' ? t('campaign.targetClear') : t('campaign.targetSave')}
       </button>
-      <p className="hint form-inline__full">{t('campaign.targetHint')}</p>
+      <p className="hint form-inline__full">{words('campaign.targetHint')}</p>
     </form>
   );
 }

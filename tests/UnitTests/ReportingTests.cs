@@ -146,6 +146,27 @@ public class ReportingTests
             new(RemediationActions.CollectRuntimeEvidence, [RemediationReasons.EvidenceMissing], undecided, "installations", [], undecided),
         ], [], "test-v1", 1, DateTimeOffset.UnixEpoch);
 
+    /// <summary>A campaign can be about a known issue: its steps are explained too, and the number of the issue stays on this installation.</summary>
+    [Fact]
+    public void Advice_and_narrative_work_for_a_known_issue_and_never_send_its_number_out()
+    {
+        DataRecord issue = new("known_issue", "i", "BUG-7");
+        var advice = RemediationAdviceFeature.Context(Proposed(2, 1) with { Scope = [new("campaign", "c", "Fix the export"), new("product", "p", "Ledger"), issue] });
+        var report = ReportNarrativeFeature.Context(Brief(BriefAudiences.Technical, subject: BriefSubjects.CampaignReport) with { Scope = [new("campaign", "c", "Fix the export"), issue] });
+        foreach (var (feature, context) in new (IAiFeature, AiContext)[] { (Advice, advice), (Narrative, report) })
+        {
+            Assert.Empty(AiContextPolicy.Apply(feature, context, AiProviderLocation.Local).Omitted);
+            var outside = JsonSerializer.Serialize(AiContextPolicy.Apply(feature, context, AiProviderLocation.External).Context.Items.Select(i => i.Content));
+            Assert.Contains("not a security vulnerability", outside.Replace("not about a security", "not a security", StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.DoesNotContain("BUG-7", outside, StringComparison.Ordinal);
+            Assert.DoesNotContain("Fix the export", outside, StringComparison.Ordinal);
+        }
+
+        // What the report says about installations with the fault may be said in words.
+        Assert.NotNull(Narrative.Validate(Worded("2 installations are affected.", "See the counts for the state.", "counts"), report, out var problem));
+        Assert.Null(problem);
+    }
+
     [Fact]
     public void The_model_is_told_that_the_case_is_an_incident_and_gets_codes_in_words()
     {

@@ -701,7 +701,7 @@ const polish: Record<string, string> = {
     'Połączenie z serwerem poczty przerwało się podczas wysyłania. Nie wiadomo, czy wiadomość wyszła.',
   'At most {} webhooks per organisation.': 'Najwyżej {} webhooków w organizacji.',
   'A name of 1 to 100 characters.': 'Nazwa od 1 do 100 znaków.',
-  'One or more of: alerts, evidence_expiring, reports.': 'Jedna lub więcej z wartości: alerts, evidence_expiring, reports.',
+  'One or more of: alerts, evidence_expiring, reports, known_issues.': 'Jedna lub więcej z wartości: alerts, evidence_expiring, reports, known_issues.',
   'A webhook with this name exists.': 'Webhook o tej nazwie już istnieje.',
   "The host is no longer on this installation's list (Webhooks:AllowedHosts).": 'Tego hosta nie ma już na liście tej instalacji (Webhooks:AllowedHosts).',
   'Only a failed or skipped delivery can be sent again.': 'Ponowić można tylko nieudane albo pominięte doręczenie.',
@@ -894,7 +894,7 @@ const polish: Record<string, string> = {
   'One of in_scope, possibly_in_scope, insufficient_data, out_of_scope.': 'Jedno z: in_scope, possibly_in_scope, insufficient_data, out_of_scope.',
   'Only an Administrator or a Security Manager approves. Save a draft instead.': 'Zatwierdza tylko Administrator lub Menedżer bezpieczeństwa. Zapisz szkic.',
   'Only an approved issue has an impact. Approve it first.': 'Aftory liczy, kogo dotyczy, dopiero po zatwierdzeniu problemu.',
-  'A notice has one subject: a vulnerability or a known issue, not both.': 'Powiadomienie ma jeden temat: podatność albo znany problem, nie oba.',
+  'A notice has one subject: a vulnerability or a known issue, not both.': 'Komunikat ma jeden temat: podatność albo znany problem, nie oba.',
   'The stored comparison no longer matches its SHA-256 and is not handed out. The attempt is audited.':
     'Zapisane porównanie nie zgadza się już ze swoim SHA-256, więc nie zostanie wydane. Próba jest w dzienniku audytu.',
   'Not a cursor of this list.': 'To nie jest kursor z tej listy.',

@@ -37,7 +37,13 @@ public sealed record KnownIssueView(KnownIssue Issue, string ProductName, KnownI
     public bool ChangesWaiting => Issue.ApprovedRevision is { } approved && approved != Issue.Revision;
 }
 
-public sealed record RelatedIssue(Guid Id, string ExternalId, string Title, Guid ProductId, string ProductName, KnownIssueStatus Status);
+/// <summary><c>Own</c>: written in the newest revision of this issue, so it is changed here; the others are changed on the other issue. <c>Waiting</c>: only in a change nobody approved yet.</summary>
+public sealed record RelatedIssue(Guid Id, string ExternalId, string Title, Guid ProductId, string ProductName, KnownIssueStatus Status, bool Own, bool Waiting);
+
+/// <summary>Something about a known issue that a Security Manager has to approve: <c>issue</c> itself, <c>changes</c> to it, or <c>releases</c>, the decisions about them.</summary>
+public sealed record WaitingIssue(Guid IssueId, string IssueNumber, string Title, string ProductName, string What);
+
+public sealed record IssueCampaign(Guid Id, string Title);
 
 /// <param name="Issue">The issue itself.</param>
 /// <param name="Related">Related issues the reader may see, in both directions.</param>
@@ -137,17 +143,37 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
                             join r in db.KnownIssueRevisions.AsNoTracking() on new { Id = i.Id, Number = i.ApprovedRevision ?? i.Revision } equals new { Id = r.IssueId, r.Number }
                             where r.RelatedIssueIds.Contains(id)
                             select i.Id).ToListAsync(ct);
-        linked = [.. linked.Concat(issue.Counting.RelatedIssueIds).Distinct().Where(x => x != id)];
+        var own = issue.Latest.RelatedIssueIds;
+        var counting = linked.Concat(issue.Counting.RelatedIssueIds).ToHashSet();
+        linked = [.. counting.Concat(own).Distinct().Where(x => x != id)];
         var related = await (from i in db.KnownIssues.AsNoTracking()
                              where linked.Contains(i.Id)
                              join p in db.Products.AsNoTracking() on i.ProductId equals p.Id
                              join r in db.KnownIssueRevisions.AsNoTracking() on new { Id = i.Id, Number = i.ApprovedRevision ?? i.Revision } equals new { Id = r.IssueId, r.Number }
                              orderby i.ExternalId
-                             select new RelatedIssue(i.Id, i.ExternalId, r.Title, i.ProductId, p.Name, i.Status)).ToListAsync(ct);
+                             select new RelatedIssue(i.Id, i.ExternalId, r.Title, i.ProductId, p.Name, i.Status, own.Contains(i.Id), !counting.Contains(i.Id))).ToListAsync(ct);
         var references = await db.KnownIssueReferences.AsNoTracking().Where(r => r.IssueId == id && r.RemovedAt == null)
             .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct);
         return new(issue, related, linked.Count - related.Count, references);
     }
+
+    /// <summary>The running campaigns about these issues, by issue; there is at most one for each.</summary>
+    public async Task<IReadOnlyDictionary<Guid, IssueCampaign>> CampaignsAsync(IReadOnlyCollection<Guid> issueIds, CancellationToken ct) =>
+        (await db.Campaigns.AsNoTracking().Where(c => c.KnownIssueId != null && issueIds.Contains(c.KnownIssueId.Value) && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened))
+            .OrderByDescending(c => c.CreatedAt).Select(c => new { Issue = c.KnownIssueId!.Value, c.Id, c.Title }).ToListAsync(ct))
+        .GroupBy(c => c.Issue).ToDictionary(g => g.Key, g => new IssueCampaign(g.First().Id, g.First().Title));
+
+    /// <summary>What waits for a Security Manager, the oldest first (docs/114 §8: work that waits stands under "To do").</summary>
+    public async Task<IReadOnlyList<WaitingIssue>> WaitingAsync(int limit, CancellationToken ct) =>
+        [.. (await (from i in db.KnownIssues.AsNoTracking()
+                    where i.Status != KnownIssueStatus.Withdrawn
+                    join p in db.Products.AsNoTracking() on i.ProductId equals p.Id
+                    join r in db.KnownIssueRevisions.AsNoTracking() on new { Id = i.Id, Number = i.Revision } equals new { Id = r.IssueId, r.Number }
+                    let decisions = db.KnownIssueAssessments.Any(a => a.IssueId == i.Id && a.Status == AssessmentStatus.Draft)
+                    where i.ApprovedRevision == null || i.ApprovedRevision != i.Revision || decisions
+                    orderby i.UpdatedAt, i.Id
+                    select new { i.Id, i.ExternalId, r.Title, p.Name, i.ApprovedRevision, i.Revision }).Take(limit).ToListAsync(ct))
+            .Select(x => new WaitingIssue(x.Id, x.ExternalId, x.Title, x.Name, x.ApprovedRevision is null ? "issue" : x.ApprovedRevision != x.Revision ? "changes" : "releases"))];
 
     /// <summary>Every release of the issue's product, the newest first, with what was decided and what waits.</summary>
     public async Task<IReadOnlyList<IssueRelease>?> ReleasesAsync(Guid id, CancellationToken ct)
@@ -193,7 +219,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
     public async Task<Change<KnownIssue>> CreateAsync(Guid productId, string? externalId, KnownIssueContent content, Guid? actor, CancellationToken ct)
     {
         var errors = await ValidateAsync(content, null, ct);
-        var conditions = await ConditionsAsync(content, errors, ct);
+        var conditions = await ConditionsAsync(content, null, errors, ct);
         var number = externalId?.Trim();
         if (!KnownIssueRules.IsExternalId(number))
         {
@@ -257,15 +283,16 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
             return Change.Conflict<KnownIssue>("A withdrawn issue cannot be edited. Approve it again first.");
         }
 
+        var previous = await db.KnownIssueRevisions.AsNoTracking().Where(r => r.IssueId == id && r.Number == issue.Revision).Select(r => new { r.RelatedIssueIds, r.Conditions }).SingleAsync(ct);
         var errors = await ValidateAsync(content, id, ct);
-        var conditions = await ConditionsAsync(content, errors, ct);
+        var conditions = await ConditionsAsync(content, previous.Conditions, errors, ct);
         if (errors.Count > 0)
         {
             return Change.Invalid<KnownIssue>(errors);
         }
 
         // Relations with products this person does not see were not on their screen, so they stay.
-        var before = await db.KnownIssueRevisions.AsNoTracking().Where(r => r.IssueId == id && r.Number == issue.Revision).Select(r => r.RelatedIssueIds).SingleAsync(ct);
+        var before = previous.RelatedIssueIds;
         var seen = await db.KnownIssues.Where(i => before.Contains(i.Id)).Select(i => i.Id).ToListAsync(ct);
         var now = clock.UtcNow;
         issue.Revision++;
@@ -781,7 +808,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
     }
 
     /// <summary>The conditions with their components from the dictionary; a mistake goes to <paramref name="errors"/>.</summary>
-    private async Task<List<ComponentRange>> ConditionsAsync(KnownIssueContent c, Dictionary<string, string> errors, CancellationToken ct)
+    private async Task<List<ComponentRange>> ConditionsAsync(KnownIssueContent c, IReadOnlyList<ComponentRange>? stored, Dictionary<string, string> errors, CancellationToken ct)
     {
         var resolved = new List<ComponentRange>();
         if (c.Conditions is not { Count: > 0 } given)
@@ -796,7 +823,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         }
 
         var resolver = await ComponentRangeResolver.ReadAsync(db, ct);
-        resolved.AddRange(given.Select((g, i) => resolver.Resolve(g, $"conditions[{i}]", errors)).OfType<ComponentRange>());
+        resolved.AddRange(given.Select((g, i) => resolver.Resolve(g, $"conditions[{i}]", errors, stored)).OfType<ComponentRange>());
         return resolved;
     }
 

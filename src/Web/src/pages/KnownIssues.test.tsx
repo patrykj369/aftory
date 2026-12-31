@@ -168,10 +168,12 @@ describe('KnownIssues', () => {
           listKnownIssues: vi.fn(() =>
             Promise.resolve({
               items: [
-                { issue: issue(), counts },
-                { issue: issue({ id: 'k2', externalId: 'KI-8', status: 'draft', approvedRevision: null }), counts: null },
+                { issue: issue(), counts, campaign: { id: 'c9', title: 'Fix the export' } },
+                { issue: issue({ id: 'k2', externalId: 'KI-8', status: 'draft', approvedRevision: null }), counts: null, campaign: null },
+                { issue: issue({ id: 'k3', externalId: 'KI-9', status: 'withdrawn' }), counts: null, campaign: null },
+                { issue: issue({ id: 'k4', externalId: 'KI-10' }), counts: null, campaign: null },
               ],
-              total: 2,
+              total: 4,
               moreThanListed: false,
               nextCursor: null,
             }),
@@ -181,9 +183,16 @@ describe('KnownIssues', () => {
       />,
       '/known-issues',
     );
-    const [, first, second] = await screen.findAllByRole('row');
+    const [, first, second, third, fourth] = await screen.findAllByRole('row');
     expect(within(first as HTMLElement).getByText(/Export stops halfway/)).toBeTruthy();
     expect(within(second as HTMLElement).getByText('Counted after approval')).toBeTruthy();
+    expect(within(third as HTMLElement).getByText('Withdrawn, so not counted')).toBeTruthy();
+    expect(within(fourth as HTMLElement).getByText('Too many installations to count in this list')).toBeTruthy();
+    expect(
+      within(first as HTMLElement)
+        .getByRole('link', { name: 'Fix the export' })
+        .getAttribute('href'),
+    ).toBe('/campaigns/c9');
     expect(screen.getByRole('link', { name: 'Add a known issue' })).toBeTruthy();
   });
 });
@@ -208,9 +217,18 @@ describe('KnownIssuePage', () => {
     expect(api.getIssueImpact).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select release lab-5.0' }));
     fireEvent.change(screen.getByRole('textbox', { name: /How you know/ }), { target: { value: 'Test 41' } });
+    // The server wants at least 10 characters, so the button says so before the request does.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and approve with the issue' }).disabled).toBe(true);
+    fireEvent.change(screen.getByRole('textbox', { name: /How you know/ }), { target: { value: 'Test 41 failed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and approve with the issue' }));
     await waitFor(() =>
-      expect(api.assessIssueReleases).toHaveBeenCalledWith('t1', 'k1', [{ releaseId: 'r1', revision: 0, outcome: 'affected', reason: 'Test 41' }], true, 2),
+      expect(api.assessIssueReleases).toHaveBeenCalledWith(
+        't1',
+        'k1',
+        [{ releaseId: 'r1', revision: 0, outcome: 'affected', reason: 'Test 41 failed' }],
+        true,
+        2,
+      ),
     );
     expect(await screen.findByText('Decisions saved.')).toBeTruthy();
   });
@@ -220,6 +238,38 @@ describe('KnownIssuePage', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select release lab-5.0' }));
     expect(screen.getByRole('button', { name: 'Save as a draft' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Save and approve/ })).toBeNull();
+  });
+
+  it('offers nothing the server would refuse for a draft and a withdrawn issue', async () => {
+    const as = (status: KnownIssue['status']) => client({ getKnownIssue: vi.fn(() => Promise.resolve(detail({ status }))) });
+    open('operator', as('withdrawn'), 'releases');
+    expect(await screen.findByText(/lab-5\.0/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Select release/ })).toBeNull();
+    cleanup();
+    open('operator', as('draft'), 'customers');
+    expect(await screen.findByText('What customers say can be written down for an approved issue.')).toBeTruthy();
+    expect(screen.queryByText('Write down what a customer said')).toBeNull();
+  });
+
+  it('keeps the relations of a waiting change, and leaves those of the other issue there', async () => {
+    const link = (id: string, own: boolean, waiting: boolean) => ({
+      id,
+      externalId: id.toUpperCase(),
+      title: 'The same fault',
+      product: { id: 'p2', name: 'Lab Hub' },
+      status: 'approved' as const,
+      own,
+      waiting,
+    });
+    const reviseKnownIssue = vi.fn(() => Promise.resolve(issue()));
+    const linked = { ...detail({ changesWaiting: true }), waiting: issue().content, related: [link('hub-1', true, true), link('hub-2', false, false)] };
+    open('operator', client({ reviseKnownIssue, getKnownIssue: vi.fn(() => Promise.resolve(linked)) }), 'description');
+    expect(await screen.findByText(/Lab Hub, approved, waits for approval/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change the description' }));
+    expect(await screen.findByText('Linked on the other issue, so it is removed there: HUB-2')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove HUB-2' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save the changes' }));
+    await waitFor(() => expect(reviseKnownIssue).toHaveBeenCalledWith('t1', 'k1', 2, expect.objectContaining({ relatedIssueIds: ['hub-1'] })));
   });
 
   it('withdraws only with a reason, and shows why it was refused', async () => {
