@@ -64,12 +64,12 @@ Fakty są tylko do dopisywania. Nowy zastępuje poprzedni, historia zostaje.
 | `confirmed` | Z aktywnego źródła w jego zakresie i w okresie ważności |
 | `declared` | Wpisany ręcznie albo z importu, w okresie ważności |
 | `stale` | Po okresie ważności. Domyślnie 30 dni dla źródła i 365 dla danych ręcznych, do zmiany w ustawieniach |
-| `conflicting` | Dwa ważne fakty tej samej klasy z różnych źródeł podają różne wersje |
+| `conflicting` | Dwa ważne fakty tej samej klasy z różnych źródeł podają różne wersje. Wpis ręczny i import to jeden głos: liczy się późniejszy |
 | `unknown` | Brak faktu |
 
 Potwierdzony fakt ma pierwszeństwo przed podanym ręcznie, a rozbieżność widać na ekranie.
 
-**Źródła bez nowej telemetrii.** Istniejące SDK i kolektory się nie zmieniają. Autoryzowane źródło, na przykład CMDB albo skrypt producenta, wysyła fakty przez API swoim poświadczeniem. Aftory nie skanuje sieci klienta. Nie przyjmuje nazw hostów, adresów, haseł ani parametrów połączeń: jest tylko klucz ze słownika i wersja.
+**Źródła bez nowej telemetrii.** Istniejące SDK i kolektory się nie zmieniają. Autoryzowane źródło, na przykład CMDB albo skrypt producenta, wysyła fakty przez API swoim poświadczeniem. Aftory nie skanuje sieci klienta. Jest tylko klucz ze słownika i wersja. Wersja przyjmuje litery, cyfry, spacje i znaki `. _ + ~ ( ) -`, więc adresy, ścieżki i parametry połączeń są odrzucane. Filtr patrzy na znaki, nie na sens: samej nazwy komputera nie rozpozna.
 
 Fakt o środowisku nie jest dowodem działającego wydania. Nigdy nie zmienia stanu podatności, oceny floty ani zamknięcia kampanii.
 
@@ -95,7 +95,7 @@ Jedna rewizja na produkt, zapis z `If-Match`. Zapisują Administrator i Menedże
 | `reversible` | `yes`, `no`, `unknown` |
 | `note` | Co trzeba zrobić, do 2000 znaków |
 
-**Obowiązkowy przystanek** nie jest osobnym pojęciem. Ekran ma działanie „Wymagaj przejścia przez to wydanie”, które zapisuje zakazane przejścia omijające przystanek. Podobnie „Dopuść ze wszystkich wydań kanału” zapisuje jawne pary, które osoba widzi przed zapisem. Przy 50 wydaniach par jest najwyżej 2450.
+**Obowiązkowy przystanek** nie jest osobnym pojęciem. Ekran ma działanie „Wymagaj przejścia przez to wydanie”, które zapisuje zakazane przejścia omijające przystanek. Podobnie „Dopuść ze wszystkich wydań kanału” zapisuje jawne pary ze starszych wydań kanału do wskazanego, a osoba widzi je przed zapisem. Przy 50 wydaniach par jest najwyżej 2450.
 
 **Kanały, LTS i EOL** pochodzą z docs/42 i nie są tu powtarzane. Wydanie po końcu wsparcia może być przystankiem, ale ekran to oznacza. Nie może być celem bez świadomego wyboru osoby.
 
@@ -162,7 +162,7 @@ Osoba bez dostępu do produktu B widzi „zależność od produktu spoza Twojego
 
 ## 9. Plan dla klienta (PSCP-187)
 
-Plan to migawka jednego klienta i wydania docelowego: instalacje, ścieżki, kroki po kolei, prace przy środowisku, migracje schematu i ich odwracalność, braki, terminy z polityki, zdanie z §2, czas, rewizje i skrót SHA-256. Jest tylko do dopisywania. Gdy dane się zmienią, plan pokazuje „dane zmieniły się od utworzenia” i zostaje bez zmian; nowy plan to nowy wpis.
+Plan to migawka jednego klienta i wydania docelowego: instalacje, ścieżki, kroki po kolei, prace przy środowisku, migracje schematu i ich odwracalność, braki, koniec wsparcia wydań, zdanie z §2, czas, rewizje i skrót SHA-256. Jest tylko do dopisywania. Gdy dane się zmienią, plan pokazuje „dane zmieniły się od utworzenia” i zostaje bez zmian; nowy plan to nowy wpis.
 
 - **Eksport:** JSON, CSV, HTML i PDF, po polsku i angielsku. Zestawienie działań wszystkich klientów w CSV.
 - **Kampania:** plan można dołączyć do trwającej kampanii o podatności albo znanym problemie z tym samym produktem. Osoba wybiera kroki, z których powstają zwykłe zadania `update` i `contact`. Zrobione zadanie nie zmienia wyniku; zmienia go dowód.
@@ -174,7 +174,7 @@ Plan to migawka jednego klienta i wydania docelowego: instalacje, ścieżki, kro
 Bez nowych pozycji w menu.
 
 1. Strona produktu, zakładka **Wymagania i przejścia**: wymagania wydań, tabela przejść, historia rewizji.
-2. **Instalacje**, zakładka **Aktualizacje**: wybór produktu i wydania docelowego, sześć grup, przeszkody, symulacja.
+2. **Instalacje**, zakładka **Aktualizacje**: wybór produktu i wydania docelowego, sześć grup, przeszkody. Symulacja stoi przy polityce (punkt 1), bo sprawdza zmianę przed jej zapisem.
 3. Strona instalacji: **Środowisko** (fakty z klasą i źródłem) oraz ścieżka krok po kroku.
 4. Strona klienta: plany aktualizacji.
 

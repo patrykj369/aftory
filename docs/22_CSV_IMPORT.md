@@ -48,6 +48,8 @@ Format: `encoding`, `invalid_workbook`, `too_large`, `header_mismatch`, `too_man
 
 Odniesienia i stan rejestru: `unknown_reference`, `customer_archived`, `product_archived`, `immutable_changed`, `installation_decommissioned`, `decommissioned_in_aftory`, `future_timestamp`, `no_nodes_to_confirm`.
 
+Plik ze środowiskiem (docs/115 §4): `unknown_component` (klucza nie ma w słowniku), `version_or_absent` (podano obie wartości albo żadnej), `invalid_version` (niedozwolone znaki).
+
 Ekran tłumaczy każdy kod (EN i PL); nieznany kod pokazuje komunikat z serwera.
 
 ## Testy

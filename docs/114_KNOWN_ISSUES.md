@@ -112,7 +112,7 @@ Kampania ma dokładnie jeden temat: podatność albo znany problem. Zakres, zada
 - Do zakresu trafiają wszystkie instalacje produktu w użyciu, tak samo jak w kampanii o podatności. Wyjątkiem są te, w których potwierdzone dane mówią, że warunek problemu nie jest spełniony: są od razu wyłączone z podanym powodem i wracają same, gdy dane przestaną to mówić. Osoba może wyłączyć instalację z powodem, jak dziś.
 - Wydanie docelowe wymaga zatwierdzonej oceny `fixed` albo `not_affected` tego problemu.
 - Zamknięcie potwierdzone wymaga, żeby każda instalacja z zakresu miała aktualny dowód wydania bez błędu. Warunek uznany za niespełniony nie wystarcza: środowisko klienta może się zmienić, a błędne wydanie nadal działa. Taką instalację zamyka się wyjątkiem albo wyłączeniem z zakresu.
-- Tekst zamknięcia brzmi: „Na wszystkich instalacjach z zakresu działa wydanie z poprawką albo bez tego błędu”.
+- Ekran mówi wprost, kiedy wolno zamknąć: „gdy na każdej instalacji działa wydanie z poprawką lub bez tego błędu albo instalacja ma wyjątek”.
 - Powrót do wadliwego wydania, wygaśnięcie dowodu, nowy serwer i zmiana oceny otwierają kampanię ponownie. Robi to istniejący `CampaignClosure`.
 - Jedna trwająca kampania na produkt i problem.
 
@@ -123,14 +123,14 @@ Kampania ma dokładnie jeden temat: podatność albo znany problem. Zakres, zada
 **Oświadczenie** zapisuje, co powiedział klient o jednej instalacji: `occurrence_reported` (zgłosił błąd), `resolution_confirmed` (problem ustąpił), `still_occurs` (nadal występuje). Ma datę, źródło, notatkę i autora, i jest tylko do dopisywania.
 
 - Oświadczenie nie zmienia wyniku instalacji, oceny ani kampanii.
-- `still_occurs` na wydaniu ocenionym jako `fixed` trafia do „Do zrobienia” jako prośba o ponowny przegląd oceny. Decyduje człowiek.
-- Raport liczy je osobno: „Działa wydanie z poprawką: 18 z 20. Klient potwierdził rozwiązanie: 7 z 20”.
+- `still_occurs` na wydaniu ocenionym jako `fixed` trafia do „Do zrobienia” jako prośba o ponowny przegląd oceny. Pozostałe dwa rodzaje tego nie robią. Liczy się wydanie działające w chwili zapisu oświadczenia. Decyduje człowiek.
+- Raport kampanii liczy je osobno: „Działa wydanie bez błędu: 18 z 20. Klient potwierdził rozwiązanie: 7 z 20”. „Bez błędu” obejmuje wydania z poprawką i te, które błędu nigdy nie miały.
 
 ## 8. Komunikaty, alerty i widok klienta
 
 **Komunikat** korzysta z rewizji, akceptacji, odbiorców, dostaw i historii z docs/70. Szablon PL i EN zawiera: numer, objawy, wersje z błędem, obejście, wersję z poprawką, instalacje klienta. Nie używa słów „podatność” ani „bezpieczeństwo”. Domyślni odbiorcy to kontakty o roli `technical`; gdy ich nie ma, ekran to pokazuje i nie wybiera innych za osobę. Komunikat nie trafia do CSAF ani na listę publicznych biuletynów.
 
-**Alerty.** `SecurityAlert` wymaga biuletynu i podatności, więc nie obsłuży znanego problemu bez udawania. Upraszczamy: problem wpisuje człowiek, zatem nikt nie musi budzić się w nocy, żeby się o nim dowiedzieć. Praca, która czeka, pojawia się w „Do zrobienia” w Przeglądzie. Dochodzi temat webhooka `known_issues` ze zdarzeniami `known_issue.approved` i `known_issue.returned` (kampania otwarta ponownie), bez nazw i treści, jak w [docs/55](55_WEBHOOKS.md). Dyżury i eskalacja zostają dla alertów bezpieczeństwa.
+**Alerty.** `SecurityAlert` wymaga biuletynu i podatności, więc nie obsłuży znanego problemu bez udawania. Upraszczamy: problem wpisuje człowiek, zatem nikt nie musi budzić się w nocy, żeby się o nim dowiedzieć. Praca, która czeka, pojawia się w „Do zrobienia” w Przeglądzie: nowy problem, zmiana opisu i oceny wydań do zatwierdzenia oraz oceny do ponownego przeglądu. Dochodzi temat webhooka `known_issues` ze zdarzeniami `known_issue.approved` i `known_issue.returned` (kampania otwarta ponownie), bez nazw i treści, jak w [docs/55](55_WEBHOOKS.md). Dyżury i eskalacja zostają dla alertów bezpieczeństwa.
 
 **Widok klienta** pokazuje problem dopiero po wysłanym komunikacie, w brzmieniu zatwierdzonej i wysłanej wersji, z wynikiem dla instalacji tego klienta. Nigdy nie pokazuje wpływu biznesowego, odnośników, notatek ani liczby innych klientów. Migawka ma na to osobną listę `knownIssues`; starszy portal ją pomija. Komunikat o znanym problemie zaczyna zawsze człowiek. Nie układa go AI i nie ma on publicznego odpowiednika.
 
@@ -140,7 +140,7 @@ Bez nowej pozycji w menu, bo grupa „Reaguj” ma ich już siedem. „Znane pro
 
 1. **Lista:** numer, tytuł, kategoria, ważność, cztery liczby instalacji, kampania. Filtry po produkcie, kategorii i ważności.
 2. **Szczegół:** opis i obejście, wydania z ocenami, wynik dla klientów i instalacji, kampania, komunikat, odnośniki, historia.
-3. **Dodawanie krok po kroku** ([docs/63](63_DESIGN_SYSTEM_UI.md) §16): produkt i opis, wydania z błędem, wydania z poprawką.
+3. **Dodawanie krok po kroku** ([docs/63](63_DESIGN_SYSTEM_UI.md) §16): opis z produktem, wydania (z błędem, z poprawką, bez błędu), zatwierdzenie. Każdy krok jest zapisany, a adres pozwala wrócić.
 4. Strona wydania i strona instalacji dostają listę znanych problemów.
 
 Obowiązują wspólne zasady: PL i EN, jasny i ciemny motyw, klawiatura, WCAG 2.2 AA, wpis we wbudowanej instrukcji. Krytyczny czerwony zostaje dla podatności i dla `data_integrity` o ważności `critical`.
@@ -168,7 +168,8 @@ Pytanie o wpływ szkicu albo problemu wycofanego kończy się odpowiedzią 409 `
 - Osoba ograniczona do produktów widzi, że istnieje problem powiązany w produkcie spoza jej zakresu, tylko jako „1 powiązany problem poza Twoimi produktami”.
 - Opisy to tekst bez HTML. Odnośniki tylko `https`, otwierane z `rel="noopener noreferrer"`.
 - Rewizje, oceny i oświadczenia są tylko do dopisywania, z blokadą w bazie.
-- AI nie bierze udziału. Szkic komunikatu przez istniejącą bramę ([docs/71](71_AI_GATEWAY.md)) to osobna decyzja na później.
+- AI nie ocenia wydań, nie wyznacza zakresu i nie układa komunikatu. Kampania o znanym problemie korzysta z tych samych opcjonalnych, domyślnie wyłączonych podsumowań co kampania o podatności ([docs/76](76_AI_REPORTING.md)). Numer problemu nie wychodzi wtedy poza Aftory: model widzi zastępczy identyfikator, a nazwę wstawia Aftory.
+- Paczka dowodów i materiały CRA nie obejmują znanych problemów.
 
 ## 12. Miary odbioru obszaru
 
@@ -190,10 +191,12 @@ Przyjmowanie zgłoszeń od klientów, kolejki i SLA wsparcia, planowanie sprint�
 | §4.2, zakres „od–do” | Podpowiedź z kolejności rejestracji | Zaznaczanie znalezionych i zaznaczanie wydań z biblioteką z §4.1. Kolejność rejestracji nie mówi nic o gałęziach |
 | Limit | Brak | Wpływ liczy najwyżej 2000 instalacji produktu i mówi, gdy jest ich więcej |
 | §4.3, serwer i cała instalacja | Fakt serwera przed faktem instalacji | Tak samo, z jednym wyjątkiem. Gdy każdy serwer ma własny fakt, a potwierdzony fakt o całej instalacji wskazuje wersję z błędem, warunek zostaje nierozstrzygnięty. Sprzeczne dane nie wyłączają instalacji z zakresu |
+| §10, lista na stronie instalacji | Także problemy, które jej nie dotyczą, z przyczyną. Inaczej nie widać różnicy między „sprawdzono” a „nikt nie patrzył”. Ekran pokazuje je zwinięte |
+| §3, zmiana opisu | Powiązania z problemami są częścią wersji. Dopóki zmiana czeka, ekran pokazuje osobno te obowiązujące i te do zatwierdzenia |
 | §6, powrót do zakresu | Po nowych danych | Także po samym upływie czasu. Okresowy przegląd i próba zamknięcia kampanii najpierw sprawdzają, czy dane, które wyłączyły instalację, są jeszcze ważne |
 | §10, zatwierdzenie szkicu razem z wydaniami | `approve: true` | Szkic wymaga jeszcze `issueRevision`, czyli wersji opisu, którą osoba czytała. Inna wersja kończy się odpowiedzią 412 |
-| §8, tekst powiadomienia | Zatwierdzona wersja | Po zatwierdzeniu nowego opisu problemu starszy tekst nie przejdzie zatwierdzenia ani wysyłki, dopóki ktoś go nie sprawdzi i nie zapisze |
+| §8, tekst komunikatu | Zatwierdzona wersja | Po zatwierdzeniu nowego opisu problemu starszy tekst nie przejdzie zatwierdzenia ani wysyłki, dopóki ktoś go nie sprawdzi i nie zapisze |
 
 ## 15. Cofnięcie migracji
 
-Migracje tego obszaru dodają tabele i kolumny, a istniejących wierszy nie zmieniają. Cofnięcie do wydania sprzed zmiany działa, dopóki organizacja nie ma kampanii ani powiadomień o znanych problemach. Gdy je ma, cofnięcie zatrzymuje się z komunikatem i niczego nie usuwa. Wtedy zostaje przywrócenie kopii zapasowej (docs/48).
+Migracje tego obszaru dodają tabele i kolumny, a istniejących wierszy nie zmieniają. Cofnięcie do wydania sprzed zmiany działa, dopóki organizacja nie ma kampanii ani komunikatów o znanych problemach. Gdy je ma, cofnięcie zatrzymuje się z komunikatem i niczego nie usuwa. Wtedy zostaje przywrócenie kopii zapasowej (docs/48).

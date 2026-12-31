@@ -35,9 +35,11 @@ Przejmujemy z planera sprawdzone wzory: skrót danych wejściowych, zatwierdzeni
 | Możliwość poprawki w gałęzi | Podaje osoba: `possible`, `not_possible`, `unknown`, z uzasadnieniem | `unknown` blokuje rekomendację |
 | Nakład | Szacunki osoby jako przedział godzin (§5) | Koszt nieznany, bez rekomendacji według kosztu |
 | Moce zespołu | Godziny na tydzień: programowanie, testy, wdrożenia, serwis | Czas nieznany |
-| Termin | Termin kampanii, terminy reakcji ([docs/102](102_RESPONSE_TIMES.md)) albo termin podany przez osobę | Bez oceny terminu |
+| Termin | Termin kampanii albo podany przez osobę. Można też porównać bez terminu. Terminy reakcji ([docs/102](102_RESPONSE_TIMES.md)) działają przez termin kampanii | Bez oceny terminu |
 
 **Gałąź to kanał z polityki cyklu życia.** Nie dodajemy drugiego pojęcia. Producent, który potrzebuje gałęzi 4.x i 5.x osobno, zakłada osobne kanały. PSCP-189 sprawdził to na trzech układach: jeden kanał, najnowszy i LTS, kilka wspieranych linii. Trzy testy jednostkowe trzymają te układy. Bez polityki cyklu życia nie ma gałęzi, więc odpowiedź to 409 `no_branches`, a ekran prowadzi do kanałów produktu.
+
+**Najnowsza gałąź** to wspierany kanał domyślny z polityki (nigdy LTS, dopóki jest inny), a gdy go nie ma, wspierany kanał z najpóźniej zarejestrowanym wydaniem. Sama data nie wystarcza: świeży backport w starej linii nie robi z niej najnowszej. **Gałąź LTS** to kanał, który ma „LTS” w nazwie. Obie osoba może zmienić na ekranie, a LTS także odznaczyć.
 
 ## 4. Strategia
 
@@ -56,7 +58,7 @@ Szablon, którego nie da się zbudować, bo nie ma kanału LTS, nie powstaje i e
 
 ## 5. Nakład
 
-Każdy szacunek to przedział `od–do` godzin, źródło („zespół, 2027-02-03”, „poprzedni backport”) i data. Jedna liczba to przedział o równych końcach. Puste pole to „nieznany”, a nie zero. Zero trzeba wpisać.
+Każdy szacunek to przedział `od–do` godzin i źródło („zespół”, „poprzedni backport”). Data jest opcjonalna w API; ekran o nią nie pyta, a za datę wystarcza czas zapisu porównania. Jedna liczba to przedział o równych końcach. Puste pole to „nieznany”, a nie zero. Zero trzeba wpisać.
 
 | Pozycja | Liczona |
 |---|---|
@@ -103,7 +105,7 @@ Względy: liczba pokrytych instalacji, liczba pokrytych instalacji produkcyjnych
 
 Próg 20% jest ustawieniem porównania i jest widoczny przy wyniku. Uzasadnienie składa się z gotowych zdań z liczbami i listy założeń. `trade_off` będzie częstym wynikiem i to jest uczciwa odpowiedź.
 
-Krytyczność podatności lub błędu i terminy nie zmieniają kolejności same. Są pokazane obok i decydują o ostrzeżeniu, gdy wybrana strategia nie dotrzymuje terminu albo zostawia instalacje produkcyjne.
+Krytyczność podatności lub błędu i terminy nie zmieniają kolejności. Krytyczność stoi na stronie tematu, a stosunek do terminu i liczba pominiętych instalacji produkcyjnych w tabeli wyniku.
 
 ## 8. Zatwierdzenie i dalsza praca
 
@@ -163,6 +165,8 @@ Automatyczny wybór strategii, tworzenie backportów i gałęzi w repozytorium, 
 | §8, cel na instalację | Decyzja ustawia cel tylko na wydaniach już zarejestrowanych i czyści cele poprzedniej decyzji. Planowane wydanie dostaje zadanie, a cel ustawia się po jego rejestracji |
 | §8, zadania | Tylko dla instalacji, które były w porównaniu i do których strategia dociera |
 | §5, źródło | Ekran ma jedno pole „Skąd są te godziny” dla całego porównania. API przyjmuje osobne źródło każdego szacunku |
+| §8, instalacje spoza kampanii | Odpowiedź na decyzję mówi, ile instalacji dostało cel, ile czeka na rejestrację planowanego wydania i ile strategia obejmuje, choć nie ma ich w kampanii. Tych ostatnich Aftory nie dopisuje samo. Wyłączona z zakresu instalacja nie zachowuje celu po starej decyzji |
+| §8, nazwa zadania | Zadanie wymienia własny cel instalacji, jeśli go ma, a nie wydanie docelowe kampanii |
 | §9, wejście przed kampanią | Osobna strona `/patch-strategies` otwierana z podatności i znanego problemu. Bez pozycji w menu |
 | §8, cele ustawione ręcznie | Nowa decyzja ustawia cele całej kampanii od nowa, więc zastępuje też cele wpisane wcześniej ręcznie. Po decyzji można je znowu zmienić |
 | §8, zadanie a planowane wydanie | Gdy droga prowadzi do planowanego wydania, zadanie wymienia jego nazwę. Nie używa wydania docelowego całej kampanii, bo strategia prowadzi gdzie indziej |

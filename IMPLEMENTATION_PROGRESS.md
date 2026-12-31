@@ -66,6 +66,31 @@ Dwa przeglądy tylko do odczytu: bezpieczeństwo z izolacją i poprawność regu
 
 Pomiar NFR-13 wykazał jeszcze jedno: porównanie strategii trwało 6,7 s (p95). Po poprawce 1,7 s, przy limicie 2 s (docs/115 §12).
 
+## Drugi audyt (2026-12-31, na prośbę właściciela)
+
+Pierwszy audyt pytał głównie o bezpieczeństwo i reguły. Drugi porównał wszystkie trzy obszary z ich opisem krok po kroku: serwer, ekrany, eksporty, dokumentację. Znalazł około 50 rzeczy. Dostępu między organizacjami ani znanych problemów w VEX, CSAF, CRA i alertach nie znalazł. Najważniejsze, poprawione i pokryte testami:
+
+| Ustalenie | Poprawka |
+|---|---|
+| Komunikat podawał klientowi wydanie docelowe kampanii, choć jego instalacja miała własne | Każda instalacja ma w tekście swoje wydanie |
+| Po backporcie Aftory brało starszy kanał za najnowszy i nie umiało nic zarekomendować | Najnowszy jest kanał domyślny, osoba może wskazać inny; to samo z LTS |
+| Nietypowo zapisana wersja składnika mogła wyłączyć klienta z zakresu | Zapis, którego nie da się porównać, daje „nie wiadomo” |
+| Gotowe polecenie do wysyłania danych o środowisku, pokazane na stronie źródła, było odrzucane, bo nie miało czasu obserwacji | Polecenie ma czas i wyjaśnienie, co wpisać |
+| Podsumowania AI nie działały dla kampanii o znanym problemie | Działają, a numer problemu nie wychodzi poza Aftory |
+| Decyzja o strategii zostawiała stary cel na instalacji wyłączonej z zakresu i nie mówiła, co zrobiła | Cele są czyszczone, odpowiedź i ekran podają liczby |
+| Zespół bez pracy w danej strategii blokował policzenie czasu | Zero godzin nie wymaga mocy |
+| Nie dało się porównać strategii bez terminu kampanii ani bez kanału LTS | Oba wybory są na ekranie i w API |
+| Eksport porównania nie zawierał tego, co wpisali ludzie, ani powodów braku strategii | Pełna zawartość, nazwy jak na ekranie |
+| Czekająca zmiana opisu ukrywała nowe powiązania, a zmiana opisu gubiła warunek na usuniętym składniku | Obie wersje są widoczne, warunek zostaje |
+| Problemy i oceny czekające na zatwierdzenie nie trafiały do „Do zrobienia” | Trafiają, z podziałem na problem, zmianę i wydania |
+| W kampanii o znanym problemie zostawały słowa „podatna” i „podatność” | Słowa zależą od tematu kampanii |
+| Znany problem mógł stać w Przeglądzie nad podatnością | Podatności są zawsze wyżej |
+| Lista aktualizacji nie mówiła, dlaczego nie ma drogi | Podaje powód: nieopisane albo zabronione |
+
+Dokumentacja (docs/114–116, docs/22, kontrakt) mówi teraz to, co robi kod.
+
+Świadomie zostaje: powody, dla których typowa strategia nie powstała, znikają po dopisaniu własnej strategii; oświadczenie klienta zapisane z datą wsteczną patrzy na wydanie działające w chwili zapisu; „Dopuść ze wszystkich wydań kanału” nie wymienia pominiętych, nowszych wydań.
+
 ## Wyniki testów
 
 | Co | Wynik |
