@@ -1170,6 +1170,7 @@ button:disabled {
   border-top-right-radius: var(--radius-s);
 }
 .table tbody th {
+  vertical-align: middle;
   font-size: var(--text-md);
   color: var(--text);
   padding: 10px 12px;
@@ -1183,6 +1184,10 @@ button:disabled {
 .table tbody tr:hover td {
   background: var(--row-hover);
 }
+.table tbody th .observation__sub {
+  font-weight: 400;
+}
+.table tbody tr:last-child th,
 .table tr:last-child td {
   border-bottom: 0;
 }
@@ -5362,6 +5367,7 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
   display: grid;
   gap: 4px;
 }
+.table.strategy-table tbody th,
 .strategy-table td,
 .strategy-table thead th {
   vertical-align: top;

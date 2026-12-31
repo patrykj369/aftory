@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { type FormEvent } from 'react';
+import type { EnvironmentComponent } from '../../api/environment';
+import type { ReleaseName } from '../../api/knownIssues';
 import type { PatchBranch, PatchComparisonDocument } from '../../api/patchStrategies';
+import type { UpgradePolicy } from '../../api/upgrades';
 import { useI18n } from '../../i18n/I18nProvider';
+import { NeedsFields, needDrafts } from '../NeedsFields';
 import { branchHours, costHours, emptyBranch, teams, type BranchDraft, type Draft, type Hours, type OwnStrategy } from './request';
+
+/** What is written down about releases and environments: the start for a release that does not exist yet. */
+export interface Rules {
+  policy: UpgradePolicy;
+  components: EnvironmentComponent[];
+}
 
 const maxOwn = 4;
 const fixes: BranchDraft['fix'][] = ['unknown', 'possible', 'not_possible'];
@@ -36,6 +46,7 @@ function HoursField({ label, value, onChange }: { label: string; value: Hours; o
 /** What the team knows about each channel and the work, and which strategies to compare. Every answer may stay empty: the result then says what is missing. */
 export function StrategyForm({
   document: d,
+  rules,
   draft,
   busy,
   onChange,
@@ -43,6 +54,7 @@ export function StrategyForm({
 }: {
   /** The last answer: it knows the channels, their installations and the release that would carry the fix. */
   document: PatchComparisonDocument;
+  rules: Rules | null;
   draft: Draft;
   busy: boolean;
   onChange: (draft: Draft) => void;
@@ -66,7 +78,7 @@ export function StrategyForm({
       <h3>{t('strategy.branches')}</h3>
       <p className="hint">{t('strategy.branchesLead')}</p>
       {d.branches.map((b) => (
-        <BranchFields key={b.name} branch={b} draft={of(b.name)} onChange={(next) => setBranch(b.name, next)} />
+        <BranchFields key={b.name} branch={b} branches={d.branches} rules={rules} draft={of(b.name)} onChange={(next) => setBranch(b.name, next)} />
       ))}
 
       <h3>{t('strategy.costs')}</h3>
@@ -180,7 +192,7 @@ export function StrategyForm({
         <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} />
       </label>
       <div className="actions-row">
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="button-primary" disabled={busy}>
           {t('strategy.compare')}
         </button>
         <span className="hint">{tn('strategy.scopeShort', d.scope.installations)}</span>
@@ -189,7 +201,19 @@ export function StrategyForm({
   );
 }
 
-function BranchFields({ branch: b, draft, onChange }: { branch: PatchBranch; draft: BranchDraft; onChange: (next: Partial<BranchDraft>) => void }) {
+function BranchFields({
+  branch: b,
+  branches,
+  rules,
+  draft,
+  onChange,
+}: {
+  branch: PatchBranch;
+  branches: PatchBranch[];
+  rules: Rules | null;
+  draft: BranchDraft;
+  onChange: (next: Partial<BranchDraft>) => void;
+}) {
   const { t, tn, formatDate } = useI18n();
   // A registered release that has the fix needs no work, so there is nothing to estimate.
   const ready = b.target !== null && !b.target.planned;
@@ -237,6 +261,9 @@ function BranchFields({ branch: b, draft, onChange }: { branch: PatchBranch; dra
               </label>
             )}
           </div>
+          {draft.fix !== 'not_possible' && b.target?.basedOn && rules && (
+            <PlannedRules based={b.target.basedOn} branches={branches} rules={rules} draft={draft} onChange={onChange} />
+          )}
           {draft.fix !== 'not_possible' && (
             <div className="form-row form-row--even">
               {branchHours.map((k) => (
@@ -324,5 +351,74 @@ function OwnFields({
         </button>
       </div>
     </fieldset>
+  );
+}
+
+/** A release that does not exist yet takes over the requirements and the transitions of the one it is based on. A person may say otherwise (docs/116 §4). */
+function PlannedRules({
+  based,
+  branches,
+  rules,
+  draft,
+  onChange,
+}: {
+  based: ReleaseName;
+  branches: PatchBranch[];
+  rules: Rules;
+  draft: BranchDraft;
+  onChange: (next: Partial<BranchDraft>) => void;
+}) {
+  const { t } = useI18n();
+  const { needs, updatesFrom } = draft;
+  const releases = branches.flatMap((b) => b.releases);
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={needs !== null}
+          onChange={(e) => {
+            const like = rules.policy.releases.find((r) => r.releaseId === based.id);
+            onChange({ needs: e.target.checked ? { list: needDrafts(like?.needs ?? []), complete: like?.complete ?? false } : null });
+          }}
+        />
+        <span>{t('strategy.ownNeeds').replace('{version}', based.versionLabel)}</span>
+      </label>
+      {needs && (
+        <>
+          <NeedsFields components={rules.components} needs={needs.list} onChange={(list) => onChange({ needs: { ...needs, list } })} />
+          <label className="check">
+            <input type="checkbox" checked={needs.complete} onChange={(e) => onChange({ needs: { ...needs, complete: e.target.checked } })} />
+            <span>{t(needs.list.length === 0 ? 'upgradePolicy.completeEmpty' : 'upgradePolicy.completeCheck')}</span>
+          </label>
+        </>
+      )}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={updatesFrom !== null}
+          onChange={(e) => {
+            const known = rules.policy.transitions.filter((x) => x.toReleaseId === based.id && x.rule === 'allowed').map((x) => x.fromReleaseId);
+            onChange({ updatesFrom: e.target.checked ? [...new Set([based.id, ...known])] : null });
+          }}
+        />
+        <span>{t('strategy.ownUpdates')}</span>
+      </label>
+      {updatesFrom && (
+        <fieldset className="roles">
+          <legend>{t('strategy.updatesFrom')}</legend>
+          {releases.map((r) => (
+            <label key={r.id} className="check">
+              <input
+                type="checkbox"
+                checked={updatesFrom.includes(r.id)}
+                onChange={(e) => onChange({ updatesFrom: e.target.checked ? [...updatesFrom, r.id] : updatesFrom.filter((x) => x !== r.id) })}
+              />
+              <span className="mono">{r.versionLabel}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { everyPage, largestPage } from '../api/everyPage';
 import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
-import { FilterSelect } from '../components/ListTools';
+import { Pick as PickOne } from '../components/PickField';
 import { PatchStrategies, type PatchStrategiesClient } from '../components/strategies/PatchStrategies';
 import { SubjectLink } from '../components/SubjectField';
 import { useLoaded } from '../components/useLoaded';
@@ -51,15 +51,15 @@ export function PatchStrategiesPage({
         </p>
       )}
       {subject?.kind === 'vulnerability' && products.kind === 'ready' && (
-        <div className="list-tools">
-          <FilterSelect
-            label={t('base.product')}
+        <label className="field field--narrow">
+          <span>{t('base.product')}</span>
+          <PickOne
             all={t('readiness.chooseProduct')}
             value={filters.productId ?? ''}
             options={products.value.map((p) => ({ value: p.id, label: p.name, hint: p.externalId }))}
             onChange={(productId) => setFilters({ productId, comparison: '' })}
           />
-        </div>
+        </label>
       )}
       {subject && filters.productId && (
         <PatchStrategies key={filters.productId} tenant={tenant} productId={filters.productId} subject={subject} client={client} />

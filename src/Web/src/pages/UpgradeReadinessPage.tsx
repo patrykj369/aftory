@@ -5,7 +5,7 @@ import type { Membership } from '../api/identity';
 import * as productsApi from '../api/products';
 import * as upgradesApi from '../api/upgrades';
 import { upgradeOutcomes, type InstallationUpgrade, type UpgradeObstacle, type UpgradeOutcome, type UpgradeReadiness } from '../api/upgrades';
-import { FilterSelect } from '../components/ListTools';
+import { Pick as PickOne } from '../components/PickField';
 import { TargetRelease } from '../components/TargetRelease';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { obstacleText, OutcomeTag, outcomeCount, UpgradeStatement } from '../components/UpgradeParts';
@@ -72,13 +72,15 @@ export function UpgradeReadinessPage({ tenant, client = defaultClient }: { tenan
         {products.kind === 'ready' && products.value.length === 0 && <p className="hint">{t('products.empty')}</p>}
         {products.kind === 'ready' && products.value.length > 0 && (
           <div className="form-inline">
-            <FilterSelect
-              label={t('base.product')}
-              all={t('readiness.chooseProduct')}
-              value={productId}
-              options={products.value.map((p) => ({ value: p.id, label: p.name, hint: p.externalId }))}
-              onChange={(product) => setFilters({ product, target: '', group: '', unsupported: '' })}
-            />
+            <label className="field">
+              <span>{t('base.product')}</span>
+              <PickOne
+                value={productId}
+                all={t('readiness.chooseProduct')}
+                options={products.value.map((p) => ({ value: p.id, label: p.name, hint: p.externalId }))}
+                onChange={(product) => setFilters({ product, target: '', group: '', unsupported: '' })}
+              />
+            </label>
             {productId && releases.kind === 'ready' && releases.value.length > 0 && (
               <TargetRelease
                 releases={releases.value}

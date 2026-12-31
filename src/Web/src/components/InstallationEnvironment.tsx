@@ -256,7 +256,7 @@ function EnterFact({
         </p>
       )}
       <div className="actions-row">
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="button-primary" disabled={busy}>
           {t('env.enter')}
         </button>
       </div>

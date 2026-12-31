@@ -195,7 +195,7 @@ function NewPlan({
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy || !choice.target || (refused && !choice.allowUnsupported)}>
+      <button type="submit" className="button-primary" disabled={busy || !choice.target || (refused && !choice.allowUnsupported)}>
         {t('plans.create')}
       </button>
     </form>

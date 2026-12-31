@@ -360,7 +360,7 @@ function Impact({ tenant, issue, client }: { tenant: Membership; issue: KnownIss
                 <th scope="col">{t('base.installation')}</th>
                 <th scope="col">{t('issues.result')}</th>
                 <th scope="col">{t('issues.versions')}</th>
-                <th scope="col">{t('issues.validUntil')}</th>
+                <th scope="col">{t('issues.evidence')}</th>
               </tr>
             </thead>
             <tbody>
@@ -386,7 +386,12 @@ function Impact({ tenant, issue, client }: { tenant: Membership; issue: KnownIss
                           </Link>
                         ))}
                   </td>
-                  <td data-label={t('issues.validUntil')}>{i.validUntil ? <time dateTime={i.validUntil}>{formatDate(new Date(i.validUntil))}</time> : '—'}</td>
+                  <td data-label={t('issues.evidence')}>
+                    {i.observedAt ? <time dateTime={i.observedAt}>{formatDate(new Date(i.observedAt))}</time> : '—'}
+                    {i.validUntil && (
+                      <span className="hint observation__sub">{t('issues.validUntil').replace('{date}', formatDate(new Date(i.validUntil)))}</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

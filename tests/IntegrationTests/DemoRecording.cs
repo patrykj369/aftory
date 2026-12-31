@@ -944,6 +944,9 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             T("Two invoices were short by one line this month.", "W tym miesiącu w dwóch fakturach zabrakło jednej pozycji."));
         await SaidAsync(import, "alder-prod", "resolution_confirmed", T("Answer to ticket HD-1183", "Odpowiedź w zgłoszeniu HD-1183"),
             T("Imported the same invoice again after the update: complete.", "Ta sama faktura zaimportowana ponownie po aktualizacji: kompletna."));
+        // The campaigns a decision starts are named after the issue.
+        T("HD-1207: The customer list opens slowly", "HD-1207: Lista klientów otwiera się powoli");
+        T("HG-88: Messages with an empty subject are not forwarded", "HG-88: Wiadomości bez tematu nie są przekazywane");
         await SaidAsync(_forwarding, "brennik-gw", "occurrence_reported", T("E-mail from the integration team", "E-mail od zespołu integracji"), null);
         await Post(_security, "campaigns", new
         {
@@ -963,7 +966,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     /// </summary>
     private async Task NextLineAsync()
     {
-        At(-2.5);
+        await BeatsAsync(-2.5);
         await Put(_admin, "environment-components", new
         {
             components = new[]
@@ -989,9 +992,12 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             await Post(_operator, $"installations/{_installations[$"{customer}-prod"]}/links", new { usesInstallationId = _installations[$"{customer}-gw"] });
         }
 
+        await Post(_operator, $"installations/{_installations["alder-test"]}/links", new { usesInstallationId = _installations["alder-gw"] });
+        await Post(_operator, $"installations/{_installations["hestmark-staging"]}/links", new { usesInstallationId = _installations["hestmark-gw"] });
+
         await Post(_operator, $"installations/{_installations["keldor-gw"]}/links", new { usesInstallationId = _installations["keldor-sync"] });
 
-        At(-2);
+        await BeatsAsync(-2);
         await ReleaseAsync(NetRelease("desk", "4.3.0", "Halvorn.Desk", ("Newtonsoft.Json", "13.0.3"), ("Microsoft.Data.SqlClient", "5.2.2"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
         await PolicyAsync("desk", 2, [("stable", "4.2.1", [("4.1.0", 8), ("4.2.0", 68), ("4.2.1", null)]), ("next", "4.3.0", [("4.3.0", null)])], -1);
         object Needs(string release, string component, string from, params string[] gateway) => new
@@ -1024,7 +1030,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         var first = await StrategyAsync("desk", _slowList, "stable", "newest_only", T("4.3.0 is ready, so everybody moves there.", "4.3.0 jest gotowe, więc wszyscy przechodzą na nie."));
 
         // Half a day later it turns out that 4.3.0 does not work with every Gateway, and the decision is made again.
-        At(-1.5);
+        await BeatsAsync(-1.5);
         await DeskNeedsAsync(1, "gateway-1.6.0", "gateway-1.6.1");
         await Post(_operator, $"customers/{_customers["brennik"]}/upgrade-plans", new { targetReleaseId = _releases["desk-4.3.0"].Id });
         await StrategyAsync("desk", _slowList, "stable", "newest_and_lts",
@@ -1060,6 +1066,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             productId = _products[product],
             knownIssueId = issue,
             ltsBranch = older,
+            undecidedLimitPercent = 60,
             branches,
             costs = new { rolloutDirect = Hours(2, 3), rolloutViaIntermediate = Hours(4, 6), rolloutWithEnvironment = Hours(16, 30), customerService = Hours(1, 2) },
             capacity = new { development = 60, testing = 30, rollout = 40, service = 20 },
@@ -1261,6 +1268,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             }
 
             await KeepAsync($"installations?customerId={c}&includeDecommissioned=true");
+            await KeepAsync($"installations?customerId={c}");
             await KeepAsync($"customer-scans?customerId={c}");
         }
 

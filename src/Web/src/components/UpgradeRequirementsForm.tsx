@@ -4,30 +4,15 @@ import type { EnvironmentComponent } from '../api/environment';
 import { everyPage, largestPage } from '../api/everyPage';
 import type { Membership } from '../api/identity';
 import type * as productsApi from '../api/products';
-import type { UpgradePolicyNeed, UpgradeProductNeed, UpgradeRequirements } from '../api/upgrades';
+import type { UpgradeProductNeed, UpgradeRequirements } from '../api/upgrades';
 import { useI18n } from '../i18n/I18nProvider';
-import { Link } from '../router';
-import { emptyRange, RangeFields, rangeDraft, rangeInput, type RangeDraft } from './ComponentRanges';
+import { rangeInput } from './ComponentRanges';
+import { NeedsFields, needDrafts, nextRow } from './NeedsFields';
 import { useLoaded } from './useLoaded';
 
 export type RequirementsClient = Pick<typeof productsApi, 'listProducts' | 'listReleases'>;
 
-interface NeedDraft {
-  row: number;
-  role: string;
-  anyOf: RangeDraft[];
-}
-
-const maxNeeds = 30;
-const maxAlternatives = 10;
 const maxProducts = 10;
-
-const needDrafts = (needs: UpgradePolicyNeed[], from = 0): NeedDraft[] =>
-  needs.map((n, k) => ({
-    row: from + k,
-    role: n.role ?? '',
-    anyOf: n.anyOf.map((a) => rangeDraft({ componentId: '', key: a.componentKey, name: a.componentName, from: a.from, below: a.below, versions: a.versions })),
-  }));
 
 /** What one release needs. The list counts as whole only when a person says so; an empty list alone means that nobody knows (docs/115 §5). */
 export function RequirementsForm({
@@ -63,8 +48,6 @@ export function RequirementsForm({
       [client, tenant.tenantId],
     ),
   );
-  const nextRow = needs.reduce((n, x) => Math.max(n, x.row + 1), 0);
-  const change = (row: number, next: Partial<NeedDraft>) => setNeeds(needs.map((n) => (n.row === row ? { ...n, ...next } : n)));
   const names = new Map(components.map((c) => [c.key, c.name]));
   const choices = all.kind === 'ready' ? all.value.filter((p) => p.id !== productId && !products.some((x) => x.productId === p.id)) : [];
   const nothing = needs.length === 0 && products.length === 0;
@@ -102,7 +85,7 @@ export function RequirementsForm({
             onChange={(e) => {
               const from = others.find((o) => o.requirements.releaseId === e.target.value)?.requirements;
               if (!from) return;
-              setNeeds(needDrafts(from.needs, nextRow));
+              setNeeds(needDrafts(from.needs, nextRow(needs)));
               setProducts(from.products);
             }}
           >
@@ -115,51 +98,7 @@ export function RequirementsForm({
           </select>
         </label>
       )}
-      {components.length === 0 && (
-        <p className="hint">
-          {t('env.noDictionary')} <Link href="/settings/environment">{t('env.openSettings')}</Link>
-        </p>
-      )}
-      {needs.map((n, k) => (
-        <fieldset key={n.row} className="roles">
-          <legend>{t('upgradePolicy.need').replace('{n}', String(k + 1))}</legend>
-          {n.anyOf.map((d, a) => (
-            <div key={a}>
-              {a > 0 && <p className="hint">{t('upgradePolicy.orElse')}</p>}
-              <div className="form-inline">
-                <RangeFields components={components} draft={d} onChange={(next) => change(n.row, { anyOf: n.anyOf.map((x, m) => (m === a ? next : x)) })} />
-                {n.anyOf.length > 1 && (
-                  <button type="button" className="button-quiet" onClick={() => change(n.row, { anyOf: n.anyOf.filter((_, m) => m !== a) })}>
-                    {t('upgradePolicy.removeAlternative')}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          <label className="field field--narrow">
-            <span>{t('upgradePolicy.role')}</span>
-            <input value={n.role} onChange={(e) => change(n.row, { role: e.target.value })} maxLength={64} />
-            <span className="hint">{t('upgradePolicy.roleHint')}</span>
-          </label>
-          <div className="actions-row">
-            {n.anyOf.length < maxAlternatives && (
-              <button type="button" className="button-quiet" onClick={() => change(n.row, { anyOf: [...n.anyOf, emptyRange] })}>
-                {t('upgradePolicy.addAlternative')}
-              </button>
-            )}
-            <button type="button" className="button-quiet" onClick={() => setNeeds(needs.filter((x) => x.row !== n.row))}>
-              {t('upgradePolicy.removeNeed')}
-            </button>
-          </div>
-        </fieldset>
-      ))}
-      {components.length > 0 && needs.length < maxNeeds && (
-        <div>
-          <button type="button" className="button-secondary" onClick={() => setNeeds([...needs, { row: nextRow, role: '', anyOf: [emptyRange] }])}>
-            {t('upgradePolicy.addNeed')}
-          </button>
-        </div>
-      )}
+      <NeedsFields components={components} needs={needs} onChange={setNeeds} />
       {products.map((p) => (
         <ProductNeed
           key={p.productId}
@@ -196,7 +135,7 @@ export function RequirementsForm({
       </label>
       <p className="hint">{t('upgradePolicy.completeHint')}</p>
       <div className="actions-row">
-        <button type="submit" disabled={products.some((p) => p.releaseIds.length === 0)}>
+        <button type="submit" className="button-primary" disabled={products.some((p) => p.releaseIds.length === 0)}>
           {t('upgradePolicy.apply')}
         </button>
         <button type="button" className="button-secondary" onClick={onCancel}>

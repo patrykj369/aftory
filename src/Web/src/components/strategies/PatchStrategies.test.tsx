@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { Membership } from '../../api/identity';
 import type { PatchBranch, PatchComparison, PatchComparisonDocument, PatchDecision, PatchEffort, PatchStrategy } from '../../api/patchStrategies';
+import type { UpgradePolicy } from '../../api/upgrades';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { PatchStrategies, type PatchStrategiesClient, type StrategyCampaign } from './PatchStrategies';
-import { draftOf, requestOf } from './request';
+import { draftOf, emptyBranch, requestOf } from './request';
 
 afterEach(() => {
   cleanup();
@@ -139,6 +140,22 @@ const campaign: StrategyCampaign = {
     { id: 'i9', externalId: 'inst-added-later', customerName: 'Hospital West' },
   ],
 };
+const policy: UpgradePolicy = {
+  revision: 2,
+  releases: [
+    {
+      releaseId: 'r-4.x',
+      complete: true,
+      needs: [{ role: null, anyOf: [{ componentKey: 'postgresql', componentName: 'PostgreSQL', from: '14', below: null, versions: null }] }],
+      products: [],
+      hiddenProducts: 0,
+    },
+  ],
+  transitions: [],
+  note: null,
+  createdAt: null,
+  approvedByName: null,
+};
 const client = (over: Partial<PatchStrategiesClient> = {}): PatchStrategiesClient => ({
   previewPatchStrategies: vi.fn(() => Promise.resolve(document)),
   savePatchComparison: vi.fn(() => Promise.resolve(saved())),
@@ -148,6 +165,16 @@ const client = (over: Partial<PatchStrategiesClient> = {}): PatchStrategiesClien
   approvePatchStrategy: vi.fn(() => Promise.resolve({ decision, campaignId: 'c1', campaignCreated: false, targetsSet: 3 })),
   listPatchDecisions: vi.fn(() => Promise.resolve([])),
   addPatchDecisionTasks: vi.fn(),
+  getUpgradePolicy: vi.fn(() => Promise.resolve({ policy, revisions: [] })),
+  getEnvironmentComponents: vi.fn(() =>
+    Promise.resolve({
+      revision: 1,
+      sourceDays: 30,
+      declaredDays: 365,
+      updatedAt: null,
+      components: [{ id: 'e1', key: 'postgresql', name: 'PostgreSQL', kind: 'database' as const, comparison: 'dotted' as const }],
+    }),
+  ),
   ...over,
 });
 const show = (
@@ -180,7 +207,7 @@ describe('the question about strategies', () => {
     const draft = draftOf(null, '2031-01-02', null);
     draft.own = [{ row: 0, name: 'Ours', plans: { '5.x': { action: 'fix_here', moveTo: null, reason: null } } }];
     expect(requestOf(draft, 'p1', subject, document).strategies?.map((s) => s?.key ?? s?.name)).toEqual(['newest_only', 'every_supported', 'Ours']);
-    draft.branches = { '4.x': { ...(draft.branches['4.x'] ?? { label: '', months: '', fixNote: '' }), fix: 'not_possible', hours: requestHours } };
+    draft.branches = { '4.x': { ...emptyBranch, fix: 'not_possible' } };
     expect(requestOf(draft, 'p1', subject, document).strategies?.map((s) => s?.key ?? s?.name)).toEqual(['newest_only', 'Ours']);
     // A channel nobody planned in an own strategy says so instead of disappearing.
     expect(requestOf(draft, 'p1', subject, document).strategies?.[1]?.branches?.[1]).toMatchObject({ branch: '4.x', action: 'not_covered' });
@@ -201,8 +228,6 @@ describe('the question about strategies', () => {
     });
   });
 });
-
-const requestHours = { development: { from: '', to: '' }, testing: { from: '', to: '' }, release: { from: '', to: '' }, maintenance: { from: '', to: '' } };
 
 describe('PatchStrategies', () => {
   it('compares, says what is missing and saves what was compared', async () => {
@@ -233,6 +258,40 @@ describe('PatchStrategies', () => {
     );
     // The saved one opens at once.
     expect(await screen.findByRole('heading', { name: 'January' })).toBeTruthy();
+  });
+
+  it('lets a person say that the release with the fix will need something else, starting from what is written down', async () => {
+    const api = show('operator', client(), { campaign });
+    fireEvent.click(await screen.findByRole('button', { name: 'New comparison' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Its requirements will differ from release 4.x' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'From version' }), { target: { value: '16' } });
+    const older = screen.getByRole('group', { name: '4.x' });
+    fireEvent.click(within(older).getByRole('checkbox', { name: 'Only chosen releases can be updated straight to it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+    await waitFor(() =>
+      expect(api.previewPatchStrategies).toHaveBeenLastCalledWith(
+        't1',
+        expect.objectContaining({
+          branches: [
+            expect.objectContaining({ name: '5.x', planned: null }),
+            expect.objectContaining({
+              name: '4.x',
+              planned: {
+                label: null,
+                basedOnReleaseId: null,
+                complete: true,
+                needs: [{ role: null, anyOf: [{ componentKey: 'postgresql', from: '16', below: null }] }],
+                fromReleaseIds: ['r-4.x'],
+              },
+            }),
+          ] as unknown,
+        }),
+      ),
+    );
+    // Asked again later, the question says the same.
+    const request = vi.mocked(api.previewPatchStrategies).mock.lastCall?.[1];
+    if (!request) throw new Error('not asked');
+    expect(requestOf(draftOf(request, '', null), 'p1', subject, document).branches).toEqual(request.branches);
   });
 
   it('leads to the channels when the product has none', async () => {

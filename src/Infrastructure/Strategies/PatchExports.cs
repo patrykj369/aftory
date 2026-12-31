@@ -97,7 +97,7 @@ internal static class PatchExports
         c.Table([w.T("Strategy", "Strategia"), w.T("Reached", "Obejmuje"), w.T("Effort", "Nakład"), w.T("Time", "Czas"), w.T("Channels with the fix", "Kanały z poprawką")], [3, 2, 3, 2, 1.4],
             [.. d.Strategies.Select(s => new[]
             {
-                Name(s, w) + (s.Dominated ? "\n" + w.T("worse than another one in every respect", "gorsza od innej pod każdym względem") : ""),
+                Name(s, w) + (s.Dominated ? "\n" + w.T("never better than another one", "w niczym nie lepsza od innej") : ""),
                 w.T($"{N(s.Covered)} of {N(d.Scope.Installations)}\nproduction: {N(s.CoveredProduction)} of {N(d.Scope.Production)}", $"{N(s.Covered)} z {N(d.Scope.Installations)}\nprodukcja: {N(s.CoveredProduction)} z {N(d.Scope.Production)}"),
                 Effort(s.Total, w), Weeks(s.Time, w) + (s.Time.Deadline == "none" ? "" : "\n" + w.Code("strategy_deadline", s.Time.Deadline)), N(s.FixedBranches),
             })]);

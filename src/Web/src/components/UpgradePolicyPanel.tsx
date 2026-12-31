@@ -575,7 +575,9 @@ function TransitionForm({
         <span className="hint">{t('upgradePolicy.noteHint')}</span>
       </label>
       <div className="actions-row">
-        <button type="submit">{t(transition ? 'upgradePolicy.apply' : 'upgradePolicy.addTransition')}</button>
+        <button type="submit" className="button-primary">
+          {t(transition ? 'upgradePolicy.apply' : 'upgradePolicy.addTransition')}
+        </button>
         {onCancel && (
           <button type="button" className="button-secondary" onClick={onCancel}>
             {t('monitoring.cancel')}
@@ -606,7 +608,7 @@ function Pairs({ pairs, versions, left, onAdd }: { pairs: UpgradeTransition[]; v
       )}
       {left && <p className="hint">{left}</p>}
       <div>
-        <button type="button" disabled={pairs.length === 0} onClick={onAdd}>
+        <button type="button" className="button-primary" disabled={pairs.length === 0} onClick={onAdd}>
           {t('upgradePolicy.addPairs')}
         </button>
       </div>
@@ -799,7 +801,7 @@ function Pending({
         {!mayApprove && <p className="hint">{t('upgradePolicy.onlyApprovers')}</p>}
         <div className="actions-row">
           {mayApprove && (
-            <button type="submit" disabled={busy}>
+            <button type="submit" className="button-primary" disabled={busy}>
               {t('upgradePolicy.save')}
             </button>
           )}

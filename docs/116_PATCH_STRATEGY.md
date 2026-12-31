@@ -98,7 +98,7 @@ Względy: liczba pokrytych instalacji, liczba pokrytych instalacji produkcyjnych
 | Wynik | Kiedy |
 |---|---|
 | `recommended` | Jedna strategia jest lepsza od każdej innej, a dane wystarczają |
-| `trade_off` | Żadna nie wygrywa. Aftory pokazuje, co się zyskuje i traci, i wskazuje strategie gorsze pod każdym względem |
+| `trade_off` | Żadna nie wygrywa. Aftory pokazuje, co się zyskuje i traci, i wskazuje strategie, które w niczym nie są lepsze od innej, a w czymś są gorsze |
 | `not_enough_data` | Brakuje kosztu, możliwości poprawki albo ponad 20% instalacji z zakresu jest `undecided` |
 
 Próg 20% jest ustawieniem porównania i jest widoczny przy wyniku. Uzasadnienie składa się z gotowych zdań z liczbami i listy założeń. `trade_off` będzie częstym wynikiem i to jest uczciwa odpowiedź.

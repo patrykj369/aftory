@@ -40,7 +40,7 @@ export function TaskDrafts({ preview, busy, onConfirm }: { preview: TaskDraftPre
       {more}
       <div className="actions-row">
         {!created && preview.new > 0 && (
-          <button type="button" disabled={busy} onClick={onConfirm}>
+          <button type="button" className="button-primary" disabled={busy} onClick={onConfirm}>
             {t('drafts.confirm')}
           </button>
         )}

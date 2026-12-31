@@ -177,7 +177,7 @@ function AddLink({
         <span>{t('links.which')}</span>
         <PickOne value={chosen} required all={t('links.choose')} options={options} onChange={setChosen} />
       </label>
-      <button type="submit" disabled={busy || !chosen}>
+      <button type="submit" className="button-primary" disabled={busy || !chosen}>
         {t('links.add')}
       </button>
     </form>

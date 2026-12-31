@@ -2,6 +2,7 @@
 // The question about strategies while somebody writes it, and the same question as the API takes it (docs/116 §4, §5).
 import type { SubjectRef } from '../../api/knownIssues';
 import type { PatchBranch, PatchBranchPlanInput, PatchComparisonDocument, PatchEstimate, PatchStrategyRequest } from '../../api/patchStrategies';
+import { needDraftsOf, needInputs, type NeedDraft } from '../NeedsFields';
 
 export type Subject = Pick<SubjectRef, 'kind' | 'id' | 'identifier'>;
 
@@ -18,6 +19,12 @@ export interface BranchDraft {
   fix: PatchBranch['fix'];
   fixNote: string;
   label: string;
+  /** Only a question asked over the API names another release to start from than the newest one. */
+  basedOn: string | null;
+  /** What the release with the fix needs, when it is something else than the release it is based on. */
+  needs: { list: NeedDraft[]; complete: boolean } | null;
+  /** The only releases that may go straight to it, when a person chose them. */
+  updatesFrom: string[] | null;
   months: string;
   hours: Record<(typeof branchHours)[number], Hours>;
 }
@@ -47,6 +54,9 @@ export const emptyBranch: BranchDraft = {
   fix: 'unknown',
   fixNote: '',
   label: '',
+  basedOn: null,
+  needs: null,
+  updatesFrom: null,
   months: '',
   hours: { development: noHours, testing: noHours, release: noHours, maintenance: noHours },
 };
@@ -84,6 +94,9 @@ export function draftOf(request: PatchStrategyRequest | null, today: string, dea
           fix: b.fix ?? 'unknown',
           fixNote: b.fixNote ?? '',
           label: b.planned?.label ?? '',
+          basedOn: b.planned?.basedOnReleaseId ?? null,
+          needs: b.planned?.needs ? { list: needDraftsOf(b.planned.needs), complete: b.planned.complete ?? false } : null,
+          updatesFrom: b.planned?.fromReleaseIds ?? null,
           months: text(b.maintenanceMonths),
           hours: all(branchHours, (k) => hours(b[k])),
         },
@@ -111,6 +124,17 @@ const templates = ['newest_only', 'newest_and_lts', 'every_supported', 'chosen_b
 const estimate = (h: Hours, source: string): PatchEstimate | null =>
   h.from === '' && h.to === '' ? null : { from: Number(h.from || h.to), to: Number(h.to || h.from), source: source.trim() || null };
 
+const planned = (b: BranchDraft) =>
+  b.fix !== 'not_possible' && (b.label.trim() || b.basedOn || b.needs || b.updatesFrom)
+    ? {
+        label: b.label.trim() || null,
+        basedOnReleaseId: b.basedOn,
+        needs: b.needs && needInputs(b.needs.list),
+        complete: b.needs && b.needs.complete,
+        fromReleaseIds: b.updatesFrom,
+      }
+    : null;
+
 /**
  * A question without strategies of one's own gets the ready ones from the server. Once there is an own one, the ready ones
  * have to be written out as well, so they come from the last answer (`built`).
@@ -132,7 +156,7 @@ export function requestOf(draft: Draft, productId: string, subject: Subject, bui
         name,
         fix: b.fix,
         fixNote: b.fixNote.trim() || null,
-        planned: b.label.trim() ? { label: b.label.trim() } : null,
+        planned: planned(b),
         maintenanceMonths: b.months === '' ? null : Number(b.months),
         ...all(branchHours, (k) => estimate(b.hours[k], draft.source)),
       };

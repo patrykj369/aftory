@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { useCallback, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
+import * as environmentApi from '../../api/environment';
 import type { Membership } from '../../api/identity';
 import * as strategiesApi from '../../api/patchStrategies';
 import type { PatchComparison, PatchComparisonDocument, PatchDecision, PatchStrategyRequest } from '../../api/patchStrategies';
+import * as upgradesApi from '../../api/upgrades';
 import type { TaskDraftPreview } from '../../api/upgrades';
 import { useI18n } from '../../i18n/I18nProvider';
 import { canDecide } from '../../pages/CampaignClosure';
@@ -28,7 +30,15 @@ export type PatchStrategiesClient = Pick<
   | 'approvePatchStrategy'
   | 'listPatchDecisions'
   | 'addPatchDecisionTasks'
->;
+> &
+  Pick<typeof upgradesApi, 'getUpgradePolicy'> &
+  Pick<typeof environmentApi, 'getEnvironmentComponents'>;
+
+const defaultClient: PatchStrategiesClient = {
+  ...strategiesApi,
+  getUpgradePolicy: upgradesApi.getUpgradePolicy,
+  getEnvironmentComponents: environmentApi.getEnvironmentComponents,
+};
 
 /** The campaign the strategies belong to, when there is one already. */
 export interface StrategyCampaign {
@@ -45,7 +55,7 @@ export function PatchStrategies({
   subject,
   campaign,
   onDecided,
-  client = strategiesApi,
+  client = defaultClient,
 }: {
   tenant: Membership;
   productId: string;
@@ -144,7 +154,7 @@ export function PatchStrategies({
           {more}
           {writes && (
             <div>
-              <button type="button" className={list.length === 0 ? undefined : 'button-secondary'} onClick={() => setAsking({ request: null })}>
+              <button type="button" className={list.length === 0 ? 'button-primary' : 'button-secondary'} onClick={() => setAsking({ request: null })}>
                 {t('strategy.new')}
               </button>
             </div>
@@ -235,6 +245,18 @@ function NewComparison({
       [client, tenant.tenantId, productId, kind, id, identifier, failed],
     ),
   );
+  const [rules] = useLoaded(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const [{ policy }, { components }] = await Promise.all([
+          client.getUpgradePolicy(tenant.tenantId, productId, undefined, signal),
+          client.getEnvironmentComponents(tenant.tenantId, signal),
+        ]);
+        return { policy, components };
+      },
+      [client, tenant.tenantId, productId],
+    ),
+  );
   const base = first.kind === 'ready' && 'document' in first.value ? first.value.document : null;
   const compare = () => {
     if (!base) return;
@@ -268,13 +290,22 @@ function NewComparison({
         </button>
       </div>
       {first.kind === 'loading' && <p className="hint">{t('products.loading')}</p>}
-      {first.kind === 'failed' && (
+      {(first.kind === 'failed' || rules.kind === 'failed') && (
         <p className="notice" role="alert">
           {t('product.failed')}
         </p>
       )}
       {first.kind === 'ready' && 'refused' in first.value && <Refusal loaded={first.value.refused} productId={productId} subject={subject} />}
-      {base && <StrategyForm document={asked?.document ?? base} draft={draft} busy={busy} onChange={setDraft} onCompare={compare} />}
+      {base && (
+        <StrategyForm
+          document={asked?.document ?? base}
+          rules={rules.kind === 'ready' ? rules.value : null}
+          draft={draft}
+          busy={busy}
+          onChange={setDraft}
+          onCompare={compare}
+        />
+      )}
       {error && (
         <p className="notice" role="alert">
           {error}
@@ -286,7 +317,7 @@ function NewComparison({
           {old && <p className="notice">{t('strategy.resultOld')}</p>}
           <ComparisonView document={asked.document} />
           <div className="actions-row">
-            <button type="button" disabled={busy || old || asked.document.strategies.length < 2} onClick={save}>
+            <button type="button" className="button-primary" disabled={busy || old || asked.document.strategies.length < 2} onClick={save}>
               {t('strategy.save')}
             </button>
             <span className="hint">{t(asked.document.strategies.length < 2 ? 'strategy.saveTwo' : 'strategy.saveHint')}</span>
@@ -439,7 +470,7 @@ function Approve({ comparison: c, onApprove }: { comparison: PatchComparison; on
         </p>
       )}
       <div>
-        <button type="submit" disabled={busy || !key}>
+        <button type="submit" className="button-primary" disabled={busy || !key}>
           {t('strategy.approve')}
         </button>
       </div>

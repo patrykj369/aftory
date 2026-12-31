@@ -1085,6 +1085,19 @@ export const guides: readonly Guide[] = [
     then: 'campaign',
     steps: [
       step(
+        '/known-issues/new',
+        'issue-add-description',
+        [
+          'Describe the fault',
+          'Write what the customer sees and whether there is a workaround. If the fault needs a certain database or system, add it as a condition.',
+        ],
+        [
+          'Opisz usterkę',
+          'Napisz, co widzi klient i czy da się to obejść. Jeśli usterka występuje tylko z określoną bazą albo systemem, dodaj to jako warunek.',
+        ],
+        { roles: editors },
+      ),
+      step(
         '/known-issues',
         'known-issues-list',
         [
@@ -1095,19 +1108,6 @@ export const guides: readonly Guide[] = [
           'Przejrzyj znane problemy',
           'Znany problem to usterka Twojego produktu, a nie podatność. Lista pokazuje, w ilu instalacjach każdy z nich występuje, a w ilu może występować.',
         ],
-      ),
-      step(
-        '/known-issues/new',
-        undefined,
-        [
-          'Describe the fault',
-          'Write what the customer sees and whether there is a workaround. If the fault needs a certain database or system, add it as a condition.',
-        ],
-        [
-          'Opisz usterkę',
-          'Napisz, co widzi klient i czy da się to obejść. Jeśli usterka występuje tylko z określoną bazą albo systemem, dodaj to jako warunek.',
-        ],
-        { roles: editors },
       ),
       step(
         '/known-issues/:id?tab=releases',

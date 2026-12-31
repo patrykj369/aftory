@@ -267,7 +267,7 @@ function ComponentForm({
         </p>
       )}
       <div className="actions-row">
-        <button type="submit" disabled={busy || twice}>
+        <button type="submit" className="button-primary" disabled={busy || twice}>
           {t(entry ? 'env.save' : 'env.add')}
         </button>
         {onCancel && (
@@ -309,7 +309,7 @@ function ValidityForm({
         <span>{t('env.declaredDays')}</span>
         <input type="number" min={1} max={maxDays} value={declared} onChange={(e) => setDeclared(e.target.value)} required />
       </label>
-      <button type="submit" disabled={busy || same}>
+      <button type="submit" className="button-primary" disabled={busy || same}>
         {t('env.save')}
       </button>
     </form>
