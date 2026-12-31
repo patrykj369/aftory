@@ -191,7 +191,7 @@ export function StrategyForm({
         <span>{t('strategy.titleField')}</span>
         <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} />
       </label>
-      <div className="actions-row">
+      <div className="actions-row actions-row--middle">
         <button type="submit" className="button-primary" disabled={busy}>
           {t('strategy.compare')}
         </button>
@@ -225,7 +225,7 @@ function BranchFields({
     tn('strategy.branchInstallations', b.installations),
   ].filter((x): x is string => !!x);
   return (
-    <fieldset className="roles">
+    <fieldset className="roles roles--block">
       <legend className="mono">{b.name}</legend>
       <p className="hint">{facts.join(' ')}</p>
       {ready && b.target && <p>{t('strategy.hasFix').replace('{version}', b.target.label)}</p>}
@@ -300,7 +300,7 @@ function OwnFields({
   const { t } = useI18n();
   const fixed = branches.filter((b) => s.plans[b.name]?.action === 'fix_here').map((b) => b.name);
   return (
-    <fieldset className="roles">
+    <fieldset className="roles roles--block">
       <legend>{t('strategy.own')}</legend>
       <label className="field">
         <span>{t('strategy.ownName')}</span>

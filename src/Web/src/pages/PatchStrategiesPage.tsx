@@ -38,7 +38,7 @@ export function PatchStrategiesPage({
       <header className="page-header">
         <h1>{t('strategy.title')}</h1>
         <p className="lead">{t('strategy.pageLead')}</p>
-        {subject && (
+        {subject?.identifier && (
           <p>
             {t('strategy.about')} <SubjectLink subject={subject} />
           </p>

@@ -64,7 +64,7 @@ export function NeedsFields({
         </p>
       )}
       {needs.map((n, k) => (
-        <fieldset key={n.row} className="roles">
+        <fieldset key={n.row} className="roles roles--block">
           <legend>{t('upgradePolicy.need').replace('{n}', String(k + 1))}</legend>
           {n.anyOf.map((d, a) => (
             <div key={a}>
