@@ -334,7 +334,10 @@ public class PatchStrategyTests(PostgresApiFactory factory) : IClassFixture<Post
         {
             channels = new[] { (Name: "v6", Default: true, Releases: new[] { "6.0", "6.1" }), (Name: "v5-lts", Default: false, Releases: ["5.2", "5.3"]) }.Select(c => new
             {
-                name = c.Name, isDefault = c.Default, releases = c.Releases.Select(r => new { releaseId = lab.Release(r) }), allowedReleaseIds = Array.Empty<Guid>(),
+                name = c.Name,
+                isDefault = c.Default,
+                releases = c.Releases.Select(r => new { releaseId = lab.Release(r) }),
+                allowedReleaseIds = Array.Empty<Guid>(),
             }),
             exceptions = Array.Empty<object>(),
         }, 1);

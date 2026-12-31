@@ -99,7 +99,8 @@ public sealed partial class InstallationEnvironments(AftoryDbContext db, ITenant
             [.. components.Values.Where(c => c.RemovedAt is null && !known.Contains(c.Id)).OrderBy(c => c.Kind).ThenBy(c => c.Name, StringComparer.Ordinal)],
             history, components, nodes,
             await db.Sources.AsNoTracking().Where(s => sourceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct),
-            await db.NamesAsync(facts.Select(f => f.RecordedBy), ct)) { Incomplete = incomplete };
+            await db.NamesAsync(facts.Select(f => f.RecordedBy), ct))
+        { Incomplete = incomplete };
     }
 
     public async Task<EnvironmentIndex> IndexAsync(IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
