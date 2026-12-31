@@ -23,7 +23,14 @@ public static class IssueConditions
     /// The readings are those of every server of the installation (a server without its own fact reads the one of the whole
     /// installation). One confirmed match meets the condition; only when all of them are confirmed and outside is it not met.
     /// </summary>
-    public static ConditionFinding Judge(ComponentRange condition, EnvironmentComponent? component, IReadOnlyCollection<EnvironmentReading> readings)
+    /// <param name="condition">The component and the versions with the fault.</param>
+    /// <param name="component">The component on the dictionary; null when it was taken off.</param>
+    /// <param name="readings">What each server reads.</param>
+    /// <param name="whole">
+    /// The fact of the whole installation when every server has its own, so that no server reads it. Confirmed data that name
+    /// a version with the fault then contradict the servers, and nothing is certain enough to leave the installation out.
+    /// </param>
+    public static ConditionFinding Judge(ComponentRange condition, EnvironmentComponent? component, IReadOnlyCollection<EnvironmentReading> readings, EnvironmentReading? whole = null)
     {
         if (component is null)
         {
@@ -40,6 +47,11 @@ public static class IssueConditions
 
         if (judged.All(j => j.Reading.Class == FactClass.Confirmed && j.Inside == false))
         {
+            if (whole is { Class: FactClass.Confirmed, Fact: { } said } && range.Holds(component.Comparison, said.Value) != false)
+            {
+                return new(condition, ConditionResult.Undecided, EnvironmentGap.SourcesDisagree, FactClass.Conflicting, [.. values.Append(said.Value ?? "").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+            }
+
             return new(condition, ConditionResult.NotMet, EnvironmentGap.None, FactClass.Confirmed, values);
         }
 

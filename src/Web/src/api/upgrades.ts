@@ -80,6 +80,7 @@ export interface InstallationUpgrade {
   noPath: 'none' | 'forbidden' | 'not_described';
   basis: 'confirmed' | 'declared';
   startUnknown: boolean;
+  serverList: 'confirmed' | 'unconfirmed' | 'expired' | 'incomplete';
   unconfirmedNodes: string[];
   dependencyCycle: boolean;
   paths: UpgradePath[];

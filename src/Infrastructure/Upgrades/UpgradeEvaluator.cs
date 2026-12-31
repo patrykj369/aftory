@@ -11,6 +11,7 @@ using Aftory.Domain.Time;
 using Aftory.Domain.Upgrades;
 using Aftory.Infrastructure.Environments;
 using Aftory.Infrastructure.Evidence;
+using Aftory.Infrastructure.InstalledBase;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -23,7 +24,7 @@ namespace Aftory.Infrastructure.Upgrades;
 /// comes from the evidence engine, support from the release lifecycle, the rest from the upgrade policy and the facts about
 /// the environment. Everything is worked out when somebody asks; nothing is stored and nothing is executed.
 /// </summary>
-public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policies, InstallationEnvironments environments, NodeEvaluator evaluator, ITenantScope scope, AuditLog audit, IClock clock)
+public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policies, InstallationEnvironments environments, InstalledBaseRegistry registry, NodeEvaluator evaluator, ITenantScope scope, AuditLog audit, IClock clock)
 {
     public const int MaxInstallations = 2000;
     public const int MaxObstacles = 20;
@@ -134,7 +135,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         public UpgradeAnswer Answer() => new(Target, SupportEnded(Target.Id), Support.GetValueOrDefault(Target.Id), Policy?.Revision, UpgradePaths.Algorithm, At);
     }
 
-    private sealed record Row(Installation Installation, string CustomerName, IReadOnlyList<(Node Node, Guid? ReleaseId)> Nodes);
+    private sealed record Row(Installation Installation, string CustomerName, TopologyState Servers, IReadOnlyList<(Node Node, Guid? ReleaseId)> Nodes);
 
     private sealed record Data(IReadOnlyList<Row> Installations, EnvironmentIndex Environment, ILookup<Guid, UpgradeDependency> Dependencies, IReadOnlySet<Guid> InCycle,
         IReadOnlyDictionary<Guid, UpgradeReleaseRef> OtherReleases);
@@ -177,24 +178,22 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         var links = await db.InstallationLinks.AsNoTracking().Where(l => l.RemovedAt == null).Select(l => new { l.InstallationId, l.UsesInstallationId }).ToListAsync(ct);
         var used = links.Where(l => ids.Contains(l.InstallationId)).Select(l => l.UsesInstallationId).Distinct().ToList();
         var all = ids.Concat(used).Distinct().ToList();
-        var installations = await (from i in db.Installations.AsNoTracking()
-                                   where all.Contains(i.Id)
-                                   join c in db.Customers.AsNoTracking() on i.CustomerId equals c.Id
-                                   select new { i, c.Name }).ToListAsync(ct);
+        var installations = await registry.FindInstallationsAsync(all, ct);
         var nodes = await db.Nodes.AsNoTracking().Where(n => all.Contains(n.InstallationId) && n.Status != UnitStatus.Decommissioned).OrderBy(n => n.ExternalId).ToListAsync(ct);
         var evidence = await evaluator.CurrentAsync([.. nodes.Select(n => n.Id)], ct);
         Guid? Runs(Guid node) => evidence.TryGetValue(node, out var e) && e.Result.State == NodeEvidenceState.VerifiedObservation ? e.Result.ReleaseId : null;
         var byInstallation = nodes.ToLookup(n => n.InstallationId, n => (n, Runs(n.Id)));
 
-        var other = installations.Where(x => used.Contains(x.i.Id)).ToDictionary(x => x.i.Id);
-        var dependencies = links.Where(l => other.ContainsKey(l.UsesInstallationId) && other[l.UsesInstallationId].i.Status != UnitStatus.Decommissioned).ToLookup(l => l.InstallationId, l =>
+        var other = installations.Where(x => used.Contains(x.Installation.Id)).ToDictionary(x => x.Installation.Id);
+        var dependencies = links.Where(l => other.ContainsKey(l.UsesInstallationId) && other[l.UsesInstallationId].Installation.Status != UnitStatus.Decommissioned).ToLookup(l => l.InstallationId, l =>
         {
             var there = byInstallation[l.UsesInstallationId].Select(n => n.Item2).ToList();
-            return new UpgradeDependency(other[l.UsesInstallationId].i.ProductId, l.UsesInstallationId, there.Count == 0 || there.Contains(null) ? null : [.. there.OfType<Guid>().Distinct().Order()]);
+            var view = other[l.UsesInstallationId];
+            return new UpgradeDependency(view.Installation.ProductId, l.UsesInstallationId, view.Topology.BlocksFixConfirmation || there.Count == 0 || there.Contains(null) ? null : [.. there.OfType<Guid>().Distinct().Order()]);
         });
         var needed = ProductsOf(context.Policy).Distinct().ToList();
-        return new([.. installations.Where(x => ids.Contains(x.i.Id)).OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.i.ExternalId, StringComparer.Ordinal).ThenBy(x => x.i.Id)
-                .Select(x => new Row(x.i, x.Name, [.. byInstallation[x.i.Id]]))],
+        return new([.. installations.Where(x => ids.Contains(x.Installation.Id)).OrderBy(x => x.CustomerName, StringComparer.Ordinal).ThenBy(x => x.Installation.ExternalId, StringComparer.Ordinal).ThenBy(x => x.Installation.Id)
+                .Select(x => new Row(x.Installation, x.CustomerName, x.Topology.State, [.. byInstallation[x.Installation.Id]]))],
             await environments.IndexAsync(ids, ct), dependencies, InstallationLinks.InCycle(links.Select(l => (l.InstallationId, l.UsesInstallationId))),
             needed.Count == 0 ? new Dictionary<Guid, UpgradeReleaseRef>()
                 : await db.Releases.AsNoTracking().Where(r => needed.Contains(r.ProductId)).Select(r => new UpgradeReleaseRef(r.Id, r.ExternalId, r.VersionLabel)).ToDictionaryAsync(r => r.Id, ct));
@@ -211,6 +210,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         return new UpgradeInput(id, context.Target.Id, context.Policy, [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId))], data.Environment.Components, facts,
             [.. data.Dependencies[id]])
         {
+            ServersConfirmed = row.Servers == TopologyState.Confirmed,
             HiddenProducts = ProductsOf(context.Policy).Where(p => !context.Products.ContainsKey(p)).ToHashSet(),
         };
     }
@@ -222,12 +222,12 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
         IReadOnlyList<PathView> indicative = [];
         if (result.StartUnknown && row.Nodes.Any(n => n.ReleaseId is null && n.Node.DeclaredReleaseId is not null))
         {
-            var declared = UpgradePaths.Evaluate(input with { Nodes = [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId ?? n.Node.DeclaredReleaseId))] });
+            var declared = UpgradePaths.Evaluate(input with { ServersConfirmed = true, Nodes = [.. row.Nodes.Select(n => new UpgradeNode(n.Node.Id, n.Node.Role, n.ReleaseId ?? n.Node.DeclaredReleaseId))] });
             indicative = declared.StartUnknown ? [] : [.. declared.Paths.Select(p => View(context, data, p))];
         }
 
         return new(id, row.Installation.ExternalId, row.Installation.CustomerId, row.CustomerName, SnakeEnumPublic.ToWire(row.Installation.Environment), SnakeEnumPublic.ToWire(result.Outcome),
-            SnakeEnumPublic.ToWire(result.NoPath), SnakeEnumPublic.ToWire(result.Basis), result.StartUnknown, [.. row.Nodes.Where(n => n.ReleaseId is null).Select(n => n.Node.ExternalId)],
+            SnakeEnumPublic.ToWire(result.NoPath), SnakeEnumPublic.ToWire(result.Basis), result.StartUnknown, SnakeEnumPublic.ToWire(row.Servers), [.. row.Nodes.Where(n => n.ReleaseId is null).Select(n => n.Node.ExternalId)],
             data.InCycle.Contains(id), [.. result.Paths.Select(p => View(context, data, p))], indicative, result.InputSha256);
     }
 
@@ -282,7 +282,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
 
     public static readonly string[] CsvColumns =
     [
-        "installation_external_id", "customer", "environment", "outcome", "reason", "basis", "from_releases", "target", "steps", "environment_changes", "missing_data", "unconfirmed_servers",
+        "installation_external_id", "customer", "environment", "outcome", "reason", "basis", "from_releases", "target", "steps", "environment_changes", "missing_data", "unconfirmed_servers", "server_list",
         "policy_revision", "input_sha256", "evaluated_at",
     ];
 
@@ -300,7 +300,7 @@ public sealed class UpgradeEvaluator(AftoryDbContext db, UpgradePolicies policie
                 string.Join(" | ", r.Paths.Where(p => p.Steps.Count > 0).Select(p => string.Join(" > ", p.Steps.Select(s => s.From.VersionLabel).Append(p.Steps[^1].To.VersionLabel)))),
                 string.Join("; ", steps.SelectMany(s => s.Work).Select(w => string.Join(" / ", w.Options.Select(o => $"{o.Range.Name} {Text(o.Range)} ({o.Timing})"))).Distinct()),
                 string.Join("; ", steps.SelectMany(s => s.Needs).Where(n => n.Status == "undecided").Select(n => n.Kind == "description" ? n.Gap : $"{string.Join(" / ", n.AnyOf.Select(a => a.Range.Name))} {n.Gap}").Distinct()),
-                string.Join(' ', r.UnconfirmedNodes), readiness.Answer.PolicyRevision?.ToString(CultureInfo.InvariantCulture) ?? "", r.InputSha256, ImpactView.Time(readiness.Answer.EvaluatedAt),
+                string.Join(' ', r.UnconfirmedNodes), r.ServerList, readiness.Answer.PolicyRevision?.ToString(CultureInfo.InvariantCulture) ?? "", r.InputSha256, ImpactView.Time(readiness.Answer.EvaluatedAt),
             ];
             csv.Append(string.Join(',', cells.Select(ImpactView.Cell))).Append("\r\n");
         }

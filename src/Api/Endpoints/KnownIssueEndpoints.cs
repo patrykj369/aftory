@@ -33,7 +33,7 @@ internal static class KnownIssueEndpoints
     public sealed record AssessmentItem(Guid? ReleaseId, int? Revision, string? Outcome, string? Reason);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record AssessBody(List<AssessmentItem>? Items, bool? Approve);
+    public sealed record AssessBody(List<AssessmentItem>? Items, bool? Approve, int? IssueRevision);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ApprovalItem(Guid? ReleaseId, int? Revision);
@@ -256,7 +256,7 @@ internal static class KnownIssueEndpoints
                 }
 
                 var change = await issues.AssessAsync(issueId, [.. (body.Items ?? []).Select(i => new IssueAssessmentInput(i?.ReleaseId ?? Guid.Empty, i?.Revision ?? 0,
-                    SnakeEnumPublic.Parse<AssessmentOutcome>(i?.Outcome) ?? 0, i?.Reason ?? ""))], approve, member.UserId, ct);
+                    SnakeEnumPublic.Parse<AssessmentOutcome>(i?.Outcome) ?? 0, i?.Reason ?? ""))], approve, body.IssueRevision, member.UserId, ct);
                 return Revisions.Answer(response, change, written => TypedResults.Ok(new { items = written.Select(ToDto).ToList() }));
             })
             .WithName("AssessKnownIssueReleases").WithTags("Known issues").RequireTenant(Writers).WithinProducts();

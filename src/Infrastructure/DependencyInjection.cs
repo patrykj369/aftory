@@ -231,7 +231,7 @@ public static class DependencyInjection
         services.AddScoped<Campaigns.Overview>();
         services.AddScoped<Reporting.WaitingCounts>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
-        foreach (var type in new[] { Environments.InstallationEnvironments.Changed, "environment.dictionary_changed", "source.trust_changed", "known_issue.approved" })
+        foreach (var type in new[] { Environments.InstallationEnvironments.Changed, "environment.dictionary_changed" })
         {
             services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReturnConditionedInstallations(sp.GetRequiredService<Campaigns.IssueCampaignScope>(),
                 sp.GetRequiredService<Campaigns.CampaignClosure>(), type));

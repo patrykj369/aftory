@@ -257,9 +257,12 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
                 var revision = g.Max(d => d.Revision);
                 return (Id: g.Key, Revision: revision, SentAt: g.Where(d => d.Revision == revision).Min(d => d.SentAt));
             })
-            .OrderByDescending(n => n.SentAt).Take(MaxNotices).ToList();
+            .OrderByDescending(n => n.SentAt).ToList();
         var ids = newest.Select(n => n.Id).ToList();
         var notices = await db.CustomerCommunications.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        // The limit holds for each kind, so many messages about faults never push out a vulnerability, nor the other way round.
+        newest = [.. newest.GroupBy(n => notices[n.Id].KnownIssueId is null).SelectMany(g => g.Take(MaxNotices)).OrderByDescending(n => n.SentAt)];
+        ids = [.. newest.Select(n => n.Id)];
         var revisions = (await db.CommunicationRevisions.AsNoTracking().Where(r => ids.Contains(r.CommunicationId)).ToListAsync(ct))
             .ToDictionary(r => (r.CommunicationId, r.Number));
         return [.. newest.Select(n => new SentNotice(notices[n.Id], revisions[(n.Id, n.Revision)], n.SentAt))];

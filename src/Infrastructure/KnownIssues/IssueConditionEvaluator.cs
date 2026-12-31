@@ -34,6 +34,7 @@ public sealed class IssueConditionEvaluator(AftoryDbContext db, InstallationEnvi
         var nodes = (await db.Nodes.AsNoTracking().Where(n => installationIds.Contains(n.InstallationId) && n.Status != UnitStatus.Decommissioned)
             .Select(n => new { n.InstallationId, n.Id }).ToListAsync(ct)).ToLookup(n => n.InstallationId, n => n.Id);
         return (revision, installation) => ConditionOutcome.Of(revision, [.. revision.Conditions.Select(c => IssueConditions.Judge(c, index.Components.GetValueOrDefault(c.ComponentId),
-            nodes[installation].Any() ? [.. nodes[installation].Select(n => index.Read(installation, n, c.ComponentId)).Distinct()] : [index.Read(installation, null, c.ComponentId)]))]);
+            nodes[installation].Any() ? [.. nodes[installation].Select(n => index.Read(installation, n, c.ComponentId)).Distinct()] : [index.Read(installation, null, c.ComponentId)],
+            index.Read(installation, null, c.ComponentId)))]);
     }
 }

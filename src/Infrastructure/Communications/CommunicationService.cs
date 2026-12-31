@@ -326,6 +326,21 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     private async Task<bool> WithdrawnAsync(CustomerCommunication notice, CancellationToken ct) =>
         notice.KnownIssueId is { } issue && !await db.KnownIssues.AnyAsync(i => i.Id == issue && i.Status == KnownIssueStatus.Approved, ct);
 
+    /// <summary>Whether another description of the known issue was approved after this text was written.</summary>
+    private async Task<bool> OutdatedAsync(CustomerCommunication notice, CancellationToken ct)
+    {
+        if (notice.KnownIssueId is not { } issue)
+        {
+            return false;
+        }
+
+        // A revision the system made for new recipients carries a person's older text on, so it does not count as written.
+        var written = await db.CommunicationRevisions.Where(r => r.CommunicationId == notice.Id && (r.Author != null || r.TemplateText)).MaxAsync(r => (DateTimeOffset?)r.CreatedAt, ct);
+        return await db.KnownIssues.AnyAsync(i => i.Id == issue && db.KnownIssueRevisions.Any(r => r.IssueId == issue && r.Number == i.ApprovedRevision && r.ApprovedAt > written), ct);
+    }
+
+    private const string OutdatedText = "The description of the known issue changed after this message was written. Check the message, save it and approve it again.";
+
     private const string WithdrawnIssue = "The known issue is withdrawn or has not been approved, so nobody is written to about it.";
 
     private async Task RefreshAsync(CustomerCommunication notice, string productName, string vulnerability, DateTimeOffset now, CancellationToken ct)
@@ -428,9 +443,9 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var recipients = await RecipientsAsync(notice, overrides, ct);
         var now = clock.UtcNow;
         var finished = notice.State is CommunicationState.Sent or CommunicationState.PartialFailed or CommunicationState.Failed or CommunicationState.Cancelled;
-        if (!finished && Notices.RevisionHash(Notices.Serialize(content), Notices.Serialize(overrides), Notices.Serialize(recipients)) == current.Sha256)
+        if (!finished && Notices.RevisionHash(Notices.Serialize(content), Notices.Serialize(overrides), Notices.Serialize(recipients)) == current.Sha256 && !await OutdatedAsync(notice, ct))
         {
-            return NoticeResult.Ok<CustomerCommunication>(notice); // Nothing changed: no new revision.
+            return NoticeResult.Ok<CustomerCommunication>(notice); // Nothing changed: no new revision. After a new description of the issue, the same text saved again says that somebody checked it.
         }
 
         if (notice.State == CommunicationState.Approved)
@@ -511,6 +526,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         if (await WithdrawnAsync(notice, ct))
         {
             return NoticeResult.Conflict<CustomerCommunication>(WithdrawnIssue);
+        }
+
+        if (await OutdatedAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(OutdatedText);
         }
 
         var recipients = Notices.Deserialize<RecipientList>(current.Recipients);
@@ -637,6 +657,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         }
 
         var current = await db.CommunicationRevisions.AsNoTracking().SingleAsync(r => r.CommunicationId == id && r.Number == notice.Revision, ct);
+        if (await OutdatedAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(OutdatedText);
+        }
+
         var live = await RecipientsAsync(notice, Notices.Deserialize<RecipientOverrides>(current.Overrides), ct);
         var now = clock.UtcNow;
         if (current.Sha256 != notice.ApprovedSha256 || Notices.Fingerprint(live) != notice.ApprovedFingerprint)

@@ -306,8 +306,13 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         var now = clock.UtcNow;
         var first = issue.ApprovedRevision is null;
         var revision = await db.KnownIssueRevisions.SingleAsync(r => r.IssueId == issue.Id && r.Number == issue.Revision, ct);
-        revision.ApprovedAt = now;
-        revision.ApprovedBy = actor;
+        // An issue brought back after a withdrawal keeps who approved this revision first; the audit has the return.
+        if (revision.ApprovedAt is null)
+        {
+            revision.ApprovedAt = now;
+            revision.ApprovedBy = actor;
+        }
+
         issue.ApprovedRevision = issue.Revision;
         issue.Status = KnownIssueStatus.Approved;
         issue.WithdrawnAt = null;
@@ -362,7 +367,7 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
     /// Writes decisions about releases, all or none. They are drafts and count for nothing, unless the person may approve
     /// and asks for it, in which case the issue itself is approved with them.
     /// </summary>
-    public async Task<Change<IReadOnlyList<KnownIssueAssessment>>> AssessAsync(Guid id, IReadOnlyList<IssueAssessmentInput> items, bool approve, Guid? actor,
+    public async Task<Change<IReadOnlyList<KnownIssueAssessment>>> AssessAsync(Guid id, IReadOnlyList<IssueAssessmentInput> items, bool approve, int? issueRevision, Guid? actor,
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -377,6 +382,19 @@ public sealed class KnownIssueRegistry(AftoryDbContext db, ITenantScope scope, W
         }
 
         var errors = new Dictionary<string, string>();
+        if (approve && issue.Status == KnownIssueStatus.Draft)
+        {
+            // The draft is approved with the releases, so it has to be the text this person saw.
+            if (issueRevision is null)
+            {
+                errors["issueRevision"] = "The issue is still a draft. Say which of its revisions you approve together with the releases.";
+            }
+            else if (issueRevision != issue.Revision)
+            {
+                return Change.Stale<IReadOnlyList<KnownIssueAssessment>>(issue.Revision);
+            }
+        }
+
         if (items.Count is 0 or > MaxAssessmentsAtOnce)
         {
             errors["items"] = $"1–{MaxAssessmentsAtOnce} releases at once.";

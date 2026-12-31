@@ -137,6 +137,7 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
             await SeedAsync();
             await IngestAsync();
             await ReadUnderLoadAsync();
+            await AnalysesAsync();
             await PlannerAndReportsAsync();
         }
         finally
@@ -669,6 +670,127 @@ public sealed class ScaleTests : IClassFixture<PostgresApiFactory>, IAsyncLifeti
     }
 
     // ---- planner, export, reports --------------------------------------------------------------------------------------
+
+    /// <summary>Known issues, ways to a release and patch strategies (NFR-13): 20 components at every installation, 5 channels, 8 strategies.</summary>
+    private async Task AnalysesAsync()
+    {
+        const int Components = 20, Channels = 5;
+        var org = _orgs[0];
+        async Task<JsonNode> Write(HttpMethod method, string path, object body, int? revision = null, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            using var request = new HttpRequestMessage(method, U("/api/v1/" + path)) { Content = JsonContent.Create(body) };
+            if (revision is { } r)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", $"\"{r}\"");
+            }
+
+            return await Json(await org.Client.SendAsync(request), status);
+        }
+
+        var releases = new Dictionary<string, Guid>();
+        string? cursor = null;
+        do
+        {
+            var page = await Json(await org.Client.GetAsync(U($"/api/v1/products/{org.Product}/releases?limit=200{(cursor is null ? "" : $"&cursor={Uri.EscapeDataString(cursor)}")}")));
+            foreach (var r in page["items"]!.AsArray())
+            {
+                releases[r!["releaseExternalId"]!.GetValue<string>()] = r["id"]!.GetValue<Guid>();
+            }
+
+            cursor = page["page"]?["nextCursor"]?.GetValue<string>();
+        }
+        while (cursor is not null);
+
+        var ids = org.Releases.Select(r => releases[r.Id]).ToList();
+        var keys = Enumerable.Range(0, Components).Select(i => $"part-{i:00}").ToList();
+        await Write(HttpMethod.Put, "environment-components", new { components = keys.Select(k => new { key = k, name = $"Part {k}", kind = "database", comparison = "dotted" }) }, 0);
+        await Parallel.ForEachAsync(org.Installations.Index(), new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (i, _) =>
+            await Write(HttpMethod.Post, $"installations/{i.Item}/environment",
+                new { items = keys.Select((k, n) => new { componentKey = k, value = $"{10 + ((i.Index + n) % 7)}.{n}" }) }));
+        await Write(HttpMethod.Put, $"products/{org.Product}/lifecycle-policy", new
+        {
+            channels = ids.Chunk((int)Math.Ceiling(ids.Count / (double)Channels)).Select((c, i) => new
+            {
+                name = $"v{i + 1}",
+                isDefault = i == 0,
+                releases = c.Select(r => new { releaseId = r, supportUntil = (string?)null }),
+                allowedReleaseIds = Array.Empty<Guid>(),
+            }),
+            exceptions = Array.Empty<object>(),
+        }, 0);
+        await Write(HttpMethod.Put, $"products/{org.Product}/upgrade-policy", new
+        {
+            releases = ids.Select((r, i) => new
+            {
+                releaseId = r,
+                complete = true,
+                needs = keys.Select((k, n) => new { anyOf = new[] { new { componentKey = k, from = $"{8 + (i * (n % 4) / ids.Count)}" } } }),
+            }),
+            transitions = ids.SelectMany((r, i) => new[] { 1, 2, 7 }.Where(d => i + d < ids.Count)
+                .Select(d => new { fromReleaseId = r, toReleaseId = ids[i + d], rule = "allowed", schemaMigration = "automatic", reversible = "no" })),
+        }, 0);
+        var issue = (await Write(HttpMethod.Post, "known-issues", new
+        {
+            productId = org.Product,
+            externalId = "SCALE-1",
+            content = new { category = "regression", severity = "high", title = "Synthetic fault", symptoms = "Synthetic symptoms of the scale run." },
+        }, status: HttpStatusCode.Created))["id"]!.GetValue<Guid>();
+        await Write(HttpMethod.Put, $"known-issues/{issue}/assessments", new
+        {
+            approve = true,
+            issueRevision = 1,
+            items = ids.Select((r, i) => new { releaseId = r, revision = 0, outcome = i == ids.Count - 1 ? "fixed" : i % 9 == 8 ? "not_affected" : "affected", reason = "Synthetic decision of the scale run." }),
+        });
+
+        object Hours(int from, int to) => new { from, to, source = "synthetic" };
+        var names = Enumerable.Range(1, Channels).Select(i => $"v{i}").ToList();
+        var question = new
+        {
+            productId = org.Product,
+            knownIssueId = issue,
+            startsOn = "2027-01-04",
+            branches = names.Select(n => new { name = n, fix = "possible", development = Hours(20, 40), testing = Hours(8, 16), release = Hours(2, 4), maintenance = Hours(4, 6), maintenanceMonths = 6 }),
+            costs = new { rolloutDirect = Hours(2, 4), rolloutViaIntermediate = Hours(6, 8), rolloutWithEnvironment = Hours(16, 40), customerService = Hours(1, 2) },
+            capacity = new { development = 40, testing = 20, rollout = 40, service = 20 },
+            // The newest channel always gets the fix; the other four in eight different sets.
+            strategies = Enumerable.Range(0, 8).Select(s => new
+            {
+                name = $"Set {s}",
+                branches = names.Select((n, i) => i == Channels - 1 || (s >> i & 1) == 1
+                    ? new { branch = n, action = "fix_here", moveTo = (string?)null }
+                    : new { branch = n, action = "move_to", moveTo = (string?)names[^1] }),
+            }),
+        };
+        var target = ids[^1];
+        var reads = new (string Name, Func<Task<HttpResponseMessage>> Send)[]
+        {
+            ("Whom a known issue concerns", () => org.Client.GetAsync(U($"/api/v1/known-issues/{issue}/impact"))),
+            ("Way of one installation to a release", () => org.Client.GetAsync(U($"/api/v1/installations/{org.Installations[Random.Shared.Next(org.Installations.Count)]}/upgrade-path?targetReleaseId={target}"))),
+            ("Readiness of the whole base", () => org.Client.GetAsync(U($"/api/v1/products/{org.Product}/upgrade-readiness?targetReleaseId={target}"))),
+            ("Comparison of 8 strategies", () => org.Client.PostAsJsonAsync(U("/api/v1/patch-strategies/preview"), question)),
+        };
+        _md.AppendLine("## Known issues, ways to a release and strategies (NFR-13)").AppendLine()
+            .AppendLine(CultureInfo.InvariantCulture, $"{org.Installations.Count} installations, {ids.Count} releases, {Components} components at each, {Channels} channels, 8 strategies; each read 20 times.").AppendLine()
+            .AppendLine("| Read | Response time | Largest answer |").AppendLine("|---|---|---|");
+        foreach (var (name, send) in reads)
+        {
+            var took = new List<double>();
+            var bytes = 0;
+            for (var i = 0; i < 20; i++)
+            {
+                var watch = Stopwatch.StartNew();
+                using var response = await send();
+                var body = await response.Content.ReadAsByteArrayAsync();
+                took.Add(watch.Elapsed.TotalMilliseconds);
+                bytes = Math.Max(bytes, body.Length);
+                Assert.True(response.IsSuccessStatusCode, $"{name}: {response.StatusCode}: {Encoding.UTF8.GetString(body)}");
+            }
+
+            _md.AppendLine(CultureInfo.InvariantCulture, $"| {name} | {Stats(took)} | {bytes / 1024} KiB |");
+        }
+
+        _md.AppendLine();
+    }
 
     private async Task PlannerAndReportsAsync()
     {

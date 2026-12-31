@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { MessageKey } from '../i18n/messages';
+import { Link } from '../router';
 import type { ReleaseName } from '../api/knownIssues';
 import type { InstallationUpgrade, UpgradeNeed, UpgradeObstacle, UpgradeOutcome, UpgradePath, UpgradeStep } from '../api/upgrades';
 import { useI18n } from '../i18n/I18nProvider';
@@ -164,7 +165,13 @@ export function UpgradeWay({ row }: { row: InstallationUpgrade }) {
   const { t } = useI18n();
   return (
     <>
-      {row.startUnknown && (
+      {row.serverList !== 'confirmed' && (
+        <p className="notice">
+          {t(`upgrade.servers.${row.serverList}`)}{' '}
+          <Link href={`/installations/${row.installationId}`}>{t('upgrade.servers.confirm')}</Link>
+        </p>
+      )}
+      {row.startUnknown && (row.unconfirmedNodes.length > 0 || row.paths.length === 0) && (
         <p className="notice">
           {t('upgrade.startUnknown')}
           {row.unconfirmedNodes.length > 0 && (

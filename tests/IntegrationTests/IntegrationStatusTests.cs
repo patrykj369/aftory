@@ -290,6 +290,7 @@ public class IntegrationStatusTests(PostgresApiFactory factory) : IClassFixture<
         Assert.Equal([
             "GET /api/v1/integration/observations/latest",
             "GET /api/v1/integration/source",
+            "POST /api/v1/ingest/environment",
             "POST /api/v1/ingest/events",
             "POST /api/v1/ingest/events/dry-run",
             "POST /api/v1/integration/installed-base",

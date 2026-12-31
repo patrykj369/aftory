@@ -45,7 +45,12 @@ public static class UpgradeWords
         var actions = new List<UpgradeAction>();
         void Add(string kind, UpgradeReleaseRef? from, UpgradeReleaseRef? to, string what, string? timing = null, string? role = null, StepView? step = null) =>
             actions.Add(new(actions.Count + 1, kind, from, to, what, timing, role, step?.SchemaMigration, step?.Reversible, step?.Note, step?.SupportEnded == true));
-        if (i.StartUnknown)
+        if (i.ServerList != "confirmed")
+        {
+            Add(Data, null, null, w.T("Confirm the server list of this installation", "Potwierdź listę serwerów tej instalacji"));
+        }
+
+        if (i.StartUnknown && (i.UnconfirmedNodes.Count > 0 || i.Paths.Count == 0))
         {
             Add(Data, null, null, w.T("Confirm what runs: ", "Potwierdź, co działa: ")
                 + (i.UnconfirmedNodes.Count > 0 ? string.Join(", ", i.UnconfirmedNodes) : w.T("the installation has no servers", "instalacja nie ma serwerów")));

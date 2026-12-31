@@ -9936,7 +9936,7 @@ paths:
       tags: [Known issues]
       operationId: assessKnownIssueReleases
       summary: >-
-        Writes decisions about releases, each on top of the revision its author saw (0 for none). approve true approves them, and a draft issue with them. Administrator, Security Manager or Operator. Approving needs Administrator or Security Manager.
+        Writes decisions about releases, each on top of the revision its author saw (0 for none). approve true approves them, and a draft issue with them; issueRevision then says which text of the issue was read (412 when there is a newer one). Administrator, Security Manager or Operator. Approving needs Administrator or Security Manager.
       x-aftory-status: implemented
       x-aftory-task: PSCP-177
       parameters:
@@ -9945,7 +9945,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessmentInput' } }, approve: { type: boolean } } }
+            schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessmentInput' } }, approve: { type: boolean }, issueRevision: { type: integer } } }
       responses:
         '200':
           description: Answer
@@ -16690,7 +16690,7 @@ components:
       type: object
       description: >-
         One installation on the way to a release. indicative comes from versions people entered and never counts in a sum.
-      required: [installationId, installationExternalId, customerId, customerName, environment, outcome, noPath, basis, startUnknown, unconfirmedNodes, dependencyCycle, paths, indicative, inputSha256]
+      required: [installationId, installationExternalId, customerId, customerName, environment, outcome, noPath, basis, startUnknown, serverList, unconfirmedNodes, dependencyCycle, paths, indicative, inputSha256]
       properties:
         installationId: { $ref: '#/components/schemas/Id' }
         installationExternalId: { type: string }
@@ -16701,6 +16701,7 @@ components:
         noPath: { enum: [none, forbidden, not_described] }
         basis: { enum: [confirmed, declared] }
         startUnknown: { type: boolean }
+        serverList: { enum: [confirmed, unconfirmed, expired, incomplete] }
         unconfirmedNodes: { type: array, items: { type: string } }
         dependencyCycle: { type: boolean }
         paths: { type: array, items: { $ref: '#/components/schemas/UpgradePath' } }
@@ -17272,7 +17273,7 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Id' }
         comparisonId: { $ref: '#/components/schemas/Id' }
-        comparisonTitle: { type: string }
+        comparisonTitle: { type: [string, 'null'], description: Null when the comparison stands on a product this person does not see. }
         campaignId: { $ref: '#/components/schemas/Id' }
         strategyKey: { type: string }
         strategyName: { type: [string, 'null'] }

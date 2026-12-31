@@ -238,7 +238,7 @@ export interface PatchComparisonSummary {
 export interface PatchDecision {
   id: string;
   comparisonId: string;
-  comparisonTitle: string;
+  comparisonTitle: string | null;
   campaignId: string;
   strategyKey: string;
   strategyName: string | null;

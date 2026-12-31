@@ -71,7 +71,7 @@ public sealed record ExceptionInput(Guid InstallationId, string Reason, DateTime
 /// campaign is reviewed again on every evidence, assessment, scope or policy change and by a periodic sweep (expiry), and
 /// reopened with its causes when the closure no longer holds. Nothing here changes an evidence state.
 /// </summary>
-public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, JoinedVulnerabilities joined, WebhookNotifier notifier, AuditLog audit,
+public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaigns, JoinedVulnerabilities joined, IssueCampaignScope scope, WebhookNotifier notifier, AuditLog audit,
     Outbox outbox, IClock clock)
 {
     public const int MaxExceptionDays = 365;
@@ -131,6 +131,12 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Facts grow old without any event: what is not surely out of scope today counts before anything is closed.
+        if (await db.Campaigns.AsNoTracking().Where(c => c.Id == campaignId && c.KnownIssueId != null).Select(c => (Guid?)c.ProductId).SingleOrDefaultAsync(ct) is { } product)
+        {
+            await scope.ReturnAsync(product, ct);
+        }
+
         var campaign = await LockAsync(campaignId, ct);
         if (campaign is null)
         {
@@ -145,6 +151,8 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         var checkedNow = (await CheckAsync(campaignId, ct))!.Value;
         if (!checkedNow.Check.Holds)
         {
+            // Nothing is closed, but the installations that came back stay in the campaign.
+            await tx.CommitAsync(ct);
             return new(ClosureOutcome.Blocked, null, Detail: "Closure conditions are not met: every installation in scope must be fixed or not affected "
                 + "with valid evidence, or covered by an exception in force, and no new installation may wait for a decision.", Check: checkedNow.Check);
         }
@@ -189,7 +197,7 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
                 ? "Another campaign for this product and vulnerability is running." : "Another campaign for this known issue is running.");
         }
 
-        if (campaign.KnownIssueId is { } issueId && !await db.KnownIssues.AnyAsync(i => i.Id == issueId && i.Status == KnownIssueStatus.Approved, ct))
+        if (!await IssueCountsAsync(campaign, ct))
         {
             return new(ClosureOutcome.Conflict, null, Detail: "The known issue is withdrawn. Approve it again first.");
         }
@@ -205,11 +213,12 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
     }
 
     /// <summary>
-    /// Reviews the closed campaigns of the tenant (optionally of one product) and reopens those whose closure no longer
+    /// Brings back installations that nothing keeps out of a campaign any more, then reviews the closed campaigns of the tenant (optionally of one product) and reopens those whose closure no longer
     /// holds (FR-064). Runs inside the caller's unit of work: the outbox dispatcher's transaction or the periodic sweep.
     /// </summary>
     public async Task<int> ReviewAsync(Guid? productId, CancellationToken ct)
     {
+        await scope.ReturnAsync(productId, ct);
         var closed = await db.Campaigns.Where(c => (c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope)
                 && (productId == null || c.ProductId == productId)
                 // Nobody works on a withdrawn issue: what it said about releases no longer counts, which is not the fault coming back.
@@ -226,6 +235,11 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
 
             var (_, check, exceptions) = (await CheckAsync(id, ct))!.Value;
             if (StillHolds(campaign.Status, check))
+            {
+                continue;
+            }
+
+            if (!await IssueCountsAsync(campaign, ct))
             {
                 continue;
             }
@@ -454,6 +468,18 @@ public sealed class CampaignClosure(AftoryDbContext db, CampaignService campaign
         campaign.UpdatedAt = now;
     }
 
+    /// <summary>Whether the known issue of the campaign still counts. It stays locked until the end, so nobody withdraws it while its campaign comes back.</summary>
+    private async Task<bool> IssueCountsAsync(Campaign campaign, CancellationToken ct)
+    {
+        if (campaign.KnownIssueId is not { } issue)
+        {
+            return true;
+        }
+
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM aftory.known_issues WHERE id = {issue} FOR SHARE", ct);
+        return await db.KnownIssues.AnyAsync(i => i.Id == issue && i.Status == KnownIssueStatus.Approved, ct);
+    }
+
     private async Task<Campaign?> LockAsync(Guid campaignId, CancellationToken ct)
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM aftory.campaigns WHERE id = {campaignId} FOR UPDATE", ct);
@@ -514,7 +540,7 @@ public sealed class ReviewClosedCampaigns(AftoryDbContext db, CampaignClosure cl
 
 /// <summary>
 /// Periodic review of closed campaigns in every organisation: catches what no event announces, such as evidence or an
-/// exception that simply expired (FR-064). Each organisation is reviewed in its own scope and unit of work.
+/// exception that simply expired (FR-064), or a fact that kept an installation out of a campaign and grew old (docs/114 §6). Each organisation is reviewed in its own scope and unit of work.
 /// </summary>
 public sealed class CampaignReviewSweep(IServiceScopeFactory scopes)
 {
@@ -525,7 +551,9 @@ public sealed class CampaignReviewSweep(IServiceScopeFactory scopes)
         {
             var db = scope.ServiceProvider.GetRequiredService<AftoryDbContext>();
             tenants = await db.Campaigns.IgnoreQueryFilters()
-                .Where(c => c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope)
+                .Where(c => c.Status == CampaignStatus.VerifiedClosed || c.Status == CampaignStatus.ClosedWithExceptions || c.Status == CampaignStatus.ClosedWithoutScope
+                    // An open campaign too, when it left something out because of a fact that may have grown old.
+                    || db.CampaignInstallations.IgnoreQueryFilters().Any(s => s.CampaignId == c.Id && s.Status == CampaignInstallationStatus.Excluded && s.ExclusionReason == ExclusionReasons.ConditionNotMet))
                 .Select(c => c.TenantId).Distinct().ToListAsync(ct);
         }
 

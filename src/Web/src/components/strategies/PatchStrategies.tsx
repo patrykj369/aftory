@@ -260,13 +260,17 @@ function NewComparison({
   const base = first.kind === 'ready' && 'document' in first.value ? first.value.document : null;
   const compare = () => {
     if (!base) return;
-    const request = requestOf(draft, productId, subject, asked?.document.strategies.some((s) => s.template) ? asked.document : base);
     setBusy(true);
     setError(null);
-    client
-      .previewPatchStrategies(tenant.tenantId, request)
+    // Next to a person's own strategies the server takes the ready ones as given, so they are first built for the form as it is now.
+    const ready = draft.own.length === 0 ? Promise.resolve(base) : client.previewPatchStrategies(tenant.tenantId, requestOf({ ...draft, own: [] }, productId, subject, base));
+    ready
+      .then((built) => {
+        const request = requestOf(draft, productId, subject, built);
+        return client.previewPatchStrategies(tenant.tenantId, request).then((document) => ({ request, document }));
+      })
       .then(
-        (document) => setAsked({ draft, request, document }),
+        (answer) => setAsked({ draft, ...answer }),
         (err: unknown) => setError(problemText(err, failed)),
       )
       .finally(() => setBusy(false));

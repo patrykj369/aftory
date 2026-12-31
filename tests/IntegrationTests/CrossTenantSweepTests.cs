@@ -176,6 +176,7 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
         await Json(await admin.PutAsJsonAsync(U($"/api/v1/known-issues/{issue}/assessments"), new
         {
             approve = true,
+            issueRevision = 1,
             items = new[] { new { releaseId = releases["lab-app-b101"], revision = 0, outcome = "affected", reason = $"{Marker} decision" } },
         }));
         ids["references:referenceId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/known-issues/{issue}/references"),

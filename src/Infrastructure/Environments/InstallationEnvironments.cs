@@ -19,6 +19,12 @@ public sealed record FactInput(string? ComponentKey, Guid? NodeId, string? Value
 /// <summary>One fact of a source, which names records by their external ids.</summary>
 public sealed record SourceFactInput(string? InstallationExternalId, string? NodeExternalId, string? ComponentKey, string? Value, bool? Absent, DateTimeOffset? ObservedAt);
 
+/// <summary>What the database keeps: the moment in UTC, to a microsecond. The same fact sent again is then recognised.</summary>
+internal static class FactTime
+{
+    public static DateTimeOffset? Stored(DateTimeOffset? at) => at is { } t ? new DateTimeOffset(t.UtcTicks - (t.UtcTicks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero) : null;
+}
+
 public sealed record IngestedFacts(int Recorded, int Unchanged);
 
 /// <summary>What is known about one component of an installation (NodeId null) or of one of its servers.</summary>
@@ -178,7 +184,7 @@ public sealed partial class InstallationEnvironments(AftoryDbContext db, ITenant
                 ComponentId = components[item.ComponentKey!.Trim()],
                 Value = item.Absent == true ? null : item.Value!.Trim(),
                 Origin = FactOrigin.Manual,
-                ObservedAt = item.ObservedAt,
+                ObservedAt = FactTime.Stored(item.ObservedAt),
                 RecordedAt = now,
                 RecordedBy = actor,
             });
@@ -260,7 +266,7 @@ public sealed partial class InstallationEnvironments(AftoryDbContext db, ITenant
                     Value = item.Absent == true ? null : item.Value!.Trim(),
                     Origin = FactOrigin.Source,
                     SourceId = source.Id,
-                    ObservedAt = item.ObservedAt,
+                    ObservedAt = FactTime.Stored(item.ObservedAt),
                     RecordedAt = now,
                 });
             }

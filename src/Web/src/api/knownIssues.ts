@@ -316,8 +316,8 @@ export const withdrawKnownIssue = (tenantId: string, id: string, reason: string)
 
 export const listIssueReleases = (tenantId: string, id: string, signal?: AbortSignal) =>
   api<{ items: KnownIssueRelease[] }>(`${at(id)}/releases`, { tenantId, signal });
-export const assessIssueReleases = (tenantId: string, id: string, items: KnownIssueAssessmentInput[], approve: boolean) =>
-  api<{ items: KnownIssueAssessment[] }>(`${at(id)}/assessments`, { method: 'PUT', body: { items, approve }, tenantId });
+export const assessIssueReleases = (tenantId: string, id: string, items: KnownIssueAssessmentInput[], approve: boolean, issueRevision: number) =>
+  api<{ items: KnownIssueAssessment[] }>(`${at(id)}/assessments`, { method: 'PUT', body: { items, approve, ...(approve && { issueRevision }) }, tenantId });
 export const approveIssueAssessments = (tenantId: string, id: string, items: { releaseId: string; revision: number }[]) =>
   api<{ items: KnownIssueAssessment[] }>(`${at(id)}/assessments/approve`, { method: 'POST', body: { items }, tenantId });
 export const reviewIssueAssessment = (tenantId: string, id: string, body: { releaseId: string; revision: number; reason: string }) =>

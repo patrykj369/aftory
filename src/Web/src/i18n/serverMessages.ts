@@ -926,6 +926,10 @@ const polish: Record<string, string> = {
   'Approve the known issue first: customers are told only what was approved.': 'Najpierw zatwierdź znany problem: klienci dostają tylko to, co zatwierdzono.',
   'The known issue is withdrawn or has not been approved, so nobody is written to about it.':
     'Znany problem jest wycofany albo niezatwierdzony, więc nikt nie dostanie o nim wiadomości.',
+  'The description of the known issue changed after this message was written. Check the message, save it and approve it again.':
+    'Opis znanego problemu zmienił się po napisaniu tej wiadomości. Sprawdź wiadomość, zapisz ją i zatwierdź ponownie.',
+  'The issue is still a draft. Say which of its revisions you approve together with the releases.':
+    'Problem jest jeszcze szkicem. Podaj, którą jego wersję zatwierdzasz razem z wydaniami.',
   'Not on the dictionary of environment components.': 'Tego składnika nie ma na liście składników środowiska.',
   'Between 1 and {} days.': 'Od 1 do {} dni.',
   'Required. An empty list takes every component off the dictionary.': 'Wymagane. Pusta lista usuwa wszystkie składniki.',
@@ -992,7 +996,7 @@ const polish: Record<string, string> = {
   'A channel of the release lifecycle.': 'Kanał z cyklu życia wydań.',
   'Approve the known issue first: a strategy needs approved content and assessments.':
     'Najpierw zatwierdź znany problem: strategia potrzebuje zatwierdzonego opisu i ocen wydań.',
-  'Name one vulnerability known to this organisation, or one known issue.': 'Wskaż jedną podatność znaną tej organizacji albo jeden znany problem.',
+  'Name one vulnerability known in this product, or one known issue.': 'Wskaż jedną podatność znaną w tym produkcie albo jeden znany problem.',
   'At most {} requirements, each with 1 to {} alternatives.': 'Najwyżej {} wymagań, każde z 1 do {} możliwości.',
   'Registered releases of this product.': 'Zarejestrowane wydania tego produktu.',
   'Between {} and {} strategies.': 'Od {} do {} strategii.',

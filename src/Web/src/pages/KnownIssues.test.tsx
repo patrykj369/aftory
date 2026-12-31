@@ -210,7 +210,7 @@ describe('KnownIssuePage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /How you know/ }), { target: { value: 'Test 41' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and approve with the issue' }));
     await waitFor(() =>
-      expect(api.assessIssueReleases).toHaveBeenCalledWith('t1', 'k1', [{ releaseId: 'r1', revision: 0, outcome: 'affected', reason: 'Test 41' }], true),
+      expect(api.assessIssueReleases).toHaveBeenCalledWith('t1', 'k1', [{ releaseId: 'r1', revision: 0, outcome: 'affected', reason: 'Test 41' }], true, 2),
     );
     expect(await screen.findByText('Decisions saved.')).toBeTruthy();
   });

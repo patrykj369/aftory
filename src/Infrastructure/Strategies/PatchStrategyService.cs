@@ -99,7 +99,15 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var rows = await db.PatchComparisons.AsNoTracking().Where(c => (productId == null || c.ProductId == productId) && (knownIssueId == null || c.KnownIssueId == knownIssueId)
                 && (vulnerability == null || c.VulnerabilityId == vulnerability.Id))
             .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).Take(MaxListed).ToListAsync(ct);
-        return await SummariesAsync(rows, ct);
+        // One that stands on a product this person may not see is not opened (ReadableAsync), so it is not listed by its title either.
+        var visible = await VisibleAsync(rows, ct);
+        return await SummariesAsync([.. rows.Where(r => r.RelatedProducts.All(visible.Contains))], ct);
+    }
+
+    private async Task<IReadOnlySet<Guid>> VisibleAsync(IEnumerable<PatchComparison> rows, CancellationToken ct)
+    {
+        var related = rows.SelectMany(r => r.RelatedProducts).Distinct().ToList();
+        return related.Count == 0 ? new HashSet<Guid>() : (await db.Products.AsNoTracking().Where(p => related.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
     }
 
     /// <summary>Null when there is no such comparison, or it stands on a product this person may not see.</summary>
@@ -113,7 +121,7 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var decisions = await db.PatchDecisions.AsNoTracking().Where(d => db.PatchComparisons.Any(c => c.Id == d.ComparisonId && c.ProductId == row.ProductId
                 && c.VulnerabilityId == row.VulnerabilityId && c.KnownIssueId == row.KnownIssueId))
             .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id).Take(MaxListed).ToListAsync(ct);
-        return new((await SummariesAsync([row], ct))[0], document, await DecisionsAsync(decisions, ct), await RunningAsync(row.ProductId, SubjectOf(row), ct));
+        return await SummariesAsync([row], ct) is not [var summary, ..] ? null : new(summary, document, await DecisionsAsync(decisions, ct), await RunningAsync(row.ProductId, SubjectOf(row), ct));
     }
 
     /// <summary>What was decided for a campaign, the decision in force first.</summary>
@@ -130,10 +138,22 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
 
     private static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private Task<Guid?> RunningAsync(Guid productId, Subject subject, CancellationToken ct) => db.Campaigns.AsNoTracking()
-        .Where(c => c.ProductId == productId && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened)
-            && (subject.Kind == SubjectKind.KnownIssue ? c.KnownIssueId == subject.Id : c.VulnerabilityId == subject.Id))
-        .OrderBy(c => c.CreatedAt).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+    /// <summary>The campaign about the subject; one about another identifier of the same vulnerability counts (ADR-038).</summary>
+    private async Task<Guid?> RunningAsync(Guid productId, Subject subject, CancellationToken ct)
+    {
+        var running = db.Campaigns.AsNoTracking().Where(c => c.ProductId == productId && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened));
+        if (subject.Kind == SubjectKind.KnownIssue)
+        {
+            running = running.Where(c => c.KnownIssueId == subject.Id);
+        }
+        else
+        {
+            var same = (await joined.GroupAsync(subject.Id, ct)).Ids;
+            running = running.Where(c => c.VulnerabilityId != null && same.Contains(c.VulnerabilityId.Value));
+        }
+
+        return await running.OrderBy(c => c.CreatedAt).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+    }
 
     private async Task<IReadOnlyList<PatchComparisonSummary>> SummariesAsync(IReadOnlyList<PatchComparison> rows, CancellationToken ct)
     {
@@ -144,10 +164,16 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var result = new List<PatchComparisonSummary>();
         foreach (var row in rows)
         {
+            // A subject this person may no longer read, such as a vulnerability whose record left their products, hides the comparison.
+            if (subjects.GetValueOrDefault(SubjectOf(row)) is not { } subject)
+            {
+                continue;
+            }
+
             // Asked again with the same request. A question that cannot be asked any more is one whose data changed.
             var now = (await AskAsync(JsonSerializer.Deserialize<PatchRequest>(row.Request, Json)!, ct)).Value;
             bool? changed = now?.Document.InputSha256 == row.InputSha256 ? false : now is { HiddenProducts: true } || row.OutsideAccess ? null : true;
-            result.Add(new(row, subjects[SubjectOf(row)].Ref, names[row.ProductId], row.CreatedBy is { } who ? people.GetValueOrDefault(who) : null, changed));
+            result.Add(new(row, subject.Ref, names[row.ProductId], row.CreatedBy is { } who ? people.GetValueOrDefault(who) : null, changed));
         }
 
         return result;
@@ -158,10 +184,14 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var ids = decisions.Select(d => d.ComparisonId).Distinct().ToList();
         var comparisons = await db.PatchComparisons.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var people = await db.NamesAsync(decisions.Select(d => d.CreatedBy), ct);
+        var visible = await VisibleAsync(comparisons.Values, ct);
         return [.. decisions.Select(d =>
         {
-            var strategy = Read(comparisons[d.ComparisonId])?.Strategies.FirstOrDefault(s => s.Key == d.StrategyKey);
-            return new PatchDecisionView(d, strategy?.Name, strategy?.Template, d.CreatedBy is { } who ? people.GetValueOrDefault(who) : null, comparisons[d.ComparisonId].Title);
+            // Words people wrote in a comparison may name a product this person does not see; the decision itself stays visible.
+            var comparison = comparisons[d.ComparisonId];
+            var readable = comparison.RelatedProducts.All(visible.Contains);
+            var strategy = Read(comparison)?.Strategies.FirstOrDefault(s => s.Key == d.StrategyKey);
+            return new PatchDecisionView(d, readable ? strategy?.Name : null, strategy?.Template, d.CreatedBy is { } who ? people.GetValueOrDefault(who) : null, readable ? comparison.Title : null);
         })];
     }
 
@@ -285,7 +315,7 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var installations = inScope.Select(e => Installation(e, lifecycle, decided)).ToList();
         var targets = patch.Select(b => b.FixTarget).OfType<Guid>().Distinct().ToList();
         var (ways, hidden) = await upgrades.WaysAsync(productId, augmented, targets, [.. installations.Select(i => i.Id)], ct);
-        var deadline = request.Deadline ?? (campaign is null ? null : await db.Campaigns.AsNoTracking().Where(c => c.Id == campaign).Select(c => c.DueAt).SingleAsync(ct));
+        var deadline = request.Deadline?.ToUniversalTime() ?? (campaign is null ? null : await db.Campaigns.AsNoTracking().Where(c => c.Id == campaign).Select(c => c.DueAt).SingleAsync(ct));
         var asked = new PatchInput(patch, installations, Ways(installations, ways), strategies, numbers.Estimates, numbers.WeeklyHours, request.StartsOn ?? DateOnly.FromDateTime(now.UtcDateTime), deadline,
             request.UndecidedLimitPercent ?? PatchStrategies.DefaultUndecidedLimitPercent);
         var result = PatchStrategies.Compare(asked);
@@ -333,9 +363,11 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
                 : ((await db.SubjectNamesAsync([Subject.KnownIssue(issueId)], ct))[Subject.KnownIssue(issueId)], null);
         }
 
+        // Without a finding, a decision, a match or a campaign in this product there is nothing to compare, and nothing is known.
         return request is { VulnerabilityId: { } identifier, KnownIssueId: null } && await joined.PrimaryAsync(identifier, ct) is { } vulnerability
+            && (await joined.ProductsAsync(vulnerability.Id, ct)).Contains(productId)
             ? (new(SubjectKind.Vulnerability, vulnerability.Id, vulnerability.Identifier, null), null)
-            : (null, Change.Invalid<Asked>("vulnerabilityId", "Name one vulnerability known to this organisation, or one known issue."));
+            : (null, Change.Invalid<Asked>("vulnerabilityId", "Name one vulnerability known in this product, or one known issue."));
     }
 
     private async Task<(IReadOnlyList<InstallationExposure> Rows, bool Truncated)> ScopeAsync(Guid productId, Subject subject, CancellationToken ct)
@@ -360,7 +392,7 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         // The channel of the installation, and when that one does not list the release, the first that does.
         string? Branch(Guid release) => (own?.Releases.Any(r => r.ReleaseId == release) == true ? own : lifecycle.Channels.FirstOrDefault(c => c.Releases.Any(r => r.ReleaseId == release)))?.Name;
         var runs = e.Nodes.Select(n => n.Evidence.Result.State == NodeEvidenceState.VerifiedObservation ? n.Evidence.Result.ReleaseId : null).ToList();
-        return new(installation.Id, installation.CustomerId, installation.Environment == InstallationEnvironment.Production, runs.Count == 0 || runs.Contains(null),
+        return new(installation.Id, installation.CustomerId, installation.Environment == InstallationEnvironment.Production, e.Installation.Topology.BlocksFixConfirmation || runs.Count == 0 || runs.Contains(null),
             [.. runs.OfType<Guid>().Distinct().Order().Where(r => decided.GetValueOrDefault(r)?.Outcome is not (AssessmentOutcome.Fixed or AssessmentOutcome.NotAffected))
                 .Select(r => new PatchStart(r, Branch(r), decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Affected))]);
     }
@@ -711,18 +743,23 @@ public sealed class PatchStrategyService(AftoryDbContext db, UpgradeEvaluator up
         var releaseIds = names.Values.Select(n => n.TargetReleaseId ?? campaign.TargetReleaseId).OfType<Guid>().Distinct().ToList();
         var labels = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.VersionLabel, ct);
         var tasks = new List<TaskDraft>();
+        var fixedHere = strategy.Branches.Where(b => b.Action == SnakeEnumPublic.ToWire(BranchAction.FixHere)).Select(b => b.Branch).ToHashSet(StringComparer.Ordinal);
+        var planned = document.Branches.Where(b => fixedHere.Contains(b.Name) && b.Target is { Planned: true }).ToList();
         if (backports)
         {
-            var fixedHere = strategy.Branches.Where(b => b.Action == SnakeEnumPublic.ToWire(BranchAction.FixHere)).Select(b => b.Branch).ToHashSet(StringComparer.Ordinal);
-            tasks.AddRange(document.Branches.Where(b => fixedHere.Contains(b.Name) && b.Target is { Planned: true }).Select(b => new TaskDraft($"patch/branch/{Sha(b.Name)[..32]}", CampaignTaskType.Analysis,
+            tasks.AddRange(planned.Select(b => new TaskDraft($"patch/branch/{Sha(b.Name)[..32]}", CampaignTaskType.Analysis,
                 words.T($"Release the fix in the channel {b.Name} as {b.Target!.Label}, based on {b.Target.BasedOn!.VersionLabel}",
                     $"Wydać poprawkę w kanale {b.Name} jako {b.Target.Label}, na podstawie {b.Target.BasedOn.VersionLabel}"), null, null)));
         }
 
         tasks.AddRange(wanted.Select(i => names[i]).OrderBy(n => n.ExternalId, StringComparer.Ordinal).Select(n =>
         {
-            var target = (n.TargetReleaseId ?? campaign.TargetReleaseId) is { } t ? labels.GetValueOrDefault(t) : null;
-            return new TaskDraft($"patch/{n.Id:N}/{(n.TargetReleaseId ?? campaign.TargetReleaseId ?? Guid.Empty):N}", CampaignTaskType.Update, target is null
+            // The decision sets a registered release on the installation. Where it set none, the way leads to a planned one, and the
+            // release of the whole campaign would be a wrong answer; with several planned ones the task names none.
+            var release = n.TargetReleaseId ?? (planned.Count == 0 ? campaign.TargetReleaseId : null);
+            var target = release is { } t ? labels.GetValueOrDefault(t) : planned.Count == 1 ? planned[0].Target!.Label : null;
+            var mark = release is null && planned.Count == 1 ? Sha(planned[0].Target!.Label)[..32] : $"{release ?? Guid.Empty:N}";
+            return new TaskDraft($"patch/{n.Id:N}/{mark}", CampaignTaskType.Update, target is null
                 ? words.T($"Install the release with the fix · {n.ExternalId}", $"Zainstalować wydanie z poprawką · {n.ExternalId}")
                 : words.T($"Update to {target} · {n.ExternalId}", $"Aktualizacja do {target} · {n.ExternalId}"), n.Id, n.ExternalId);
         }));

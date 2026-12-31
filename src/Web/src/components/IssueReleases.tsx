@@ -79,7 +79,7 @@ export function IssueReleases({
     const items = all
       .filter((r) => chosen.has(r.releaseId))
       .map((r) => ({ releaseId: r.releaseId, revision: r.latestRevision, outcome, reason: reason.trim() }));
-    run(client.assessIssueReleases(tenant.tenantId, issue.id, items, approve), () => {
+    run(client.assessIssueReleases(tenant.tenantId, issue.id, items, approve, issue.revision), () => {
       setChosen(new Set());
       setReason('');
     });

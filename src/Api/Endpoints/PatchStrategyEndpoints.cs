@@ -18,7 +18,7 @@ internal static class PatchStrategyEndpoints
     public sealed record SummaryDto(Guid Id, Guid ProductId, string ProductName, SubjectRef Subject, string Title, string InputSha256, string Sha256, bool? DataChanged, DateTimeOffset CreatedAt,
         string? CreatedByName);
 
-    public sealed record DecisionDto(Guid Id, Guid ComparisonId, string ComparisonTitle, Guid CampaignId, string StrategyKey, string? StrategyName, string? Template, string Reason, bool WasRecommended,
+    public sealed record DecisionDto(Guid Id, Guid ComparisonId, string? ComparisonTitle, Guid CampaignId, string StrategyKey, string? StrategyName, string? Template, string Reason, bool WasRecommended,
         Guid? ReplacesId, DateTimeOffset CreatedAt, string? CreatedByName);
 
     public sealed record ComparisonDto(SummaryDto Summary, PatchDocument Document, IReadOnlyList<DecisionDto> Decisions, Guid? RunningCampaignId);

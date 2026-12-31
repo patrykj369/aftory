@@ -30,7 +30,7 @@ public sealed record PathView(UpgradeReleaseRef From, bool SupportEnded, DateTim
 /// confirmed; it is a hint and never counts in a sum.
 /// </summary>
 public sealed record InstallationUpgrade(Guid InstallationId, string InstallationExternalId, Guid CustomerId, string CustomerName, string Environment, string Outcome,
-    string NoPath, string Basis, bool StartUnknown, IReadOnlyList<string> UnconfirmedNodes, bool DependencyCycle, IReadOnlyList<PathView> Paths, IReadOnlyList<PathView> Indicative,
+    string NoPath, string Basis, bool StartUnknown, string ServerList, IReadOnlyList<string> UnconfirmedNodes, bool DependencyCycle, IReadOnlyList<PathView> Paths, IReadOnlyList<PathView> Indicative,
     string InputSha256);
 
 public sealed record UpgradeAnswer(UpgradeReleaseRef Target, bool TargetSupportEnded, DateTimeOffset? TargetSupportUntil, int? PolicyRevision, string Algorithm, DateTimeOffset EvaluatedAt);

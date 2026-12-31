@@ -347,6 +347,7 @@ internal sealed class FleetLab
         await Put(Security, $"known-issues/{issue}/assessments", new
         {
             approve = true,
+            issueRevision = N((await Get(Security, $"known-issues/{issue}"))["issue"]!["revision"]),
             items = decisions.Select(d => new
             {
                 releaseId = Release(d.Release),

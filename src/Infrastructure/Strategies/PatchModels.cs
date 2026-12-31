@@ -69,7 +69,7 @@ public sealed record PatchDocument(int SchemaVersion, DateTimeOffset EvaluatedAt
 /// <summary>Whether the data are still the same; null when this reader sees other products than the author did.</summary>
 public sealed record PatchComparisonSummary(PatchComparison Comparison, SubjectRef Subject, string ProductName, string? CreatedByName, bool? DataChanged);
 
-public sealed record PatchDecisionView(PatchDecision Decision, string? StrategyName, string? Template, string? CreatedByName, string ComparisonTitle);
+public sealed record PatchDecisionView(PatchDecision Decision, string? StrategyName, string? Template, string? CreatedByName, string? ComparisonTitle);
 
 public sealed record PatchComparisonView(PatchComparisonSummary Summary, PatchDocument Document, IReadOnlyList<PatchDecisionView> Decisions, Guid? RunningCampaignId);
 

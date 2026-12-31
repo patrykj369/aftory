@@ -21,15 +21,15 @@ internal static class EnvironmentEndpoints
 {
     public sealed record ComponentBody(string? Key, string? Name, string? Kind, string? Comparison);
 
-    public sealed record DictionaryBody(List<ComponentBody>? Components, int? SourceDays, int? DeclaredDays);
+    public sealed record DictionaryBody(List<ComponentBody?>? Components, int? SourceDays, int? DeclaredDays);
 
     public sealed record ComponentDto(Guid Id, string Key, string Name, string Kind, string Comparison);
 
     public sealed record DictionaryDto(int Revision, int SourceDays, int DeclaredDays, DateTimeOffset? UpdatedAt, IReadOnlyList<ComponentDto> Components);
 
-    public sealed record FactsBody(List<FactInput>? Items);
+    public sealed record FactsBody(List<FactInput?>? Items);
 
-    public sealed record SourceFactsBody(int? SchemaVersion, List<SourceFactInput>? Items);
+    public sealed record SourceFactsBody(int? SchemaVersion, List<SourceFactInput?>? Items);
 
     // "absent" and an empty value: the component is not there, which is not the same as nobody knowing.
     public sealed record FactDto(Guid Id, Guid ComponentId, string ComponentKey, string ComponentName, Guid? NodeId, string? NodeExternalId, string? Value, bool Absent, string Origin,
@@ -56,8 +56,8 @@ internal static class EnvironmentEndpoints
 
         app.MapPut("/api/v1/environment-components", async (DictionaryBody body, HttpRequest request, HttpResponse response, MemberContext member, EnvironmentComponents dictionary, CancellationToken ct) =>
                 Revisions.IfMatch(request) is not { } revision ? Revisions.Required()
-                    : Revisions.Answer(response, await dictionary.ReplaceAsync(revision, new(body.Components?.Select(c => new ComponentInput(c.Key, c.Name,
-                        SnakeEnumPublic.Parse<ComponentKind>(c.Kind), SnakeEnumPublic.Parse<VersionComparison>(c.Comparison))).ToList(), body.SourceDays, body.DeclaredDays), member.UserId, ct), view =>
+                    : Revisions.Answer(response, await dictionary.ReplaceAsync(revision, new(body.Components?.Select(c => new ComponentInput(c?.Key, c?.Name,
+                        SnakeEnumPublic.Parse<ComponentKind>(c?.Kind), SnakeEnumPublic.Parse<VersionComparison>(c?.Comparison))).ToList(), body.SourceDays, body.DeclaredDays), member.UserId, ct), view =>
                         {
                             Revisions.Tag(response, view.Settings.Revision);
                             return TypedResults.Ok(ToDto(view));
@@ -70,7 +70,7 @@ internal static class EnvironmentEndpoints
 
         app.MapPost("/api/v1/installations/{installationId:guid}/environment", async (Guid installationId, FactsBody body, HttpResponse response, MemberContext member,
                 InstallationEnvironments environments, CancellationToken ct) =>
-                Revisions.Answer(response, await environments.AddAsync(installationId, body.Items, member.UserId, ct), view => TypedResults.Created($"/api/v1/installations/{installationId}/environment", ToDto(view))))
+                Revisions.Answer(response, await environments.AddAsync(installationId, body.Items?.Select(i => i ?? new(null, null, null, null, null)).ToList(), member.UserId, ct), view => TypedResults.Created($"/api/v1/installations/{installationId}/environment", ToDto(view))))
             .WithName("AddInstallationEnvironment").WithTags("Environment").RequireTenant(Writers).WithinProducts();
 
         app.MapPost("/api/v1/ingest/environment", async (SourceFactsBody body, HttpResponse response, SourceContext context, IngestRateLimiter limiter, IngestOptions options,
@@ -97,7 +97,7 @@ internal static class EnvironmentEndpoints
                     return Problems.Validation("schemaVersion", "Must be 1.");
                 }
 
-                return Revisions.Answer(response, await environments.IngestAsync(source, body.Items, ct), r => TypedResults.Ok(r));
+                return Revisions.Answer(response, await environments.IngestAsync(source, body.Items?.Select(i => i ?? new(null, null, null, null, null, null)).ToList(), ct), r => TypedResults.Ok(r));
             })
             .WithName("IngestEnvironment").WithTags("Environment").RequireSource().WithMetadata(new RequestSizeLimitAttribute(512 * 1024));
 

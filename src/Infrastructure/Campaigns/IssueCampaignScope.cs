@@ -22,9 +22,13 @@ public sealed class IssueCampaignScope(AftoryDbContext db, KnownIssueImpact impa
     public async Task<IReadOnlySet<Guid>> LeftOutAsync(Guid issueId, CancellationToken ct) =>
         (await impact.ForAsync(issueId, null, ct))?.Rows.Where(r => r.Reason == KnownIssueScope.ConditionNotMet).Select(r => r.Exposure.Installation.Installation.Id).ToHashSet() ?? [];
 
-    /// <summary>Brings back what is not left out any more. Returns the products whose campaigns changed.</summary>
+    /// <summary>
+    /// Brings back what is not left out any more. Returns the products whose campaigns changed. Runs inside the caller's
+    /// transaction, one at a time per organisation, so that one return is written once.
+    /// </summary>
     public async Task<IReadOnlySet<Guid>> ReturnAsync(Guid? productId, CancellationToken ct)
     {
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"campaign-return:" + db.CurrentTenantId}, 0))", ct);
         var rows = await (from s in db.CampaignInstallations
                           where s.Status == CampaignInstallationStatus.Excluded && s.ExclusionReason == ExclusionReasons.ConditionNotMet
                           join c in db.Campaigns on s.CampaignId equals c.Id
@@ -79,7 +83,10 @@ public sealed class IssueCampaignScope(AftoryDbContext db, KnownIssueImpact impa
     }
 }
 
-/// <summary>New facts about the environment, or another dictionary: they can bring installations back into a campaign, and nothing more.</summary>
+/// <summary>
+/// New facts about the environment, or another dictionary: they can bring installations back into a campaign, and nothing more,
+/// so closed campaigns are reviewed only where something came back. Every other event goes through the review itself.
+/// </summary>
 public sealed class ReturnConditionedInstallations(IssueCampaignScope scope, CampaignClosure closure, string type) : IOutboxHandler
 {
     public string Type => type;

@@ -663,9 +663,9 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
                 name = c.Name,
                 isDefault = n == 0,
                 releases = c.Releases.Select(r => new { releaseId = _releases[$"{product}-{r.Version}"].Id, supportUntil = r.SupportDays is { } d ? Utc(Now.AddDays(d)) : null }),
-                    recommendedReleaseId = _releases[$"{product}-{c.Recommended}"].Id,
-                    allowedReleaseIds = Array.Empty<Guid>(),
-                    updateDeadline = Utc(Now.AddDays(deadlineInDays)),
+                recommendedReleaseId = _releases[$"{product}-{c.Recommended}"].Id,
+                allowedReleaseIds = Array.Empty<Guid>(),
+                updateDeadline = Utc(Now.AddDays(deadlineInDays)),
             }),
             exceptions = Array.Empty<object>(),
         }, revision);
@@ -1092,6 +1092,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         await Put(_security, $"known-issues/{id}/assessments", new
         {
             approve = true,
+            issueRevision = 1,
             items = decisions.Select(d => new { releaseId = _releases[$"{product}-{d.Version}"].Id, revision = 0, outcome = d.Outcome, reason = d.Reason }),
         });
         await DrainAsync();

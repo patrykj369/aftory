@@ -64,6 +64,12 @@ public sealed record UpgradeDependency(Guid ProductId, Guid InstallationId, IRea
 public sealed record UpgradeInput(Guid InstallationId, Guid TargetReleaseId, UpgradePolicy? Policy, IReadOnlyList<UpgradeNode> Nodes,
     IReadOnlyDictionary<Guid, EnvironmentComponent> Components, IReadOnlyList<UpgradeFact> Facts, IReadOnlyList<UpgradeDependency> Dependencies)
 {
+    /// <summary>
+    /// False when nobody confirmed the list of servers, the confirmation ended or a server is missing from it: another server
+    /// may run anything, so the start is not known (FR-022, docs/29).
+    /// </summary>
+    public bool ServersConfirmed { get; init; } = true;
+
     /// <summary>Products the reader may not see. Their need stays open and names nothing, so the answer gives nothing away.</summary>
     public IReadOnlySet<Guid> HiddenProducts { get; init; } = new HashSet<Guid>();
 }
@@ -99,8 +105,8 @@ public static class UpgradePaths
     public static UpgradeResult Evaluate(UpgradeInput input)
     {
         var sha = Checksum(input);
-        // Without a confirmed release on every server the start is not known, even when some servers are at the target.
-        var unknown = input.Nodes.Count == 0 || input.Nodes.Any(n => n.ReleaseId is null);
+        // Without a confirmed release on every server of a confirmed list the start is not known, even when some servers are at the target.
+        var unknown = !input.ServersConfirmed || input.Nodes.Count == 0 || input.Nodes.Any(n => n.ReleaseId is null);
         var starts = input.Nodes.Select(n => n.ReleaseId).OfType<Guid>().Distinct().Order().ToList();
         var walker = new Walker(input);
         var paths = starts.Select(s => walker.From(s)).ToList();
@@ -116,7 +122,7 @@ public static class UpgradePaths
     /// <summary>SHA-256 of the sorted input: what was decided, what runs, and only the facts the policy asks about.</summary>
     private static string Checksum(UpgradeInput input)
     {
-        var lines = new List<string> { Algorithm, $"installation {input.InstallationId}", $"target {input.TargetReleaseId}" };
+        var lines = new List<string> { Algorithm, $"installation {input.InstallationId}", $"target {input.TargetReleaseId}", $"servers {(input.ServersConfirmed ? "confirmed" : "unconfirmed")}" };
         static string Range(ComponentRange r) => $"{r.ComponentId}[{r.From}|{r.Below}|{string.Join('|', (r.Versions ?? []).Order(StringComparer.Ordinal))}]";
         var asked = new HashSet<Guid>();
         foreach (var r in input.Policy?.Releases ?? [])
@@ -240,7 +246,7 @@ public static class UpgradePaths
             }
 
             // Needs of the present release about the same component; one of another component alone says nothing about this one.
-            var now = described.Needs.Where(n => (n.Role is null || role is null || n.Role == role) && n.AnyOf.Any(a => a.ComponentId == next.ComponentId)).ToList();
+            var now = described.Needs.Where(n => (n.Role is null || role is null || string.Equals(n.Role, role, StringComparison.OrdinalIgnoreCase)) && n.AnyOf.Any(a => a.ComponentId == next.ComponentId)).ToList();
             var both = next;
             foreach (var need in now)
             {

@@ -58,6 +58,7 @@ const installation: InstallationUpgrade = {
   noPath: 'none',
   basis: 'declared',
   startUnknown: false,
+  serverList: 'confirmed',
   unconfirmedNodes: [],
   dependencyCycle: false,
   paths: [
