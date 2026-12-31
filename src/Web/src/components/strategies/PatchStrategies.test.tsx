@@ -260,6 +260,20 @@ describe('PatchStrategies', () => {
     expect(await screen.findByRole('heading', { name: 'January' })).toBeTruthy();
   });
 
+  it('builds the ready strategies again for the form as it is now before it adds an own one', async () => {
+    const api = show('operator', client(), { campaign });
+    fireEvent.click(await screen.findByRole('button', { name: 'New comparison' }));
+    const form = (await screen.findByRole('button', { name: 'Compare' })).closest('form') as HTMLElement;
+    fireEvent.click(within(form).getByRole('button', { name: 'Add your own strategy' }));
+    fireEvent.change(within(form).getByLabelText('Name of the strategy'), { target: { value: 'Ours' } });
+    vi.mocked(api.previewPatchStrategies).mockClear();
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.previewPatchStrategies).toHaveBeenCalledTimes(2));
+    const [ready, all] = vi.mocked(api.previewPatchStrategies).mock.calls.map((c) => c[1].strategies);
+    expect(ready).toBeNull();
+    expect(all?.map((s) => s?.key ?? s?.name)).toEqual([...document.strategies.filter((s) => s.template).map((s) => s.key), 'Ours']);
+  });
+
   it('lets a person say that the release with the fix will need something else, starting from what is written down', async () => {
     const api = show('operator', client(), { campaign });
     fireEvent.click(await screen.findByRole('button', { name: 'New comparison' }));

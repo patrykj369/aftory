@@ -326,7 +326,11 @@ function Rows({ first, target, load }: { first: UpgradeReadiness; target: string
                   <OutcomeTag outcome={i.outcome} basis={i.basis} />
                 </td>
                 <td data-label={t('readiness.way')}>
-                  {i.startUnknown && <span className="hint">{t(i.serverList === 'confirmed' || i.unconfirmedNodes.length > 0 ? 'upgrade.startUnknown' : `upgrade.servers.${i.serverList}`)}</span>}
+                  {i.startUnknown && (
+                    <span className="hint">
+                      {t(i.serverList === 'confirmed' || i.unconfirmedNodes.length > 0 ? 'upgrade.startUnknown' : `upgrade.servers.${i.serverList}`)}
+                    </span>
+                  )}
                   {way(i).map((w) => (
                     <span key={w} className="mono upgrade-chain">
                       {w}

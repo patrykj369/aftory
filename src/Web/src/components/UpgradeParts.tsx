@@ -167,8 +167,7 @@ export function UpgradeWay({ row }: { row: InstallationUpgrade }) {
     <>
       {row.serverList !== 'confirmed' && (
         <p className="notice">
-          {t(`upgrade.servers.${row.serverList}`)}{' '}
-          <Link href={`/installations/${row.installationId}`}>{t('upgrade.servers.confirm')}</Link>
+          {t(`upgrade.servers.${row.serverList}`)} <Link href={`/installations/${row.installationId}`}>{t('upgrade.servers.confirm')}</Link>
         </p>
       )}
       {row.startUnknown && (row.unconfirmedNodes.length > 0 || row.paths.length === 0) && (

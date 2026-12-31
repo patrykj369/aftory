@@ -9,6 +9,7 @@ import type { PolicyView } from '../api/lifecycle';
 import type { Page, Release } from '../api/products';
 import type { InstallationUpgrade, UpgradeAnswer, UpgradePlan, UpgradePolicyView, UpgradeReadiness, UpgradeStep } from '../api/upgrades';
 import { UpgradePathPanel, type UpgradePathClient } from '../components/UpgradePathPanel';
+import { UpgradeWay } from '../components/UpgradeParts';
 import { UpgradePolicyPanel, type UpgradePolicyClient } from '../components/UpgradePolicyPanel';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { UpgradePlanPage, type UpgradePlanClient } from './UpgradePlanPage';
@@ -111,6 +112,24 @@ describe('UpgradePathPanel', () => {
     expect(screen.getByText('Before the update: the release that runs now works with it as well.')).toBeTruthy();
     expect(screen.getAllByText(/There is no way back after this step\./)).toHaveLength(2);
     expect(screen.getByText(statement)).toBeTruthy();
+  });
+
+  it('sends to the server list when nobody confirmed it, and does not blame servers whose release is known', () => {
+    const { rerender } = render(
+      <I18nProvider>
+        <UpgradeWay row={{ ...installation, outcome: 'insufficient_data', startUnknown: true, serverList: 'unconfirmed' }} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/Nobody has confirmed the server list/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Confirm the server list' }).getAttribute('href')).toBe('/installations/i1');
+    expect(screen.queryByText(/It is not confirmed which release runs/)).toBeNull();
+    rerender(
+      <I18nProvider>
+        <UpgradeWay row={{ ...installation, outcome: 'insufficient_data', startUnknown: true, unconfirmedNodes: ['web-2'] }} />
+      </I18nProvider>,
+    );
+    expect(screen.queryByText(/Nobody has confirmed the server list/)).toBeNull();
+    expect(screen.getByText('web-2')).toBeTruthy();
   });
 });
 

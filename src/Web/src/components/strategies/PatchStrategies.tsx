@@ -263,7 +263,10 @@ function NewComparison({
     setBusy(true);
     setError(null);
     // Next to a person's own strategies the server takes the ready ones as given, so they are first built for the form as it is now.
-    const ready = draft.own.length === 0 ? Promise.resolve(base) : client.previewPatchStrategies(tenant.tenantId, requestOf({ ...draft, own: [] }, productId, subject, base));
+    const ready =
+      draft.own.length === 0
+        ? Promise.resolve(base)
+        : client.previewPatchStrategies(tenant.tenantId, requestOf({ ...draft, own: [] }, productId, subject, base));
     ready
       .then((built) => {
         const request = requestOf(draft, productId, subject, built);
