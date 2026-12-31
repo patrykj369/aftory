@@ -24,6 +24,8 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Version entered by hand', 'For a server nobody has measured yet. It is marked as not confirmed and never proves a fix.'],
         ['Installation reports', 'State of all installations on one page, also on a schedule.'],
         ['Unknown builds', 'Builds seen at customers that match no release, with the files that differ.'],
+        ['Customer environment', 'Versions of the database, runtime or system at each customer: from a source, a file or entered by hand, and always marked which.'],
+        ['Ready for a release', 'Who can go to a new release right away, who has to stop at another one and who has to change the environment first. With a plan to hand to the customer; Aftory updates nothing itself.'],
       ] },
       { id: 'evidence', name: 'Evidence', items: [
         ['Libraries for your app', '.NET, Java, Python, Node.js, PHP, Go, Rust, C and C++. They report the code that was really loaded.'],
@@ -39,6 +41,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Reports from outside', 'An inbox for researchers and customers, with your own deadlines and a ready security.txt.'],
         ['Is the library in use', 'Where measurements show the vulnerable library loaded, so you know whom to call first. It never changes the state of an installation.'],
         ['Drill', 'Suppose a component has a vulnerability today: which customers it would touch and what nobody knows yet.'],
+        ['Known issues', 'Ordinary faults of your product, kept apart from vulnerabilities: which releases have them, which customers run those releases, and who already has the fix.'],
       ] },
       { id: 'alerting', name: 'Alerting', items: [
         ['Channels', 'In the app, by email, SMS, Slack, Teams or webhook, with quiet hours for each person.'],
@@ -50,6 +53,7 @@ export const functions: Record<Lang, FunctionsText> = {
       { id: 'fixing', name: 'Fixing', items: [
         ['Campaigns', 'The list of installations to update, with tasks, exceptions and a report. Closed as verified only with evidence.'],
         ['Gap planner', 'Picks the cheapest set of checks for the time you have, for one campaign or for the whole company.'],
+        ['Patch strategies', 'Release the fix only in the newest channel, or in older ones too? Compare whom each way reaches, the hours and the time. A person decides.'],
         ['Jira', 'Create an issue from a task and read its status. A closed ticket closes nothing in Aftory.'],
       ] },
       { id: 'customers', name: 'Customers', items: [
@@ -91,6 +95,8 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Wersja wpisana ręcznie', 'Dla serwera, którego nikt jeszcze nie zmierzył. Jest oznaczona jako niepotwierdzona i nigdy nie dowodzi poprawki.'],
         ['Raporty o instalacjach', 'Stan wszystkich instalacji na jednej stronie, także według harmonogramu.'],
         ['Nieznane buildy', 'Buildy widziane u klientów, które nie pasują do żadnego wydania, z listą różnych plików.'],
+        ['Środowisko klientów', 'Wersje bazy, środowiska uruchomieniowego lub systemu u klienta: ze źródła, z pliku albo wpisane ręcznie, zawsze z oznaczeniem, skąd są.'],
+        ['Gotowość na wydanie', 'Kto może przejść na nowe wydanie od razu, kto przez wydanie pośrednie, a kto musi najpierw zmienić środowisko. Do tego plan do przekazania klientowi; Aftory niczego samo nie aktualizuje.'],
       ] },
       { id: 'evidence', name: 'Dowody', items: [
         ['Biblioteki do aplikacji', '.NET, Java, Python, Node.js, PHP, Go, Rust, C i C++. Zgłaszają kod, który naprawdę został załadowany.'],
@@ -106,6 +112,7 @@ export const functions: Record<Lang, FunctionsText> = {
         ['Zgłoszenia z zewnątrz', 'Skrzynka dla badaczy i klientów, z własnymi terminami i gotowym plikiem security.txt.'],
         ['Czy biblioteka działa', 'U kogo pomiary pokazują załadowaną podatną bibliotekę, więc wiesz, do kogo dzwonić najpierw. Nigdy nie zmienia to stanu instalacji.'],
         ['Próba alarmowa', 'Gdyby dziś wyszła podatność w składniku: których klientów by dotknęła i czego jeszcze nikt nie wie.'],
+        ['Znane problemy', 'Zwykłe błędy Twojego produktu, osobno od podatności: które wydania je mają, u których klientów działają i kto ma już poprawkę.'],
       ] },
       { id: 'alerting', name: 'Alertowanie', items: [
         ['Kanały', 'W aplikacji, e-mailem, SMS-em, przez Slacka, Teams albo webhook, z cichymi godzinami dla każdej osoby.'],
@@ -117,6 +124,7 @@ export const functions: Record<Lang, FunctionsText> = {
       { id: 'fixing', name: 'Naprawa', items: [
         ['Kampanie', 'Lista instalacji do aktualizacji, z zadaniami, wyjątkami i raportem. Zamknięcie jako potwierdzone wymaga dowodów.'],
         ['Planer luk', 'Wybiera najtańszy zestaw sprawdzeń na czas, który masz, dla jednej kampanii albo dla całej firmy.'],
+        ['Strategie poprawki', 'Wydać poprawkę tylko w najnowszym kanale czy także w starszych? Porównasz, do kogo dotrze każde rozwiązanie, ile to godzin i na kiedy. Decyduje człowiek.'],
         ['Jira', 'Zgłoszenie z zadania i odczyt jego statusu. Zamknięty ticket niczego w Aftory nie zamyka.'],
       ] },
       { id: 'customers', name: 'Klienci', items: [

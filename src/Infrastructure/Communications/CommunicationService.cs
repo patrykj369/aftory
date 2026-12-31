@@ -7,10 +7,12 @@ using Aftory.Domain.Communications;
 using Aftory.Domain.Findings;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Campaigns;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -20,7 +22,7 @@ using Npgsql;
 
 namespace Aftory.Infrastructure.Communications;
 
-public sealed record NoticeSummary(CustomerCommunication Communication, string ProductName, string VulnerabilityIdentifier, string Kind, int Customers,
+public sealed record NoticeSummary(CustomerCommunication Communication, string ProductName, CampaignSubject Subject, string Kind, int Customers,
     int Contacts, int MissingContacts);
 
 public sealed record RevisionSummary(int Number, string Kind, string Sha256, Guid? Author, string? AuthorName, DateTimeOffset CreatedAt, string? Note,
@@ -30,8 +32,8 @@ public sealed record NoticeEventView(CommunicationEvent Event, string? ActorName
 
 public sealed record NoticeDeliveryView(CommunicationDelivery Delivery, string CustomerName, string ContactName, string ContactHint);
 
-public sealed record NoticeDetail(CustomerCommunication Communication, string ProductName, string VulnerabilityIdentifier, CommunicationRevision Current,
-    NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, string? ApprovedByName, bool EmailAvailable,
+public sealed record NoticeDetail(CustomerCommunication Communication, string ProductName, CampaignSubject Subject, CommunicationRevision Current,
+    NoticeContent Content, RecipientOverrides Overrides, RecipientList Recipients, bool ScopeChanged, bool Outdated, string? ApprovedByName, bool EmailAvailable,
     bool MaySend, IReadOnlyList<RevisionSummary> Revisions, IReadOnlyList<NoticeEventView> Events, IReadOnlyList<NoticeDeliveryView> Deliveries,
     IReadOnlyList<LinkedVulnerability> Linked);
 
@@ -41,13 +43,14 @@ public sealed record ReviseInput(int? Revision, NoticeContent? Content, Recipien
 public sealed record SettingsInput(IReadOnlyList<Guid>? SenderIds, bool? TwoPersonApproval, bool? AutoPropose, string? ProposeFrom, int? Revision);
 
 /// <summary>
-/// Security notices to customers (PSCP-092, FR-085–087, docs/70). A proposal is a draft: nothing is sent until a person
+/// Notices to customers about vulnerabilities (PSCP-092, FR-085–087, docs/70) and known issues (PSCP-180, FR-110). A proposal is a draft: nothing is sent until a person
 /// approves one exact revision and a person allowed to send orders that revision sent. Each step locks the notice row,
 /// checks the revision the person saw and is recorded; anything that changes the text, recipients or contacts after an
 /// approval makes it stale. Sending creates one delivery per contact; the worker checks again before each email.
 /// </summary>
 public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope, Exposure exposure, CampaignService campaigns, CustomerContacts contacts,
-    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, VulnerabilityLinks links, JoinedVulnerabilities joined, IClock clock)
+    NoticeMailer mailer, JobScheduler jobs, AuditLog audit, CommunicationOptions options, VulnerabilityLinks links, JoinedVulnerabilities joined, KnownIssueImpact issues,
+    IClock clock)
 {
     public const string OriginProposed = "proposed";
     public const string OriginManual = "manual";
@@ -76,14 +79,14 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
         var rows = await (from c in query
                           join p in db.Products.AsNoTracking() on c.ProductId equals p.Id
-                          join v in db.Vulnerabilities.AsNoTracking() on c.VulnerabilityId equals v.Id
                           join r in db.CommunicationRevisions.AsNoTracking() on new { c.Id, c.Revision } equals new { Id = r.CommunicationId, Revision = r.Number }
                           orderby c.UpdatedAt descending
-                          select new { c, p.Name, v.Identifier, r.Kind, r.Recipients }).Take(500).ToListAsync(ct);
+                          select new { c, p.Name, r.Kind, r.Recipients }).Take(500).ToListAsync(ct);
+        var subjects = await db.SubjectNamesAsync(rows.Select(r => r.c.Subject), ct);
         return [.. rows.Select(r =>
         {
             var list = Notices.Deserialize<RecipientList>(r.Recipients);
-            return new NoticeSummary(r.c, r.Name, r.Identifier, r.Kind, list.Included.Count(), list.Deliverable,
+            return new NoticeSummary(r.c, r.Name, subjects[r.c.Subject], r.Kind, list.Included.Count(), list.Deliverable,
                 list.Included.Count(x => x.Contacts.Count == 0));
         })];
     }
@@ -97,7 +100,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         }
 
         var product = await db.Products.AsNoTracking().Where(p => p.Id == c.ProductId).Select(p => p.Name).SingleAsync(ct);
-        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == c.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
+        var subject = await SubjectAsync(c, ct);
         var revisions = await db.CommunicationRevisions.AsNoTracking().Where(r => r.CommunicationId == id).OrderByDescending(r => r.Number).ToListAsync(ct);
         var current = revisions.First(r => r.Number == c.Revision);
         var overrides = Notices.Deserialize<RecipientOverrides>(current.Overrides);
@@ -120,8 +123,8 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var names = await NamesAsync([.. revisions.Select(r => r.Author), .. events.Select(e => e.Actor), c.ApprovedBy], ct);
         var settings = await SettingsAsync(ct);
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == c.ProductId).Select(r => r.Id).ToListAsync(ct);
-        var linked = await links.ForAsync(vulnerability, releases, ct);
-        return new NoticeDetail(c, product, vulnerability, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged,
+        var linked = subject.Kind == SubjectKind.Vulnerability ? await links.ForAsync(subject.Identifier, releases, ct) : [];
+        return new NoticeDetail(c, product, subject, current, Notices.Deserialize<NoticeContent>(current.Content), overrides, recipients, scopeChanged, await OutdatedAsync(c, ct),
             c.ApprovedBy is { } a ? names.GetValueOrDefault(a) : null, await mailer.AvailableAsync(ct), settings.SenderIds.Contains(viewer),
             [.. revisions.Select(r => new RevisionSummary(r.Number, r.Kind, r.Sha256, r.Author, r.Author is { } au ? names.GetValueOrDefault(au) : null, r.CreatedAt,
                 r.Note, r.TemplateText))],
@@ -148,7 +151,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var customer = Notices.Deserialize<RecipientList>(revision.Recipients).Customers.FirstOrDefault(x => x.CustomerId == customerId);
         return customer is null
             ? NoticeResult.Invalid<NoticeText>("customerId", "This customer is not on the notice's list.")
-            : NoticeResult.Ok<NoticeText>(Notices.Personalise(Notices.Deserialize<NoticeContent>(revision.Content).For(language), customer, language));
+            : NoticeResult.Ok<NoticeText>(Notices.Personalise(Notices.Deserialize<NoticeContent>(revision.Content).For(language), customer, language, c.Subject.Kind));
     }
 
     /// <summary>
@@ -158,9 +161,9 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     public async Task<NoticeFacts?> FactsAsync(Guid id, CancellationToken ct)
     {
         var notice = await db.CustomerCommunications.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (notice is null)
+        if (notice?.VulnerabilityId is null)
         {
-            return null;
+            return null; // A notice about a known issue has a template of its own and no AI draft.
         }
 
         var product = await db.Products.AsNoTracking().Where(p => p.Id == notice.ProductId).Select(p => p.Name).SingleAsync(ct);
@@ -213,7 +216,7 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
         var now = clock.UtcNow;
         var same = (await joined.GroupAsync(vulnerability.Id, ct)).Ids;
-        var notice = await db.CustomerCommunications.Where(c => c.ProductId == productId && same.Contains(c.VulnerabilityId))
+        var notice = await db.CustomerCommunications.Where(c => c.ProductId == productId && c.VulnerabilityId != null && same.Contains(c.VulnerabilityId.Value))
             .OrderByDescending(c => c.VulnerabilityId == vulnerability.Id).ThenBy(c => c.Id).FirstOrDefaultAsync(ct);
         if (notice is null)
         {
@@ -269,6 +272,76 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         await tx.CommitAsync(ct);
         return NoticeResult.Ok<(CustomerCommunication, bool)>((notice, false));
     }
+
+    /// <summary>
+    /// Starts the notice about an approved known issue, or returns the one there is. Only a person asks for it: nothing proposes
+    /// a message about a known issue on its own (docs/114 §8).
+    /// </summary>
+    public async Task<NoticeResult<(CustomerCommunication Notice, bool Created)>> CreateForIssueAsync(Guid productId, Guid issueId, Guid actor, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var issue = await db.KnownIssues.FromSql($"SELECT * FROM aftory.known_issues WHERE id = {issueId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
+        if (issue is null || issue.ProductId != productId)
+        {
+            return NoticeResult.Invalid<(CustomerCommunication, bool)>("knownIssueId", "Not a known issue of this product.");
+        }
+
+        if (await db.CustomerCommunications.AsNoTracking().SingleOrDefaultAsync(c => c.KnownIssueId == issueId, ct) is { } existing)
+        {
+            return NoticeResult.Ok<(CustomerCommunication, bool)>((existing, false));
+        }
+
+        if (issue.Status != KnownIssueStatus.Approved)
+        {
+            return NoticeResult.Conflict<(CustomerCommunication, bool)>("Approve the known issue first: customers are told only what was approved.");
+        }
+
+        var product = await db.Products.AsNoTracking().Where(p => p.Id == productId).Select(p => p.Name).SingleAsync(ct);
+        var now = clock.UtcNow;
+        var notice = new CustomerCommunication
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = Tenant,
+            ProductId = productId,
+            KnownIssueId = issueId,
+            Origin = OriginManual,
+            Revision = 0,
+            CreatedAt = now,
+            CreatedBy = actor,
+            UpdatedAt = now,
+        };
+        notice.CampaignId = await OpenCampaignAsync(notice, ct);
+        db.CustomerCommunications.Add(notice);
+        var recipients = await RecipientsAsync(notice, RecipientOverrides.None, ct);
+        AddRevision(notice, "notice", await TemplateAsync(notice, product, null, false, ct), RecipientOverrides.None, recipients, true, actor, null, now);
+        Event(notice, "created", actor, null, now);
+        audit.Add("customer_notice.created", Tenant, objectType: "customer_notice", objectId: notice.Id.ToString(),
+            details: new { productId, knownIssueId = issueId, customers = recipients.Included.Count() });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return NoticeResult.Ok<(CustomerCommunication, bool)>((notice, true));
+    }
+
+    /// <summary>Whether the notice is about a known issue that no longer counts; such a message is neither approved nor sent.</summary>
+    private async Task<bool> WithdrawnAsync(CustomerCommunication notice, CancellationToken ct) =>
+        notice.KnownIssueId is { } issue && !await db.KnownIssues.AnyAsync(i => i.Id == issue && i.Status == KnownIssueStatus.Approved, ct);
+
+    /// <summary>Whether another description of the known issue was approved after this text was written.</summary>
+    private async Task<bool> OutdatedAsync(CustomerCommunication notice, CancellationToken ct)
+    {
+        if (notice.KnownIssueId is not { } issue)
+        {
+            return false;
+        }
+
+        // A revision the system made for new recipients carries a person's older text on, so it does not count as written.
+        var written = await db.CommunicationRevisions.Where(r => r.CommunicationId == notice.Id && (r.Author != null || r.TemplateText)).MaxAsync(r => (DateTimeOffset?)r.CreatedAt, ct);
+        return await db.KnownIssues.AnyAsync(i => i.Id == issue && db.KnownIssueRevisions.Any(r => r.IssueId == issue && r.Number == i.ApprovedRevision && r.ApprovedAt > written), ct);
+    }
+
+    private const string OutdatedText = "The description of the known issue changed after this message was written. Check the message, save it and approve it again.";
+
+    private const string WithdrawnIssue = "The known issue is withdrawn or has not been approved, so nobody is written to about it.";
 
     private async Task RefreshAsync(CustomerCommunication notice, string productName, string vulnerability, DateTimeOffset now, CancellationToken ct)
     {
@@ -356,23 +429,23 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
         var current = await db.CommunicationRevisions.AsNoTracking().SingleAsync(r => r.CommunicationId == id && r.Number == notice.Revision, ct);
         var product = await db.Products.AsNoTracking().Where(p => p.Id == notice.ProductId).Select(p => p.Name).SingleAsync(ct);
-        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == notice.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
+        var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == notice.VulnerabilityId).Select(v => v.Identifier).SingleOrDefaultAsync(ct);
         var followUp = notice.SentRevision is not null;
         var templateText = input.UseTemplate || (input.Content is null && current.TemplateText);
-        if (input.UseTemplate)
+        if (input.UseTemplate && vulnerability is not null)
         {
             notice.AdvisoryId ??= await AdvisoryAsync(notice.ProductId, vulnerability, ct);
         }
 
-        var content = input.UseTemplate ? Notices.Render(await FactsAsync(notice, product, vulnerability, followUp, ct))
+        var content = input.UseTemplate ? await TemplateAsync(notice, product, vulnerability, followUp, ct)
             : input.Content ?? Notices.Deserialize<NoticeContent>(current.Content);
         var overrides = input.Overrides ?? Notices.Deserialize<RecipientOverrides>(current.Overrides);
         var recipients = await RecipientsAsync(notice, overrides, ct);
         var now = clock.UtcNow;
         var finished = notice.State is CommunicationState.Sent or CommunicationState.PartialFailed or CommunicationState.Failed or CommunicationState.Cancelled;
-        if (!finished && Notices.RevisionHash(Notices.Serialize(content), Notices.Serialize(overrides), Notices.Serialize(recipients)) == current.Sha256)
+        if (!finished && Notices.RevisionHash(Notices.Serialize(content), Notices.Serialize(overrides), Notices.Serialize(recipients)) == current.Sha256 && !await OutdatedAsync(notice, ct))
         {
-            return NoticeResult.Ok<CustomerCommunication>(notice); // Nothing changed: no new revision.
+            return NoticeResult.Ok<CustomerCommunication>(notice); // Nothing changed: no new revision. After a new description of the issue, the same text saved again says that somebody checked it.
         }
 
         if (notice.State == CommunicationState.Approved)
@@ -448,6 +521,16 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         if (revision != notice.Revision || !string.Equals(sha256, current.Sha256, StringComparison.Ordinal))
         {
             return NoticeResult.Conflict<CustomerCommunication>("This is not the revision you saw. Reload and check it again.");
+        }
+
+        if (await WithdrawnAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(WithdrawnIssue);
+        }
+
+        if (await OutdatedAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(OutdatedText);
         }
 
         var recipients = Notices.Deserialize<RecipientList>(current.Recipients);
@@ -568,7 +651,17 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
                 : "Only the approved revision can be sent. Reload and try again.");
         }
 
+        if (await WithdrawnAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(WithdrawnIssue);
+        }
+
         var current = await db.CommunicationRevisions.AsNoTracking().SingleAsync(r => r.CommunicationId == id && r.Number == notice.Revision, ct);
+        if (await OutdatedAsync(notice, ct))
+        {
+            return NoticeResult.Conflict<CustomerCommunication>(OutdatedText);
+        }
+
         var live = await RecipientsAsync(notice, Notices.Deserialize<RecipientOverrides>(current.Overrides), ct);
         var now = clock.UtcNow;
         if (current.Sha256 != notice.ApprovedSha256 || Notices.Fingerprint(live) != notice.ApprovedFingerprint)
@@ -938,9 +1031,15 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
 
     private async Task<Guid?> OpenCampaignAsync(CustomerCommunication notice, CancellationToken ct)
     {
-        var same = (await joined.GroupAsync(notice.VulnerabilityId, ct)).Ids;
+        if (notice.VulnerabilityId is not { } vulnerabilityId)
+        {
+            return await db.Campaigns.AsNoTracking().Where(c => c.KnownIssueId == notice.KnownIssueId && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened))
+                .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+        }
+
+        var same = (await joined.GroupAsync(vulnerabilityId, ct)).Ids;
         return await db.Campaigns.AsNoTracking()
-            .Where(c => c.ProductId == notice.ProductId && same.Contains(c.VulnerabilityId)
+            .Where(c => c.ProductId == notice.ProductId && c.VulnerabilityId != null && same.Contains(c.VulnerabilityId.Value)
                 && (c.Status == CampaignStatus.Open || c.Status == CampaignStatus.Reopened))
             .OrderByDescending(c => c.VulnerabilityId == notice.VulnerabilityId).ThenBy(c => c.Id)
             .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
@@ -950,7 +1049,8 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     private async Task LinkCampaignAsync(CustomerCommunication notice, Guid actor, CancellationToken ct)
     {
         var campaignId = await OpenCampaignAsync(notice, ct);
-        if (campaignId is null)
+        // Telling customers about a known issue and its workaround does not mean that anybody has to update: no campaign is started.
+        if (campaignId is null && notice.VulnerabilityId is not null)
         {
             var owner = (await NamesAsync([actor], ct)).GetValueOrDefault(actor) ?? actor.ToString();
             var vulnerability = await db.Vulnerabilities.AsNoTracking().Where(v => v.Id == notice.VulnerabilityId).Select(v => v.Identifier).SingleAsync(ct);
@@ -983,9 +1083,26 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
     /// </summary>
     internal async Task<RecipientList> RecipientsAsync(CustomerCommunication notice, RecipientOverrides overrides, CancellationToken ct)
     {
-        var ids = await exposure.InstallationsInScopeAsync(notice.ProductId, null, options.MaxInstallations + 1, ct);
-        var truncated = ids.Count > options.MaxInstallations;
-        var results = await exposure.EvaluateAsync(notice.VulnerabilityId, [.. ids.Take(options.MaxInstallations)], ct);
+        // For a known issue the groups of docs/114 §5 decide: conditions that are confirmed not to be met take a customer out.
+        var groups = new Dictionary<Guid, IssueInstallation>();
+        IReadOnlyList<InstallationExposure> results;
+        bool truncated;
+        if (notice.VulnerabilityId is { } vulnerabilityId)
+        {
+            var ids = await exposure.InstallationsInScopeAsync(notice.ProductId, null, options.MaxInstallations + 1, ct);
+            truncated = ids.Count > options.MaxInstallations;
+            results = await exposure.EvaluateAsync(vulnerabilityId, [.. ids.Take(options.MaxInstallations)], ct);
+        }
+        else
+        {
+            // Nothing for an issue that is not approved: a withdrawn one is told to nobody.
+            var impact = await issues.ForAsync(notice.KnownIssueId!.Value, null, ct);
+            groups = (impact?.Rows ?? []).Where(r => r.Exposure.Installation.Installation.Status != UnitStatus.Decommissioned)
+                .ToDictionary(r => r.Exposure.Installation.Installation.Id);
+            truncated = impact?.Truncated ?? false;
+            results = [.. groups.Values.Select(r => r.Exposure)];
+        }
+
         var matched = notice.AdvisoryId is { } advisory
             ? (await db.AdvisoryMatches.AsNoTracking().Where(m => m.AdvisoryId == advisory && OpenMatch.Contains(m.State)).Select(m => m.ReleaseId).ToListAsync(ct)).ToHashSet()
             : [];
@@ -998,6 +1115,8 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
             .Where(c => customerIds.Contains(c.CustomerId) && c.Status != CustomerContactStatus.Removed).ToListAsync(ct);
         var byCustomer = contactRows.ToLookup(c => c.CustomerId);
         var now = clock.UtcNow;
+        // A fault in the product goes to the people who run it, and nobody else is chosen for them.
+        var technical = notice.KnownIssueId is null ? null : TechnicalRole;
 
         var suggested = results.Where(r => !archived.Contains(r.Installation.Installation.CustomerId))
             .GroupBy(r => r.Installation.Installation.CustomerId)
@@ -1011,28 +1130,44 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
                     return new RecipientInstallation(r.Installation.Installation.Id, r.Installation.Installation.ExternalId,
                         SnakeEnumPublic.ToWire(r.Installation.Installation.Environment), state, r.Result.Reason,
                         [.. releases.Select(id => versions.GetValueOrDefault(id)).OfType<string>().Distinct().Order(StringComparer.Ordinal)],
-                        Notices.Inclusion(state, releases.Any(matched.Contains)));
+                        groups.TryGetValue(r.Installation.Installation.Id, out var row) ? Inclusion(row) : Notices.Inclusion(state, releases.Any(matched.Contains)));
                 }).OrderBy(i => i.ExternalId, StringComparer.Ordinal).ToList();
                 var reason = Notices.CustomerReason(installations);
                 var all = byCustomer[g.Key].ToList();
-                var current = all.Where(c => contacts.IsCurrent(c, now)).OrderBy(c => c.Name, StringComparer.Ordinal).ThenBy(c => c.Id)
+                var current = all.Where(c => contacts.IsCurrent(c, now) && (technical is null || c.Role == technical)).OrderBy(c => c.Name, StringComparer.Ordinal).ThenBy(c => c.Id)
                     .Select(c => new RecipientContact(c.Id, c.Name, c.Role, c.Language, c.Hint)).ToList();
                 return new RecipientCustomer(g.Key, first.CustomerExternalId, first.CustomerName, reason != "resolved_by_evidence", reason, null, installations,
-                    current, current.Count > 0 ? null : ContactProblem(all));
+                    current, current.Count > 0 ? null : ContactProblem(all, technical));
             })
             .OrderBy(c => c.ExternalId, StringComparer.Ordinal).ToList();
 
         var applied = Notices.Apply(suggested, overrides)
             .Select(c => c.Included ? c : c with { Contacts = [], ContactProblem = null })
             .Select(c => c.Included && c.Contacts.Count == 0 && c.ContactProblem is null
-                ? c with { ContactProblem = ContactProblem(byCustomer[c.CustomerId].ToList()) }
+                ? c with { ContactProblem = ContactProblem(byCustomer[c.CustomerId].ToList(), technical) }
                 : c)
             .ToList();
         return new RecipientList(applied, truncated);
     }
 
-    private static string ContactProblem(List<CustomerSecurityContact> all)
+    private const string TechnicalRole = "technical";
+
+    private static string Inclusion(IssueInstallation row) => row.Group switch
     {
+        IssueGroup.InScope => "affected",
+        IssueGroup.PossiblyInScope => "potentially_affected",
+        IssueGroup.InsufficientData => "to_verify",
+        _ => row.Reason switch { "release_fixed" => "evidence_fixed", "release_without_issue" => "evidence_not_affected", _ => "out_of_scope" },
+    };
+
+    private static string ContactProblem(List<CustomerSecurityContact> all, string? role)
+    {
+        if (role is not null && all.Count > 0 && all.All(c => c.Role != role))
+        {
+            return "no_technical_contact";
+        }
+
+        all = role is null ? all : [.. all.Where(c => c.Role == role)];
         var active = all.Where(c => c.Status == CustomerContactStatus.Active).ToList();
         if (active.Count == 0)
         {
@@ -1056,12 +1191,53 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
                orderby a.Identifier == vulnerability descending, a.CvssScore != null descending, a.Identifier
                select (Guid?)a.Id).FirstOrDefaultAsync(ct);
 
+    private async Task<CampaignSubject> SubjectAsync(CustomerCommunication notice, CancellationToken ct) => (await db.SubjectNamesAsync([notice.Subject], ct))[notice.Subject];
+
+    private async Task<NoticeContent> TemplateAsync(CustomerCommunication notice, string productName, string? vulnerability, bool followUp, CancellationToken ct) =>
+        notice.KnownIssueId is { } issueId
+            ? IssueNotices.Render(await IssueFactsAsync(notice, issueId, productName, followUp, ct))
+            : Notices.Render(await FactsAsync(notice, productName, vulnerability!, followUp, ct));
+
+    /// <summary>The approved words of the issue and the approved decisions about releases; nothing meant for the producer alone.</summary>
+    private async Task<IssueNoticeFacts> IssueFactsAsync(CustomerCommunication notice, Guid issueId, string productName, bool followUp, CancellationToken ct)
+    {
+        var issue = await db.KnownIssues.AsNoTracking().SingleAsync(i => i.Id == issueId, ct);
+        var said = await db.KnownIssueRevisions.AsNoTracking().SingleAsync(r => r.IssueId == issueId && r.Number == (issue.ApprovedRevision ?? issue.Revision), ct);
+        var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == notice.ProductId).OrderByDescending(r => r.RegisteredAt).Select(r => r.Id).ToListAsync(ct);
+        var decided = await exposure.DecidedAsync(notice.Subject, releases, ct);
+        var faulty = releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Affected).ToList();
+        var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
+        var fix = campaign?.TargetReleaseId ?? releases.Where(r => decided.GetValueOrDefault(r)?.Outcome == AssessmentOutcome.Fixed).Select(r => (Guid?)r).FirstOrDefault();
+        var targets = await TargetsAsync(campaign, fix, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. faulty.Concat(targets).Distinct()], ct);
+        return new(issue.ExternalId, said.Title, productName, said.Symptoms, Conditions(said), [.. faulty.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)],
+            said.Workaround, said.WorkaroundText, Fix(targets, names), campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp);
+    }
+
+    /// <summary>
+    /// Releases the installations of a campaign go to: with fixes in several channels no one release is right for everybody
+    /// (docs/116 §8). An installation without its own target goes to <paramref name="common"/>, so that release stays named too.
+    /// </summary>
+    private async Task<List<Guid>> TargetsAsync(Campaign? campaign, Guid? common, CancellationToken ct)
+    {
+        var goes = campaign is null ? [] : await db.CampaignInstallations.AsNoTracking().Where(s => s.CampaignId == campaign.Id && s.Status == CampaignInstallationStatus.Included)
+            .Select(s => s.TargetReleaseId).Distinct().ToListAsync(ct);
+        return [.. goes.DefaultIfEmpty(null).Select(r => r ?? common).OfType<Guid>().Distinct()];
+    }
+
+    private static string? Fix(List<Guid> targets, IReadOnlyDictionary<Guid, string> names) => targets.Count == 0 ? null
+        : string.Join(" / ", targets.Select(names.GetValueOrDefault).OfType<string>().Distinct().Order(StringComparer.Ordinal));
+
+    /// <summary>When the fault occurs, in one text: the comparable conditions line by line, then the sentence of the producer.</summary>
+    private static string? Conditions(KnownIssueRevision said) =>
+        string.Join("\n", said.Conditions.Select(c => c.ToString()).Append(said.ConditionNote ?? "").Where(l => l.Length > 0)) is { Length: > 0 } text ? text : null;
+
     /// <summary>The verified facts a template may use: the advisory as published, assessed releases, the campaign's target and date.</summary>
     private async Task<NoticeFacts> FactsAsync(CustomerCommunication notice, string productName, string vulnerability, bool followUp, CancellationToken ct)
     {
         var advisory = notice.AdvisoryId is { } a ? await db.Advisories.AsNoTracking().SingleOrDefaultAsync(x => x.Id == a, ct) : null;
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == notice.ProductId).Select(r => new { r.Id, r.RegisteredAt }).ToListAsync(ct);
-        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId!.Value, [.. releases.Select(r => r.Id)], ct);
         var latest = releases.Where(r => counting.GetValueOrDefault(r.Id)?.Outcome is not null)
             .Select(r => new { ReleaseId = r.Id, counting[r.Id].Outcome, r.RegisteredAt }).ToList();
         var affected = latest.Where(x => x.Outcome == AssessmentOutcome.Affected).Select(x => x.ReleaseId).ToList();
@@ -1079,10 +1255,11 @@ public sealed class CommunicationService(AftoryDbContext db, ITenantScope scope,
         var campaign = notice.CampaignId is { } cid ? await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct) : null;
         var fix = campaign?.TargetReleaseId
             ?? latest.Where(x => x.Outcome == AssessmentOutcome.Fixed).OrderByDescending(x => x.RegisteredAt).Select(x => (Guid?)x.ReleaseId).FirstOrDefault();
-        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(fix is { } f ? [f] : []).Distinct()], ct);
+        var targets = await TargetsAsync(campaign, fix, ct);
+        var names = await ReleaseLabels.ReadAsync(db, [.. affected.Concat(targets).Distinct()], ct);
         return new NoticeFacts(vulnerability, advisory?.Aliases.Append(advisory.Identifier).Distinct().ToList() ?? [], productName, advisory?.Summary,
             advisory?.Url, advisory is null ? null : SnakeEnumPublic.ToWire(advisory.Severity), advisory?.CvssScore,
-            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], fix is { } target ? names.GetValueOrDefault(target) : null,
+            [.. affected.Select(id => names[id]).Distinct().Order(StringComparer.Ordinal)], Fix(targets, names),
             campaign?.DueAt, await mailer.ReplyToAsync(ct), followUp)
         { HasSource = advisory is not null };
     }

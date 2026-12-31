@@ -1,0 +1,4 @@
+installation_external_id,node_external_id,component_key,version,presence,observed_at
+lab-cust-a-prod,,database-engine,15.4,present,2026-12-01T09:00:00Z
+lab-cust-b-prod,b1,operating-system,24.04,,
+lab-cust-b-prod,,message-broker,,absent,

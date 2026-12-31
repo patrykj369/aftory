@@ -3,7 +3,7 @@
 
 [← Ścieżki aktualizacji](115_UPGRADE_INTELLIGENCE.md) · [Znane problemy](114_KNOWN_ISSUES.md) · [Planer luk](99_GAP_PLANNER.md) · [Cykl życia wydań](42_RELEASE_LIFECYCLE.md) · [Decyzje, ADR-049](09_DECISIONS_RISKS.md)
 
-**Status: planowane, niezaimplementowane.** Decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Zadania PSCP-189–192, wymagania FR-122–130, testy T-PS-01–08. Szczegóły modelu i API są propozycją do akceptacji w PR.
+**Status: zbudowane** w PSCP-189–192, czeka na odbiór PR przez właściciela. Kierunek: decyzja właściciela z 2026-12-30 ([docs/16](16_DECISION_RECORD.md) §6g). Wymagania FR-122–130, testy T-PS-01–08. Różnice wobec pierwszej wersji opisu wymienia §14.
 
 ## 1. Po co
 
@@ -35,9 +35,11 @@ Przejmujemy z planera sprawdzone wzory: skrót danych wejściowych, zatwierdzeni
 | Możliwość poprawki w gałęzi | Podaje osoba: `possible`, `not_possible`, `unknown`, z uzasadnieniem | `unknown` blokuje rekomendację |
 | Nakład | Szacunki osoby jako przedział godzin (§5) | Koszt nieznany, bez rekomendacji według kosztu |
 | Moce zespołu | Godziny na tydzień: programowanie, testy, wdrożenia, serwis | Czas nieznany |
-| Termin | Termin kampanii, terminy reakcji ([docs/102](102_RESPONSE_TIMES.md)) albo termin podany przez osobę | Bez oceny terminu |
+| Termin | Termin kampanii albo podany przez osobę. Można też porównać bez terminu. Terminy reakcji ([docs/102](102_RESPONSE_TIMES.md)) działają przez termin kampanii | Bez oceny terminu |
 
-**Gałąź to kanał z polityki cyklu życia.** Nie dodajemy drugiego pojęcia. Producent, który potrzebuje gałęzi 4.x i 5.x osobno, zakłada osobne kanały. PSCP-189 ma to sprawdzić na trzech przykładowych układach, zanim powstanie model.
+**Gałąź to kanał z polityki cyklu życia.** Nie dodajemy drugiego pojęcia. Producent, który potrzebuje gałęzi 4.x i 5.x osobno, zakłada osobne kanały. PSCP-189 sprawdził to na trzech układach: jeden kanał, najnowszy i LTS, kilka wspieranych linii. Trzy testy jednostkowe trzymają te układy. Bez polityki cyklu życia nie ma gałęzi, więc odpowiedź to 409 `no_branches`, a ekran prowadzi do kanałów produktu.
+
+**Najnowsza gałąź** to wspierany kanał domyślny z polityki (nigdy LTS, dopóki jest inny), a gdy go nie ma, wspierany kanał z najpóźniej zarejestrowanym wydaniem. Sama data nie wystarcza: świeży backport w starej linii nie robi z niej najnowszej. **Gałąź LTS** to kanał, który ma „LTS” w nazwie. Obie osoba może zmienić na ekranie, a LTS także odznaczyć.
 
 ## 4. Strategia
 
@@ -56,7 +58,7 @@ Szablon, którego nie da się zbudować, bo nie ma kanału LTS, nie powstaje i e
 
 ## 5. Nakład
 
-Każdy szacunek to przedział `od–do` godzin, źródło („zespół, 2027-02-03”, „poprzedni backport”) i data. Jedna liczba to przedział o równych końcach. Puste pole to „nieznany”, a nie zero. Zero trzeba wpisać.
+Każdy szacunek to przedział `od–do` godzin i źródło („zespół”, „poprzedni backport”). Data jest opcjonalna w API; ekran o nią nie pyta, a za datę wystarcza czas zapisu porównania. Jedna liczba to przedział o równych końcach. Puste pole to „nieznany”, a nie zero. Zero trzeba wpisać.
 
 | Pozycja | Liczona |
 |---|---|
@@ -98,12 +100,12 @@ Względy: liczba pokrytych instalacji, liczba pokrytych instalacji produkcyjnych
 | Wynik | Kiedy |
 |---|---|
 | `recommended` | Jedna strategia jest lepsza od każdej innej, a dane wystarczają |
-| `trade_off` | Żadna nie wygrywa. Aftory pokazuje, co się zyskuje i traci, i wskazuje strategie gorsze pod każdym względem |
+| `trade_off` | Żadna nie wygrywa. Aftory pokazuje, co się zyskuje i traci, i wskazuje strategie, które w niczym nie są lepsze od innej, a w czymś są gorsze |
 | `not_enough_data` | Brakuje kosztu, możliwości poprawki albo ponad 20% instalacji z zakresu jest `undecided` |
 
 Próg 20% jest ustawieniem porównania i jest widoczny przy wyniku. Uzasadnienie składa się z gotowych zdań z liczbami i listy założeń. `trade_off` będzie częstym wynikiem i to jest uczciwa odpowiedź.
 
-Krytyczność podatności lub błędu i terminy nie zmieniają kolejności same. Są pokazane obok i decydują o ostrzeżeniu, gdy wybrana strategia nie dotrzymuje terminu albo zostawia instalacje produkcyjne.
+Krytyczność podatności lub błędu i terminy nie zmieniają kolejności. Krytyczność stoi na stronie tematu, a stosunek do terminu i liczba pominiętych instalacji produkcyjnych w tabeli wyniku.
 
 ## 8. Zatwierdzenie i dalsza praca
 
@@ -122,14 +124,19 @@ Zakładka **Strategie** w kampanii oraz wejście z podatności i znanego problem
 
 Pusty stan prowadzi do konkretnego braku: „Uzupełnij wymagania wydania 5.1” zamiast „Brak danych”.
 
-## 10. API (propozycja)
+## 10. API
 
 | Metoda i ścieżka | Kto |
 |---|---|
 | `POST /patch-strategies/preview` | Administrator, Menedżer bezpieczeństwa, Operator. Niczego nie zapisuje |
-| `POST /patch-strategies` | Te same role. Zapis porównania |
-| `GET /patch-strategies`, `GET /patch-strategies/{id}`, eksporty | Każdy członek z dostępem do produktu |
-| `POST /patch-strategies/{id}/approve` | Administrator, Menedżer bezpieczeństwa |
+| `POST /patch-strategies` | Te same role. Zapis porównania, od dwóch strategii (inaczej 409 `one_strategy`) |
+| `GET /patch-strategies?productId=&vulnerabilityId=` albo `&knownIssueId=`, `GET /patch-strategies/{comparisonId}` i `/export` | Każdy członek z dostępem do produktu |
+| `POST /patch-strategies/{comparisonId}/approve` | Administrator, Menedżer bezpieczeństwa |
+| `GET /campaigns/{campaignId}/patch-decisions` | Każdy członek z dostępem do produktu |
+| `POST /patch-decisions/{decisionId}/tasks` | Operator i wyżej. Najpierw podgląd, potem potwierdzenie |
+| `POST /campaigns/{campaignId}/scope/target` | Operator i wyżej. Cel wskazanych instalacji, który ma pierwszeństwo przed celem kampanii |
+
+Odmowy przy zatwierdzaniu: `data_changed` (dane się zmieniły), `decision_changed` (ktoś zdecydował wcześniej), `campaign_needed` (nie ma kampanii i nie podano prowadzącego).
 
 ## 11. Bezpieczeństwo i AI
 
@@ -149,3 +156,19 @@ Pusty stan prowadzi do konkretnego braku: „Uzupełnij wymagania wydania 5.1”
 ## 13. Świadomie poza zakresem
 
 Automatyczny wybór strategii, tworzenie backportów i gałęzi w repozytorium, planowanie sprintów, stawki i budżety w walucie, prawdopodobieństwa, uczenie się z historii, solver ILP, optymalizacja wielu produktów naraz.
+
+## 14. Różnice wobec pierwszej wersji opisu
+
+| Miejsce | Wykonanie i powód |
+|---|---|
+| §4, szablony | Gdy osoba dopisze własną strategię, pytanie niesie wszystkie strategie wprost, także typowe. Dzięki temu zapis zawiera dokładnie to, co było porównane |
+| §8, cel na instalację | Decyzja ustawia cel tylko na wydaniach już zarejestrowanych i czyści cele poprzedniej decyzji. Planowane wydanie dostaje zadanie, a cel ustawia się po jego rejestracji |
+| §8, zadania | Tylko dla instalacji, które były w porównaniu i do których strategia dociera |
+| §5, źródło | Ekran ma jedno pole „Skąd są te godziny” dla całego porównania. API przyjmuje osobne źródło każdego szacunku |
+| §8, instalacje spoza kampanii | Odpowiedź na decyzję mówi, ile instalacji dostało cel, ile czeka na rejestrację planowanego wydania i ile strategia obejmuje, choć nie ma ich w kampanii. Tych ostatnich Aftory nie dopisuje samo. Wyłączona z zakresu instalacja nie zachowuje celu po starej decyzji |
+| §8, nazwa zadania | Zadanie wymienia własny cel instalacji, jeśli go ma, a nie wydanie docelowe kampanii |
+| §9, wejście przed kampanią | Osobna strona `/patch-strategies` otwierana z podatności i znanego problemu. Bez pozycji w menu |
+| §8, cele ustawione ręcznie | Nowa decyzja ustawia cele całej kampanii od nowa, więc zastępuje też cele wpisane wcześniej ręcznie. Po decyzji można je znowu zmienić |
+| §8, zadanie a planowane wydanie | Gdy droga prowadzi do planowanego wydania, zadanie wymienia jego nazwę. Nie używa wydania docelowego całej kampanii, bo strategia prowadzi gdzie indziej |
+| §3, podatność | Porównanie wymaga, żeby podatność była znana w tym produkcie: ze znaleziska, oceny, biuletynu albo kampanii. Kampania pod drugim identyfikatorem tej samej podatności też się liczy |
+| §11, nazwy ukrytych produktów | Osoba bez dostępu do powiązanego produktu nie widzi porównania na liście. Przy decyzji w kampanii widzi powód i strategię, a tytuł i własna nazwa strategii są puste |

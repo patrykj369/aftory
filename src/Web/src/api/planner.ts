@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Action catalogue, planning constraints and gap coverage of a campaign (PSCP-031).
 import { api } from './client';
+import type { SubjectRef } from './knownIssues';
 
 export type ActionType =
   'monitoring_read' | 'api_bulk_read' | 'runtime_measurement' | 'identity_verification' | 'customer_report' | 'topology_confirmation' | 'assessment_review';
@@ -97,7 +98,8 @@ export type ExclusionReason = 'action_inactive' | 'source_not_active' | 'custome
 
 export interface Coverage {
   campaignId: string;
-  vulnerabilityId: string;
+  subject: SubjectRef;
+  vulnerabilityId: string | null;
   totals: { gaps: number; coverable: number; uncovered: number };
   gaps: {
     id: string;
@@ -235,7 +237,16 @@ export interface CompanyPoint {
 }
 
 export interface CompanyPlanner {
-  campaigns: { id: string; title: string; vulnerabilityIdentifier: string; productId: string; productName: string; dueAt: string | null; gaps: number }[];
+  campaigns: {
+    id: string;
+    title: string;
+    subject: SubjectRef;
+    vulnerabilityIdentifier: string | null;
+    productId: string;
+    productName: string;
+    dueAt: string | null;
+    gaps: number;
+  }[];
   gaps: CompanyGap[];
   checks: CompanyCheck[];
   points: CompanyPoint[];

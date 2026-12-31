@@ -100,6 +100,7 @@ public static class Workbooks
         {
             "customers" => w.T("Customers", "Klienci"),
             "installations" => w.T("Installations", "Instalacje"),
+            "environment" => w.T("Environment", "Środowisko"),
             _ => w.T("Servers", "Serwery"),
         };
 

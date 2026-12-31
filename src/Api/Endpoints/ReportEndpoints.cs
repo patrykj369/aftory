@@ -5,6 +5,7 @@ using Aftory.Api.Http;
 using Aftory.Domain.Campaigns;
 using Aftory.Domain.Identity;
 using Aftory.Infrastructure.Campaigns;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Reporting;
@@ -46,7 +47,8 @@ internal static class ReportEndpoints
     public sealed record WaitingDto(Waiting Alerts, Waiting Campaigns, Waiting? Reports, Waiting Cra);
 
     public sealed record OverviewDto(IReadOnlyList<OverviewCampaign> Campaigns, bool Truncated, int ClosedCampaigns, IReadOnlyDictionary<string, int> Totals,
-        IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, OverviewJobsDto? Jobs, DateTimeOffset EvaluatedAt);
+        IReadOnlyList<ExpiringResult> Expiring, IReadOnlyList<SourceAttention>? Sources, OverviewJobsDto? Jobs, DateTimeOffset EvaluatedAt,
+        IReadOnlyList<ReviewRequest> IssueReviews, IReadOnlyList<WaitingIssue> IssuesWaiting);
 
     public sealed record OverviewJobsDto(int Failing, int DeadLettered);
 
@@ -123,7 +125,7 @@ internal static class ReportEndpoints
             {
                 var o = await overview.GetAsync(ct);
                 return TypedResults.Ok(new OverviewDto(o.Campaigns, o.Truncated, o.ClosedCampaigns, o.Totals, o.Expiring, o.Sources,
-                    o.Sources is null ? null : new OverviewJobsDto(o.FailingJobs, o.DeadLetteredJobs), o.EvaluatedAt));
+                    o.Sources is null ? null : new OverviewJobsDto(o.FailingJobs, o.DeadLetteredJobs), o.EvaluatedAt, o.IssueReviews, o.IssuesWaiting));
             })
             .WithName("GetOverview").WithTags("Campaigns").RequireTenant(Roles.All).WithinProducts();
 

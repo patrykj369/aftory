@@ -5,6 +5,7 @@ using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Findings;
 using Aftory.Infrastructure.InstalledBase;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,15 +36,36 @@ public sealed record ExposureStates(IReadOnlyList<ExposedInstallation> Installat
 /// the result is derived (ADR-005), so a lapsed observation, scope or assessment shows at once.
 /// </summary>
 public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, InstalledBaseRegistry registry, EvidencePolicies policies,
-    JoinedVulnerabilities joined, IClock clock)
+    JoinedVulnerabilities joined, KnownIssueAssessments issues, IClock clock)
 {
+    /// <summary>
+    /// The state of one vulnerability or one known issue. For an issue "affected" means that a release with the fault runs
+    /// there, and "fixed" that a release with the fix does; every rule of evidence is the same (ADR-047).
+    /// </summary>
+    public async Task<IReadOnlyList<InstallationExposure>> EvaluateAsync(Subject subject, IReadOnlyCollection<Guid> installationIds, CancellationToken ct) =>
+        (await EvaluateAsync(subject.Kind, [subject.Id], installationIds, ct))[subject.Id];
+
+    /// <summary>The same for several subjects of one kind; the evidence of the nodes is read once.</summary>
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(SubjectKind kind, IReadOnlyCollection<Guid> subjectIds,
+        IReadOnlyCollection<Guid> installationIds, CancellationToken ct) => EvaluateAsync(subjectIds, installationIds, Decisions(kind, subjectIds, ct), ct);
+
+    /// <summary>What counts for the releases of one subject right now: the approved decisions, joined identifiers included.</summary>
+    public async Task<IReadOnlyDictionary<Guid, EffectiveAssessment>> DecidedAsync(Subject subject, IReadOnlyCollection<Guid> releaseIds, CancellationToken ct) =>
+        (await Decisions(subject.Kind, [subject.Id], ct)(releaseIds)).Where(d => d.Key.VulnerabilityId == subject.Id).ToDictionary(d => d.Key.ReleaseId, d => d.Value);
+
+    /// <summary>What people decided about releases, from the register the subjects belong to.</summary>
+    private Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<(Guid VulnerabilityId, Guid ReleaseId), EffectiveAssessment>>> Decisions(SubjectKind kind,
+        IReadOnlyCollection<Guid> ids, CancellationToken ct) => kind == SubjectKind.KnownIssue
+            ? releases => issues.EffectiveAsync(ids, releases, ct)
+            : releases => joined.AssessmentsAsync(ids, releases, ct);
+
     public async Task<IReadOnlyList<InstallationExposure>> EvaluateAsync(Guid vulnerabilityId, IReadOnlyCollection<Guid> installationIds,
         CancellationToken ct) => (await EvaluateAsync([vulnerabilityId], installationIds, ct))[vulnerabilityId];
 
     /// <summary>The same evaluation for several vulnerabilities; the evidence of the nodes is read once (PSCP-097).</summary>
     public Task<IReadOnlyDictionary<Guid, IReadOnlyList<InstallationExposure>>> EvaluateAsync(IReadOnlyCollection<Guid> vulnerabilityIds,
         IReadOnlyCollection<Guid> installationIds, CancellationToken ct) =>
-        EvaluateAsync(vulnerabilityIds, installationIds, releases => joined.AssessmentsAsync(vulnerabilityIds, releases, ct), ct);
+        EvaluateAsync(SubjectKind.Vulnerability, vulnerabilityIds, installationIds, ct);
 
     /// <summary>
     /// The same evaluation for a vulnerability that does not exist (a drill, PSCP-145): the evidence is real, only what is
@@ -74,10 +96,15 @@ public sealed class Exposure(AftoryDbContext db, NodeEvaluator evaluator, Instal
     /// server list and what counts for the releases that run there, so vulnerabilities with the same decisions for those
     /// releases share one evaluation of an installation; the time does not grow with every vulnerability.
     /// </summary>
-    public async Task<ExposureStates> StatesAsync(IReadOnlyCollection<Guid> vulnerabilityIds, IReadOnlyCollection<Guid> installationIds, CancellationToken ct)
+    public Task<ExposureStates> StatesAsync(IReadOnlyCollection<Guid> vulnerabilityIds, IReadOnlyCollection<Guid> installationIds, CancellationToken ct) =>
+        StatesAsync(SubjectKind.Vulnerability, vulnerabilityIds, installationIds, ct);
+
+    /// <summary>The same for many vulnerabilities or many known issues.</summary>
+    public async Task<ExposureStates> StatesAsync(SubjectKind kind, IReadOnlyCollection<Guid> vulnerabilityIds, IReadOnlyCollection<Guid> installationIds,
+        CancellationToken ct)
     {
         var vulnerabilities = vulnerabilityIds.Distinct().ToList();
-        if (await FactsAsync(installationIds, releases => joined.AssessmentsAsync(vulnerabilities, releases, ct), ct) is not { } facts)
+        if (await FactsAsync(installationIds, Decisions(kind, vulnerabilities, ct), ct) is not { } facts)
         {
             return new([], vulnerabilities.ToDictionary(v => v, _ => Array.Empty<InstallationState>()));
         }

@@ -606,7 +606,7 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         }
 
         var c = view.Campaign;
-        List<DataRecord> named = [Record("campaign", c.Id, c.Title), Record("product", c.ProductId, view.ProductName), Vulnerable(view.VulnerabilityIdentifier)];
+        List<DataRecord> named = [Record("campaign", c.Id, c.Title), Record("product", c.ProductId, view.ProductName), About(view.Subject.Ref)];
         var facts = new Dictionary<string, string?>
         {
             ["status"] = W(c.Status),
@@ -645,7 +645,7 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
         }
 
         var d = JsonSerializer.Deserialize<ReportDocument>(report.Content, Json)!;
-        named.Add(Vulnerable(d.Campaign.VulnerabilityId));
+        named.Add(d.Campaign.KnownIssue is { } issue ? Record("known_issue", issue.Id, issue.ExternalId) : Vulnerable(d.Campaign.Identifier));
         int found = 0, undecided = 0;
         var breakdown = new Dictionary<string, int>();
         var rows = new List<DataRow>();
@@ -821,6 +821,9 @@ public sealed class DataQuestions(AftoryDbContext db, Exposure exposure, FleetEv
     private static bool Intact(string content, string sha256) => string.Equals(CampaignReports.Sha256(content), sha256, StringComparison.Ordinal);
 
     private static DataRecord Record(string kind, Guid id, string name) => new(kind, id.ToString(), name);
+
+    private static DataRecord About(Campaigns.SubjectRef subject) =>
+        subject.Kind == "vulnerability" ? Vulnerable(subject.Identifier) : Record("known_issue", subject.Id, subject.Identifier);
 
     private static DataRecord Vulnerable(string identifier) => new("vulnerability", identifier, identifier);
 

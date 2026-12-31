@@ -17,6 +17,8 @@ Kampania koordynuje pracę, ale nigdy nie ustala stanu bezpieczeństwa. Stan ka�
 - **Jedna trwająca kampania** (`open` lub `reopened`) na produkt i podatność. Wymusza to unikalny indeks częściowy w bazie; druga próba daje 409.
 - **Docelowe wydanie** musi być wydaniem tego produktu z zatwierdzoną oceną `fixed` albo `not_affected` dla tej podatności. Można je ustawić później przez `PATCH`, a `""` je czyści.
 
+Kampania ma dokładnie jeden temat: podatność albo zatwierdzony znany problem (`knownIssueId`, PSCP-178 i 179). Baza pilnuje tego warunkiem. Dla znanego problemu zakres domyślny pomija instalacje, które mają potwierdzone niespełnienie warunku technicznego ([docs/114](114_KNOWN_ISSUES.md) §14). `POST /campaigns/{id}/scope/target` ustawia docelowe wydanie wskazanych instalacji, które ma pierwszeństwo przed celem kampanii ([docs/116](116_PATCH_STRATEGY.md) §8).
+
 ## Zakres w rewizjach
 
 Każda zmiana zakresu to nowa rewizja (`scopeRevision`) i jeden wpis w historii `campaign_scope_events`. Historia jest tylko do dopisywania, co wymuszają wyzwalacze bazy na `UPDATE`, `DELETE` i `TRUNCATE`.

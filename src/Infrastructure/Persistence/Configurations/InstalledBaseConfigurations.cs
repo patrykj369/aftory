@@ -174,6 +174,7 @@ internal sealed class InstallationImportConfiguration : IEntityTypeConfiguration
         b.Property(x => x.CustomersSha256).HasColumnName("customers_sha256").HasMaxLength(64);
         b.Property(x => x.InstallationsSha256).HasColumnName("installations_sha256").HasMaxLength(64);
         b.Property(x => x.NodesSha256).HasColumnName("nodes_sha256").HasMaxLength(64);
+        b.Property(x => x.EnvironmentSha256).HasColumnName("environment_sha256").HasMaxLength(64);
         b.Property(x => x.Counts).HasColumnName("counts").HasColumnType("jsonb");
         b.Property(x => x.ErrorCount).HasColumnName("error_count");
         b.Property(x => x.Errors).HasColumnName("errors").HasColumnType("jsonb");

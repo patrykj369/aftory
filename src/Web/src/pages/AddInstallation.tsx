@@ -20,6 +20,7 @@ import { IdentifierField } from '../components/IdentifierField';
 import { identifierFrom, identifierPattern, installationIdentifier } from '../components/identifier';
 import { SearchField } from '../components/ListTools';
 import { MissingData } from '../components/MissingData';
+import { StepPanel, type StepState } from '../components/StepPanel';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useSearchParam } from '../router';
@@ -164,50 +165,11 @@ export function AddInstallation({ tenant, client = defaultClient }: { tenant: Me
   );
 }
 
-type StepState = 'done' | 'current' | 'next';
-
-function Section({
-  step,
-  id,
-  state,
-  saved,
-  left = false,
-  children,
-}: {
-  step: StepKey;
-  id: string;
-  state: StepState;
-  saved?: ReactNode;
-  /** Passed over: the person will come back to it. */ left?: boolean;
-  children: ReactNode;
-}) {
+/** The words of a step by its name; the look of steps is shared with other screens. */
+function Section({ step, ...rest }: { step: StepKey; id: string; state: StepState; saved?: ReactNode; left?: boolean; children: ReactNode }) {
   const { t } = useI18n();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const before = useRef(state);
-  // The next step takes the focus, so a keyboard or a screen reader goes on where the work goes on.
-  useEffect(() => {
-    if (state === 'current' && before.current !== 'current') heading.current?.focus();
-    before.current = state;
-  }, [state]);
   return (
-    <section className={`panel add-step add-step--${state}`} aria-labelledby={id} aria-current={state === 'current' ? 'step' : undefined}>
-      <div>
-        <p className="hint">
-          {t('add.step')
-            .replace('{n}', String(steps.indexOf(step) + 1))
-            .replace('{all}', String(steps.length))}
-        </p>
-        <div className="panel-head">
-          <h2 id={id} ref={heading} tabIndex={-1}>
-            {t(`add.${step}` as MessageKey)}
-          </h2>
-          {state === 'done' && <span className={left ? 'status status-review' : 'status status-ok'}>{t(left ? 'add.leftForLater' : 'steps.done')}</span>}
-        </div>
-        {state !== 'done' && <p className="hint">{t(`add.${step}Lead` as MessageKey)}</p>}
-      </div>
-      {state === 'done' && saved && <p>{saved}</p>}
-      {state === 'current' && children}
-    </section>
+    <StepPanel number={steps.indexOf(step) + 1} all={steps.length} title={t(`add.${step}` as MessageKey)} lead={t(`add.${step}Lead` as MessageKey)} {...rest} />
   );
 }
 

@@ -111,6 +111,7 @@ const elsewhere = [
   'Api/Auth/AuthenticationSetup.cs',
   'Api/Endpoints/IngestEndpoints.cs',
   'Api/Http/McpServer.cs',
+  'Domain/Communications/IssueNotices.cs',
   'Domain/Notifications/Webhooks.cs',
   'Domain/PublicAdvisories/PublicTexts.cs',
   'Infrastructure/Advisories/AdvisorySync.cs',
@@ -140,8 +141,10 @@ const elsewhere = [
   'Infrastructure/PublicAdvisories/CsafDocuments.cs',
   'Infrastructure/Reporting/ReportBriefs.cs',
   'Infrastructure/Reports/ReportWords.cs',
+  'Infrastructure/Strategies/PatchExports.cs',
   'Infrastructure/TechnicalFiles/TechnicalFilePackages.cs',
   'Infrastructure/TechnicalFiles/TechnicalFileTexts.cs',
+  'Infrastructure/Upgrades/UpgradeWords.cs',
 ];
 /** Single texts of other files that go into a prompt, a Jira issue or a message to a customer. */
 const notRefusals = new Set([

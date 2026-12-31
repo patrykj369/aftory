@@ -308,7 +308,7 @@ public sealed class PlanService(AftoryDbContext db, ActionCatalog catalog, JobSc
                     a.RequiresCustomerContact, a.OfflineReport, c.GapIds));
             }
 
-            var snapshot = new PlanSnapshot(coverage.VulnerabilityIdentifier, coverage.PolicyRevision, coverage.EvaluatedAt, gaps, candidates, exclusions);
+            var snapshot = new PlanSnapshot(coverage.Subject.Identifier, coverage.PolicyRevision, coverage.EvaluatedAt, gaps, candidates, exclusions);
             var items = candidates.Select(c => new SolverItem(c.Id, c.Minutes, c.GapIds)).ToList();
             // Timestamps and names stay out of the digest: only what can change the plan makes it stale.
             var decisive = new

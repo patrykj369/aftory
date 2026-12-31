@@ -165,6 +165,23 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             await Json(await sm.SendAsync(approve));
         }
 
+        // PSCP-176: a known issue with an approved decision and a link.
+        var issue = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/known-issues"), new
+        {
+            productId = product,
+            externalId = "ISO-B-1",
+            content = new { category = "functional", severity = "high", title = $"{Marker} issue", symptoms = $"{Marker} symptoms of the issue" },
+        }), HttpStatusCode.Created));
+        ids["known-issues:issueId"] = issue;
+        await Json(await admin.PutAsJsonAsync(U($"/api/v1/known-issues/{issue}/assessments"), new
+        {
+            approve = true,
+            issueRevision = 1,
+            items = new[] { new { releaseId = releases["lab-app-b101"], revision = 0, outcome = "affected", reason = $"{Marker} decision" } },
+        }));
+        ids["references:referenceId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/known-issues/{issue}/references"),
+            new { system = "other", key = "ISO-B", url = "https://tickets.example.com/ISO-B" }), HttpStatusCode.Created));
+
         var customer = Id(await Json(await admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "iso-b-cust", name = $"{Marker} customer" }),
             HttpStatusCode.Created));
         ids["customers:customerId"] = customer;
@@ -232,6 +249,25 @@ public class CrossTenantSweepTests(PostgresApiFactory factory) : IClassFixture<P
             new { type = "contact", title = $"{Marker} call", installationId = installation }), HttpStatusCode.Created));
         ids["campaign-exceptions:exceptionId"] = Id(await Json(await sm.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/exceptions"),
             new { installationId = installation, reason = $"{Marker}: accepted until the next window.", expiresAt = In(TimeSpan.FromDays(30)) }), HttpStatusCode.Created));
+        var neighbour = (await Json(await admin.GetAsync(U($"/api/v1/installations?customerId={customer}"))))["items"]!.AsArray().Select(i => Id(i!)).First(i => i != installation);
+        ids["links:linkId"] = (await Json(await admin.PostAsJsonAsync(U($"/api/v1/installations/{installation}/links"), new { usesInstallationId = neighbour })))["uses"]![0]!["id"]!.GetValue<Guid>().ToString();
+        ids["upgrade-plans:upgradePlanId"] = Id((await Json(await admin.PostAsJsonAsync(U($"/api/v1/customers/{customer}/upgrade-plans"),
+            new { targetReleaseId = releases["lab-app-b102"] }), HttpStatusCode.Created))["summary"]!);
+        using (var channels = new HttpRequestMessage(HttpMethod.Put, U($"/api/v1/products/{product}/lifecycle-policy")))
+        {
+            channels.Content = JsonContent.Create(new
+            {
+                channels = releases.Values.Select((r, n) => new { name = $"line-{n}", isDefault = n == 0, releases = new[] { new { releaseId = r } }, allowedReleaseIds = Array.Empty<Guid>() }),
+                exceptions = Array.Empty<object>(),
+            });
+            channels.Headers.IfMatch.Add(new EntityTagHeaderValue("\"0\""));
+            await Json(await admin.SendAsync(channels));
+        }
+
+        var compared = await Json(await admin.PostAsJsonAsync(U("/api/v1/patch-strategies"), new { productId = product, vulnerabilityId = Ghsa, title = $"{Marker} comparison" }), HttpStatusCode.Created);
+        ids["patch-strategies:comparisonId"] = Id(compared["summary"]!);
+        ids["patch-decisions:decisionId"] = Id(await Json(await sm.PostAsJsonAsync(U($"/api/v1/patch-strategies/{Id(compared["summary"]!)}/approve"),
+            new { strategyKey = compared["document"]!["strategies"]![0]!["key"], reason = $"{Marker} decision", inputSha256 = compared["summary"]!["inputSha256"] })), "decision");
         await Json(await admin.PostAsJsonAsync(U($"/api/v1/campaigns/{campaign}/communications"),
             new { installationId = installation, channel = "email", occurredAt = In(-TimeSpan.FromHours(1)), outcome = $"{Marker} informed" }), HttpStatusCode.Created);
         ids["customer-contacts:contactId"] = Id(await Json(await admin.PostAsJsonAsync(U($"/api/v1/customers/{customer}/security-contacts"),

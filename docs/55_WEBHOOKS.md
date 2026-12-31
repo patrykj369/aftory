@@ -24,6 +24,7 @@ Każdy webhook subskrybuje tematy:
 | `alerts` | `alert.raised`, `alert.cleared` | Pojawienie się i zniknięcie stanu, raz na zmianę (§2a) |
 | `vulnerabilities` | `vulnerability.alert` | Alert bezpieczeństwa z dopasowania advisory: nowy, otwarty ponownie, pilniejszy, w KEV, więcej wydań i eskalacja, ale tylko gdy reguła alertów ma kanał webhook (PSCP-091, [docs/69](69_SECURITY_ALERTS.md)). Treść: priorytet, rodzaj zmiany, etap, rewizja, liczba wydań, link |
 | `evidence_expiring` | `evidence.expiring` | Nowe wyniki `fixed`/`not_affected`, których dowód wygasa w ciągu 7 dni, z tych samych kampanii co przegląd (docs/36); jedna wiadomość na przebieg, każdy wynik raz |
+| `known_issues` | `known_issue.approved`, `known_issue.returned` | Zatwierdzono znany problem albo zmianę jego treści; kampania o znanym problemie otworzyła się ponownie ([docs/114](114_KNOWN_ISSUES.md)). Treść: identyfikatory i link, bez tytułu, klientów i wersji |
 | `reports` | `report.created` | Nowy raport floty (ręczny i cykliczny), raport kampanii, pakiet dowodów klienta; w tej samej transakcji co raport |
 | (zawsze) | `webhook.test` | Przycisk „Wyślij wiadomość testową”, także dla wyłączonego webhooka |
 

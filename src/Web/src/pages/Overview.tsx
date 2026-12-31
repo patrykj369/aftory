@@ -102,7 +102,17 @@ export function Overview({
 
   const data = overview.kind === 'ready' ? overview.value : null;
   const undecided = (totals: Record<string, number>) => undecidedStates.reduce((n, x) => n + (totals[x] ?? 0), 0);
-  const empty = data !== null && data.campaigns.length === 0 && !data.sources?.length && !failedJobs(data);
+  const empty =
+    data !== null &&
+    data.campaigns.length === 0 &&
+    data.issueReviews.length === 0 &&
+    data.issuesWaiting.length === 0 &&
+    !data.sources?.length &&
+    !failedJobs(data);
+  // With campaigns about both, the headings may not call a faulty installation vulnerable.
+  const mixed = data?.campaigns.some((c) => c.subject.kind === 'known_issue') ?? false;
+  const toFix: MessageKey = mixed ? 'overview.col.toFix' : 'campaign.group.affected';
+  const settled: MessageKey = mixed ? 'overview.col.done' : 'campaign.group.resolvedOrNot';
   // Somebody who already ran a campaign knows the way around.
   const showSteps = data !== null && data.campaigns.length + data.closedCampaigns === 0 && firstStepsOpen(steps);
 
@@ -186,9 +196,9 @@ export function Overview({
               <thead>
                 <tr>
                   <th scope="col">{t('campaigns.campaign')}</th>
-                  <th scope="col">{t('campaign.group.affected')}</th>
+                  <th scope="col">{t(toFix)}</th>
                   <th scope="col">{t('campaign.group.undecided')}</th>
-                  <th scope="col">{t('campaign.group.resolvedOrNot')}</th>
+                  <th scope="col">{t(settled)}</th>
                   <th scope="col">{t('campaigns.due')}</th>
                 </tr>
               </thead>
@@ -205,9 +215,9 @@ export function Overview({
                           <span className={`${campaignStatusTag(c.status)} tag--flush`}>{t(`campaign.status.${c.status}` as MessageKey)}</span>
                         )}
                       </td>
-                      <td data-label={t('campaign.group.affected')}>{of(affected)}</td>
+                      <td data-label={t(toFix)}>{of(affected)}</td>
                       <td data-label={t('campaign.group.undecided')}>{of(open)}</td>
-                      <td data-label={t('campaign.group.resolvedOrNot')}>{of((c.totals.fixed ?? 0) + (c.totals.not_affected ?? 0))}</td>
+                      <td data-label={t(settled)}>{of((c.totals.fixed ?? 0) + (c.totals.not_affected ?? 0))}</td>
                       <td data-label={t('campaigns.due')}>{c.dueAt ? <time dateTime={c.dueAt}>{formatDate(new Date(c.dueAt))}</time> : '—'}</td>
                     </tr>
                   );
@@ -343,8 +353,8 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
   for (const c of data.campaigns.filter((x) => (x.totals.affected ?? 0) > 0))
     tasks.push({
       key: `affected:${c.id}`,
-      tone: 'critical',
-      title: tn('todo.affected', c.totals.affected ?? 0),
+      tone: c.subject.kind === 'known_issue' ? 'review' : 'critical',
+      title: tn(c.subject.kind === 'known_issue' ? 'todo.issueAffected' : 'todo.affected', c.totals.affected ?? 0),
       why: (
         <>
           {c.title}. {c.dueAt && t(c.dueAt < data.evaluatedAt ? 'todo.overdue' : 'todo.due')} {c.dueAt && at(c.dueAt, formatDate)}
@@ -352,6 +362,26 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
       ),
       href: `/campaigns/${c.id}`,
       action: t('todo.campaignOpen'),
+    });
+
+  for (const r of data.issueReviews)
+    tasks.push({
+      key: `issue:${r.statementId}`,
+      tone: 'review',
+      title: t('todo.issueReview').replace('{issue}', r.issueNumber),
+      why: t('todo.issueReviewWhy').replace('{customer}', r.customerName).replace('{installation}', r.installationExternalId),
+      href: `/known-issues/${r.issueId}?tab=releases`,
+      action: t('todo.issueReviewOpen'),
+    });
+
+  for (const w of data.issuesWaiting)
+    tasks.push({
+      key: `waiting:${w.issueId}`,
+      tone: 'review',
+      title: t('todo.issueWaiting').replace('{issue}', w.issueNumber),
+      why: `${t(`todo.issueWaiting.${w.what}`)} ${w.title}, ${w.productName}.`,
+      href: `/known-issues/${w.issueId}?tab=${w.what === 'releases' ? 'releases' : 'description'}`,
+      action: t('todo.issueOpen'),
     });
 
   for (const c of data.campaigns) {
@@ -403,7 +433,7 @@ function ToDo({ tenant, data, alerts }: { tenant: Membership; data: OverviewData
                 {e.installationExternalId}
               </Link>{' '}
               <span className="hint">
-                {e.customerName}, {e.vulnerabilityId}, {t('overview.validUntil')} {at(e.validUntil)}
+                {e.customerName}, {e.subject.identifier}, {t('overview.validUntil')} {at(e.validUntil)}
               </span>
             </li>
           ))}

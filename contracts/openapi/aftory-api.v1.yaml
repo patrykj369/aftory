@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Aftory API
-  version: 1.0.0-draft.84
+  version: 1.0.0-draft.85
   summary: Versioned HTTP contract of the Aftory platform (PSCP-004).
   description: |
     Contract-first description of the MVP API (docs/06 §3). `x-aftory-status` says whether an
@@ -54,6 +54,14 @@ tags:
     description: >-
       An AI assistant the company already uses reads Aftory's answers over the Model Context Protocol (PSCP-168, docs/111).
       Off until an administrator turns it on.
+  - name: Known issues
+    description: Functional faults of the company's own products (docs/114). They never reach VEX, CSAF, CRA or security alerts.
+  - name: Environment
+    description: What databases, systems and runtimes customers have, as the company named them (docs/115 §4).
+  - name: Upgrades
+    description: Requirements of releases, allowed transitions and paths (docs/115). Aftory plans; it never updates anything.
+  - name: Patch strategies
+    description: Where a fix is released and whom it reaches (docs/116). A person decides.
   - name: Teams
   - name: Jobs
   - name: Audit
@@ -1507,7 +1515,7 @@ paths:
     post:
       tags: [Installed base]
       operationId: previewInstallationImport
-      summary: Upload customers/installations/nodes as CSV or Excel (.xlsx) and get a preview with per-row errors (FR-023). Nothing is written to the installed base.
+      summary: Upload customers/installations/nodes/environment as CSV or Excel (.xlsx) and get a preview with per-row errors (FR-023). Nothing is written to the installed base.
       x-aftory-status: implemented
       x-aftory-task: PSCP-013
       parameters:
@@ -1524,6 +1532,7 @@ paths:
                 customers: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
                 installations: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
                 nodes: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                environment: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
       responses:
         '201':
           description: Preview created; nothing is written yet
@@ -3904,10 +3913,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [productId, vulnerabilityId]
+              description: One subject, either vulnerabilityId or knownIssueId (an approved issue).
+              required: [productId]
               properties:
                 productId: { type: string, format: uuid }
                 vulnerabilityId: { type: string, example: CVE-2026-1234 }
+                knownIssueId: { type: string, format: uuid }
       responses:
         '200':
           description: The existing notice
@@ -7092,6 +7103,7 @@ paths:
                 customers: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
                 installations: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
                 nodes: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+                environment: { type: string, contentMediaType: 'text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
       responses:
         '200':
           description: The same files as the source's current import; nothing new was created
@@ -7885,9 +7897,9 @@ paths:
       tags: [Campaigns]
       operationId: createCampaign
       summary: >-
-        Start a campaign for one vulnerability of one product (FR-060). Without `installationIds` the scope is every
+        Start a campaign for one vulnerability or one approved known issue of one product (FR-060, FR-110). Without `installationIds` the scope is every
         installation of the product that is not decommissioned, whatever its state. One running campaign per product
-        and vulnerability (409). The target release must have an approved fixed or not affected assessment.
+        and subject (409). The target release must have an approved fixed or not affected assessment.
       x-aftory-status: implemented
       x-aftory-task: PSCP-030
       parameters:
@@ -9748,6 +9760,1120 @@ paths:
                       nextCursor: { type: [string, 'null'] }
         default: { $ref: '#/components/responses/Problem' }
 
+  /known-issues:
+    get:
+      tags: [Known issues]
+      operationId: listKnownIssues
+      summary: >-
+        Known issues of the organisation with installations and customers per group. Counts are null for a draft, a withdrawn issue and a product with more installations than one answer reads.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: productId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: category, in: query, required: false, schema: { enum: [regression, performance, integration, functional, migration, data_integrity] } }
+        - { name: severity, in: query, required: false, schema: { enum: [critical, high, medium, low] } }
+        - { name: status, in: query, required: false, schema: { enum: [draft, approved, withdrawn] } }
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssuePage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Known issues]
+      operationId: createKnownIssue
+      summary: >-
+        Writes a known issue of one product as a draft. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [productId, externalId, content], properties: { productId: { $ref: '#/components/schemas/Id' }, externalId: { type: string, maxLength: 64 }, content: { $ref: '#/components/schemas/KnownIssueContentInput' } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, required: [id, externalId, revision], properties: { id: { $ref: '#/components/schemas/Id' }, externalId: { type: string }, revision: { type: integer } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: getKnownIssue
+      summary: >-
+        The issue, an edit that waits for approval, related issues and links to outside systems.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Known issues]
+      operationId: reviseKnownIssue
+      summary: >-
+        Writes a new revision; it counts once approved. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KnownIssueContentInput' }
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/approve:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Known issues]
+      operationId: approveKnownIssue
+      summary: >-
+        Approves the newest revision, and brings a withdrawn issue back. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssue' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/withdraw:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Known issues]
+      operationId: withdrawKnownIssue
+      summary: >-
+        Withdraws the issue with a reason; 409 while a campaign about it runs. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, maxLength: 1000 } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/releases:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: listKnownIssueReleases
+      summary: >-
+        Releases of the product with the decision that counts, a draft, and whether the SBOM lists a component the issue names. That is a hint, never a decision.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-177
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueRelease' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/assessments:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    put:
+      tags: [Known issues]
+      operationId: assessKnownIssueReleases
+      summary: >-
+        Writes decisions about releases, each on top of the revision its author saw (0 for none). approve true approves them, and a draft issue with them; issueRevision then says which text of the issue was read (412 when there is a newer one). Administrator, Security Manager or Operator. Approving needs Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-177
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessmentInput' } }, approve: { type: boolean }, issueRevision: { type: integer } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessment' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/assessments/approve:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Known issues]
+      operationId: approveKnownIssueAssessments
+      summary: >-
+        Approves drafts, all or none; 409 for an issue that is not approved. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-177
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { type: object, additionalProperties: false, required: [releaseId, revision], properties: { releaseId: { $ref: '#/components/schemas/Id' }, revision: { type: integer } } } } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessment' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/assessments/review:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Known issues]
+      operationId: reviewKnownIssueAssessment
+      summary: >-
+        Marks an approved decision for review; it stops counting. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-177
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [releaseId, revision, reason], properties: { releaseId: { $ref: '#/components/schemas/Id' }, revision: { type: integer }, reason: { type: string } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueAssessment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/history:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: getKnownIssueHistory
+      summary: >-
+        Every revision of the text and every decision, newest first.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueHistory' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/impact:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: getKnownIssueImpact
+      summary: >-
+        Installations in four groups with a reason each. Only confirmed data puts one out of scope. 409 with code known_issue_not_approved for a draft or withdrawn issue.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-178
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: customerId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: group, in: query, required: false, schema: { enum: [in_scope, possibly_in_scope, insufficient_data, out_of_scope] } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueImpact' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/impact/export:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: exportKnownIssueImpact
+      summary: >-
+        The same rows as CSV.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-178
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: customerId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: group, in: query, required: false, schema: { enum: [in_scope, possibly_in_scope, insufficient_data, out_of_scope] } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            text/csv: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/statements:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Known issues]
+      operationId: listKnownIssueStatements
+      summary: >-
+        What customers said, one voice per installation counted, and releases to look at again. A statement never changes a state.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-181
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueStatements' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Known issues]
+      operationId: addKnownIssueStatement
+      summary: >-
+        Records what a customer said about one installation. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-181
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KnownIssueStatementInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/references:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Known issues]
+      operationId: addKnownIssueReference
+      summary: >-
+        Links a ticket or a page of another system. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [system, key, url], properties: { system: { enum: [jira, azure_devops, other] }, key: { type: string }, url: { type: string } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownIssueReference' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /known-issues/{issueId}/references/{referenceId}:
+    parameters:
+      - { name: issueId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      - { name: referenceId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    delete:
+      tags: [Known issues]
+      operationId: removeKnownIssueReference
+      summary: >-
+        Removes the link. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-176
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '204':
+          description: No content
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/known-issues:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Known issues]
+      operationId: listInstallationKnownIssues
+      summary: >-
+        Approved issues of the product with the group of this installation and the reason, also where they do not concern it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-178
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/InstallationKnownIssue' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /releases/{releaseId}/known-issues:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      tags: [Known issues]
+      operationId: listReleaseKnownIssues
+      summary: >-
+        Approved issues with an approved decision about this release.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-177
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ReleaseKnownIssue' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /environment-components:
+    get:
+      tags: [Environment]
+      operationId: getEnvironmentComponents
+      summary: >-
+        The dictionary of components customers run (databases, systems), and how long facts about them count.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-182
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvironmentDictionary' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Environment]
+      operationId: replaceEnvironmentComponents
+      summary: >-
+        Writes the whole dictionary; a component left out is retired, its history stays. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-182
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnvironmentDictionaryInput' }
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnvironmentDictionary' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/environment:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Environment]
+      operationId: getInstallationEnvironment
+      summary: >-
+        What is known about the environment of the installation, with its class and origin, and the history.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-182
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationEnvironment' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Environment]
+      operationId: addInstallationEnvironment
+      summary: >-
+        Records what a person learned; always declared, never confirmed. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-182
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/EnvironmentFactInput' } } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationEnvironment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /ingest/environment:
+    post:
+      tags: [Environment]
+      operationId: ingestEnvironment
+      summary: >-
+        Facts from a source with the kind environment, for installations in its scope. A repeated fact is counted as unchanged.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-182
+      security:
+        - integration: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [schemaVersion, items], properties: { schemaVersion: { const: 1 }, items: { type: array, items: { $ref: '#/components/schemas/EnvironmentSourceFact' } } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: object, required: [recorded, unchanged], properties: { recorded: { type: integer }, unchanged: { type: integer } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/upgrade-policy:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Upgrades]
+      operationId: getUpgradePolicy
+      summary: >-
+        What releases need and which transitions the producer allows, with the list of revisions. hiddenProducts counts needs of products the reader does not see.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-184
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: revision, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradePolicyView' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Upgrades]
+      operationId: reviseUpgradePolicy
+      summary: >-
+        Writes a new revision. A transition nobody described is not confirmed; Aftory never fills it in. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-184
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpgradePolicyInput' }
+      responses:
+        '200':
+          description: Answer
+          headers:
+            ETag: { $ref: '#/components/headers/RevisionETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradePolicy' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/upgrade-simulations:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Upgrades]
+      operationId: simulateUpgradePolicy
+      summary: >-
+        How the groups would change under a policy that is not saved. Leaves an audit entry only. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-186
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [targetReleaseId, policy], properties: { targetReleaseId: { $ref: '#/components/schemas/Id' }, allowUnsupported: { type: boolean }, policy: { $ref: '#/components/schemas/UpgradePolicyInput' } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradeSimulation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/upgrade-readiness:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Upgrades]
+      operationId: getUpgradeReadiness
+      summary: >-
+        Who can move to the release: every installation in one group, with what stands in the way. 409 with code target_support_ended unless allowUnsupported is true.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-186
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: targetReleaseId, in: query, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: allowUnsupported, in: query, required: false, schema: { type: boolean } }
+        - { name: group, in: query, required: false, schema: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradeReadiness' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /products/{productId}/upgrade-readiness/export:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Upgrades]
+      operationId: exportUpgradeReadiness
+      summary: >-
+        CSV of the installations, or of what has to be done at each.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-186
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: targetReleaseId, in: query, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: allowUnsupported, in: query, required: false, schema: { type: boolean } }
+        - { name: group, in: query, required: false, schema: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] } }
+        - { name: content, in: query, required: false, schema: { enum: [installations, actions], default: installations } }
+        - { name: lang, in: query, required: false, schema: { enum: [en, pl], default: en } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            text/csv: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/upgrade-path:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Upgrades]
+      operationId: getInstallationUpgradePath
+      summary: >-
+        The shortest confirmed path to the release, its steps and what each needs there.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-185
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: targetReleaseId, in: query, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: allowUnsupported, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradePathAnswer' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/links:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    get:
+      tags: [Upgrades]
+      operationId: getInstallationLinks
+      summary: >-
+        Which installations of the same customer this one uses, and which use it.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-188
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationLinks' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Upgrades]
+      operationId: addInstallationLink
+      summary: >-
+        Says that this installation uses another one of the same customer. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-188
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [usesInstallationId], properties: { usesInstallationId: { $ref: '#/components/schemas/Id' } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationLinks' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /installations/{installationId}/links/{linkId}:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+      - { name: linkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    delete:
+      tags: [Upgrades]
+      operationId: removeInstallationLink
+      summary: >-
+        Removes the link. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-188
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstallationLinks' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /customers/{customerId}/upgrade-plans:
+    parameters:
+      - $ref: '#/components/parameters/CustomerId'
+    get:
+      tags: [Upgrades]
+      operationId: listUpgradePlans
+      summary: >-
+        Plans of the customer, newest first.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-187
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/UpgradePlanSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Upgrades]
+      operationId: createUpgradePlan
+      summary: >-
+        Writes down the paths of the customer to the release as they are now. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-187
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [targetReleaseId], properties: { targetReleaseId: { $ref: '#/components/schemas/Id' }, allowUnsupported: { type: boolean } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradePlan' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /upgrade-plans/{upgradePlanId}:
+    parameters:
+      - { name: upgradePlanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Upgrades]
+      operationId: getUpgradePlan
+      summary: >-
+        The plan as written, and whether the data changed since. 404 also when it names a product the reader does not see.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-187
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpgradePlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /upgrade-plans/{upgradePlanId}/export:
+    parameters:
+      - { name: upgradePlanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Upgrades]
+      operationId: exportUpgradePlan
+      summary: >-
+        The plan as a file with its SHA-256 in X-Aftory-Report-Sha256.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-187
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: format, in: query, required: true, schema: { enum: [json, csv, html, pdf] } }
+        - { name: lang, in: query, required: false, schema: { enum: [en, pl], default: en } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json: { schema: { type: string } }
+            text/csv: { schema: { type: string } }
+            text/html: { schema: { type: string } }
+            application/pdf: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /upgrade-plans/{upgradePlanId}/tasks:
+    parameters:
+      - { name: upgradePlanId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Upgrades]
+      operationId: addUpgradePlanTasks
+      summary: >-
+        Without previewSha256 the list of tasks and nothing saved; with it the same list becomes tasks of the running campaign. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-187
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [campaignId, steps], properties: { campaignId: { $ref: '#/components/schemas/Id' }, steps: { type: array, items: { $ref: '#/components/schemas/UpgradePlanStepInput' } }, lang: { enum: [en, pl], default: en }, previewSha256: { type: [string, 'null'] } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDraftPreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-strategies/preview:
+    post:
+      tags: [Patch strategies]
+      operationId: previewPatchStrategies
+      summary: >-
+        Compares strategies and saves nothing. Channels of the release lifecycle are the branches; without them 409 with code no_branches. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-190
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatchStrategyRequest' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatchComparisonDocument' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-strategies:
+    get:
+      tags: [Patch strategies]
+      operationId: listPatchComparisons
+      summary: >-
+        Saved comparisons, newest first.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-191
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: productId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: vulnerabilityId, in: query, required: false, schema: { type: string } }
+        - { name: knownIssueId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PatchComparisonSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Patch strategies]
+      operationId: savePatchComparison
+      summary: >-
+        Compares and saves; the saved comparison never changes. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-191
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatchStrategyRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatchComparison' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-strategies/{comparisonId}:
+    parameters:
+      - { name: comparisonId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Patch strategies]
+      operationId: getPatchComparison
+      summary: >-
+        The comparison, its decisions, and whether the data changed since.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-191
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatchComparison' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-strategies/{comparisonId}/export:
+    parameters:
+      - { name: comparisonId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      tags: [Patch strategies]
+      operationId: exportPatchComparison
+      summary: >-
+        The comparison as a file with its SHA-256 in X-Aftory-Report-Sha256.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-191
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+        - { name: format, in: query, required: true, schema: { enum: [json, csv, html, pdf] } }
+        - { name: lang, in: query, required: false, schema: { enum: [en, pl], default: en } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json: { schema: { type: string } }
+            text/csv: { schema: { type: string } }
+            text/html: { schema: { type: string } }
+            application/pdf: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-strategies/{comparisonId}/approve:
+    parameters:
+      - { name: comparisonId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Patch strategies]
+      operationId: approvePatchStrategy
+      summary: >-
+        Decides for one strategy with a reason. Joins the running campaign or starts it (campaignOwnerRef, else 409 campaign_needed) and sets targets that are registered releases. 409 data_changed, decision_changed. Administrator or Security Manager.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-192
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatchApprovalInput' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatchApproved' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/patch-decisions:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    get:
+      tags: [Patch strategies]
+      operationId: listPatchDecisions
+      summary: >-
+        Decisions of the campaign, newest first; the first one is in force.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-192
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PatchDecision' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /patch-decisions/{decisionId}/tasks:
+    parameters:
+      - { name: decisionId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      tags: [Patch strategies]
+      operationId: addPatchDecisionTasks
+      summary: >-
+        Tasks for fixes still to be made (backports) and for chosen installations; first the list, then the same list confirmed. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-192
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { backports: { type: boolean }, installationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }, lang: { enum: [en, pl], default: en }, previewSha256: { type: [string, 'null'] } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDraftPreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /campaigns/{campaignId}/scope/target:
+    parameters:
+      - $ref: '#/components/parameters/CampaignId'
+    post:
+      tags: [Campaigns]
+      operationId: setCampaignInstallationTargets
+      summary: >-
+        Sets the release chosen installations go to, before the target of the campaign; "" clears it. The release needs an approved decision that it has the fix. Administrator, Security Manager or Operator.
+      x-aftory-status: implemented
+      x-aftory-task: PSCP-192
+      parameters:
+        - $ref: '#/components/parameters/Tenant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [installationIds, targetReleaseId], properties: { installationIds: { type: array, minItems: 1, maxItems: 2000, items: { $ref: '#/components/schemas/Id' } }, targetReleaseId: { type: string } } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CampaignDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     session:
@@ -10497,6 +11623,7 @@ components:
             customers: { type: boolean }
             installations: { type: boolean }
             nodes: { type: boolean }
+            environment: { type: boolean }
         rows:
           type: object
           required: [new, unchanged, changed, rejected]
@@ -10512,7 +11639,7 @@ components:
             type: object
             required: [file, row, column, code, message]
             properties:
-              file: { enum: [customers, installations, nodes] }
+              file: { enum: [customers, installations, nodes, environment] }
               row: { type: integer, minimum: 0, description: '1 is the header; 0 is the whole file.' }
               column: { type: string }
               code: { type: string }
@@ -10524,7 +11651,7 @@ components:
             type: object
             required: [file, row, externalId, kind]
             properties:
-              file: { enum: [customers, installations, nodes] }
+              file: { enum: [customers, installations, nodes, environment] }
               row: { type: integer }
               externalId: { type: string }
               kind: { enum: [new, changed] }
@@ -10841,7 +11968,7 @@ components:
             type: object
             required: [kind, total, items]
             properties:
-              kind: { enum: [vulnerability, installation, customer, product, release, campaign] }
+              kind: { enum: [vulnerability, known_issue, installation, customer, product, release, campaign] }
               total: { type: integer, minimum: 1, description: All matches of the kind, also those not in `items`. }
               items:
                 type: array
@@ -11323,7 +12450,7 @@ components:
       description: generic = Aftory's signed JSON (docs/55 §3); slack = incoming webhook `{text}`; teams = Adaptive Card for a Teams workflow.
 
     WebhookTopic:
-      enum: [alerts, vulnerabilities, evidence_expiring, reports]
+      enum: [alerts, vulnerabilities, evidence_expiring, reports, known_issues]
 
     WebhookDelivery:
       type: object
@@ -12113,12 +13240,13 @@ components:
       enum: [draft, in_review, approved, queued, sending, sent, partial_failed, failed, rejected, cancelled, stale]
     CustomerNotice:
       type: object
-      required: [id, productId, productName, vulnerabilityId, state, revision, origin, createdAt, updatedAt]
+      required: [id, productId, productName, subject, vulnerabilityId, state, revision, origin, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         productId: { type: string, format: uuid }
         productName: { type: string }
-        vulnerabilityId: { type: string }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        vulnerabilityId: { type: [string, 'null'] }
         advisoryId: { type: [string, 'null'], format: uuid }
         campaignId: { type: [string, 'null'], format: uuid }
         state: { $ref: '#/components/schemas/CustomerNoticeState' }
@@ -12203,7 +13331,7 @@ components:
               role: { type: string }
               language: { type: string, enum: [en, pl] }
               hint: { type: string }
-        contactProblem: { type: [string, 'null'], enum: [no_contact, unverified, stale, do_not_contact, null] }
+        contactProblem: { type: [string, 'null'], enum: [no_contact, no_technical_contact, unverified, stale, do_not_contact, null] }
     NoticeRecipients:
       type: object
       required: [customers, truncated]
@@ -12224,7 +13352,7 @@ components:
         note: { type: [string, 'null'] }
     CustomerNoticeDetail:
       type: object
-      required: [notice, current, content, overrides, recipients, scopeChanged, emailAvailable, maySend, revisions, events, deliveries, linked]
+      required: [notice, current, content, overrides, recipients, scopeChanged, outdated, emailAvailable, maySend, revisions, events, deliveries, linked]
       properties:
         linked:
           type: array
@@ -12236,6 +13364,7 @@ components:
         overrides: { $ref: '#/components/schemas/NoticeOverrides' }
         recipients: { $ref: '#/components/schemas/NoticeRecipients' }
         scopeChanged: { type: boolean, description: The recipients worked out now differ from the current revision's. }
+        outdated: { type: boolean, description: The description of the known issue changed after this text was written. The text saved again, also without a change, says that somebody checked it. }
         approvedByName: { type: [string, 'null'] }
         emailAvailable: { type: boolean }
         maySend: { type: boolean, description: The caller is on the organisation's list of senders. }
@@ -13487,19 +14616,38 @@ components:
 
     Overview:
       type: object
-      required: [campaigns, truncated, closedCampaigns, totals, expiring, sources, jobs, evaluatedAt]
+      required: [campaigns, truncated, closedCampaigns, totals, expiring, sources, jobs, evaluatedAt, issueReviews, issuesWaiting]
       properties:
+        issuesWaiting:
+          type: array
+          description: Known issues where something waits for a Security Manager, the oldest first, at most 20.
+          items:
+            type: object
+            required: [issueId, issueNumber, title, productName, what]
+            properties:
+              issueId: { $ref: '#/components/schemas/Id' }
+              issueNumber: { type: string }
+              title: { type: string }
+              productName: { type: string }
+              what:
+                enum: [issue, changes, releases]
+                description: The issue itself, a change of its description, or the decisions about releases.
+        issueReviews:
+          type: array
+          description: Customers who still have a known issue on a release decided to have the fix (PSCP-181). A person looks at the decision again.
+          items: { $ref: '#/components/schemas/KnownIssueReview' }
         campaigns:
           type: array
           items:
             type: object
-            required: [id, title, status, productName, vulnerabilityId, installations, totals, blocking, newInstallations, reviewRequired, openTasks]
+            required: [id, title, status, productName, subject, vulnerabilityId, installations, totals, blocking, newInstallations, reviewRequired, openTasks]
             properties:
               id: { $ref: '#/components/schemas/Id' }
               title: { type: string }
               status: { enum: [open, verified_closed, closed_with_exceptions, closed_without_scope, reopened] }
               productName: { type: string }
-              vulnerabilityId: { type: string }
+              subject: { $ref: '#/components/schemas/SubjectRef' }
+              vulnerabilityId: { type: [string, 'null'] }
               installations: { type: integer }
               totals: { type: object, additionalProperties: { type: integer } }
               blocking: { type: integer }
@@ -13515,10 +14663,11 @@ components:
           type: array
           items:
             type: object
-            required: [campaignId, vulnerabilityId, installationId, installationExternalId, customerName, state, validUntil]
+            required: [campaignId, subject, vulnerabilityId, installationId, installationExternalId, customerName, state, validUntil]
             properties:
               campaignId: { $ref: '#/components/schemas/Id' }
-              vulnerabilityId: { type: string }
+              subject: { $ref: '#/components/schemas/SubjectRef' }
+              vulnerabilityId: { type: [string, 'null'] }
               installationId: { $ref: '#/components/schemas/Id' }
               installationExternalId: { type: string }
               customerName: { type: string }
@@ -14107,10 +15256,12 @@ components:
     CampaignInput:
       type: object
       additionalProperties: false
-      required: [productId, vulnerabilityId, ownerRef]
+      description: One subject, either vulnerabilityId or knownIssueId.
+      required: [productId, ownerRef]
       properties:
         productId: { $ref: '#/components/schemas/Id' }
         vulnerabilityId: { type: string, maxLength: 100 }
+        knownIssueId: { $ref: '#/components/schemas/Id' }
         title: { type: string, maxLength: 200, description: Defaults to "<vulnerability> in <product>". }
         targetReleaseId: { $ref: '#/components/schemas/Id' }
         ownerRef: { type: string, maxLength: 200 }
@@ -14124,12 +15275,13 @@ components:
 
     Campaign:
       type: object
-      required: [id, productId, productName, vulnerabilityId, title, ownerRef, status, scopeRevision, createdAt, updatedAt]
+      required: [id, productId, productName, subject, vulnerabilityId, title, ownerRef, status, scopeRevision, createdAt, updatedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         productId: { $ref: '#/components/schemas/Id' }
         productName: { type: string }
-        vulnerabilityId: { type: string }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        vulnerabilityId: { type: [string, 'null'], description: Null for a campaign about a known issue. }
         title: { type: string }
         ownerRef: { type: string }
         targetReleaseId: { type: [string, 'null'] }
@@ -14199,8 +15351,15 @@ components:
           type: array
           items:
             type: object
-            required: [exposure, inclusionReason, includedInRevision, includedAt]
+            required: [exposure, inclusionReason, includedInRevision, includedAt, targetRelease]
             properties:
+              targetRelease:
+                description: Where this installation goes when that is not the target of the campaign (PSCP-192).
+                oneOf:
+                  - type: object
+                    required: [id, externalId, versionLabel]
+                    properties: { id: { $ref: '#/components/schemas/Id' }, externalId: { type: string }, versionLabel: { type: string } }
+                  - { type: 'null' }
               exposure: { $ref: '#/components/schemas/ExposureRow' }
               inclusionReason: { enum: [initial_scope, added_by_user] }
               includedInRevision: { type: integer }
@@ -14358,11 +15517,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, title, vulnerabilityIdentifier, productId, productName, dueAt, gaps]
+            required: [id, title, subject, vulnerabilityIdentifier, productId, productName, dueAt, gaps]
             properties:
               id: { $ref: '#/components/schemas/Id' }
               title: { type: string }
-              vulnerabilityIdentifier: { type: string }
+              subject: { $ref: '#/components/schemas/SubjectRef' }
+              vulnerabilityIdentifier: { type: [string, 'null'] }
               productId: { $ref: '#/components/schemas/Id' }
               productName: { type: string }
               dueAt: { type: [string, 'null'], format: date-time }
@@ -14475,10 +15635,11 @@ components:
             nodes: { type: integer }
     CampaignCoverage:
       type: object
-      required: [campaignId, vulnerabilityId, totals, gaps, candidates, exclusions, uncoveredGapIds, policyRevision, evaluatedAt]
+      required: [campaignId, subject, vulnerabilityId, totals, gaps, candidates, exclusions, uncoveredGapIds, policyRevision, evaluatedAt]
       properties:
         campaignId: { $ref: '#/components/schemas/Id' }
-        vulnerabilityId: { type: string }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        vulnerabilityId: { type: [string, 'null'] }
         totals:
           type: object
           required: [gaps, coverable, uncovered]
@@ -14582,7 +15743,7 @@ components:
             - type: object
               required: [type, id]
               properties:
-                type: { enum: [product, release, customer, installation, source, campaign, customer_notice, public_advisory, cra_case, security_alert, vulnerability_report] }
+                type: { enum: [product, release, customer, installation, source, campaign, customer_notice, customer_scan, public_advisory, cra_case, security_alert, vulnerability_report, known_issue, upgrade_plan] }
                 id: { $ref: '#/components/schemas/Id' }
 
     DependencyTrackConnection:
@@ -14938,8 +16099,23 @@ components:
 
     CustomerView:
       type: object
-      required: [organisation, customer, asOf, linkExpiresAt, installationsTotal, installations, releases, notices, advisories]
+      required: [organisation, customer, asOf, linkExpiresAt, installationsTotal, installations, releases, notices, advisories, knownIssues]
       properties:
+        knownIssues:
+          type: array
+          maxItems: 50
+          description: Known issues of the product the customer was told about. Apart from notices, which are about vulnerabilities.
+          items:
+            type: object
+            required: [number, product, sentAt, followUp, en, pl, installations]
+            properties:
+              number: { type: string }
+              product: { type: string }
+              sentAt: { type: string, format: date-time }
+              followUp: { type: boolean }
+              en: { $ref: '#/components/schemas/CustomerNoticeText' }
+              pl: { $ref: '#/components/schemas/CustomerNoticeText' }
+              installations: { type: array, items: { type: object, required: [installationExternalId, standing, validUntil], properties: { installationExternalId: { type: string }, standing: { enum: [release_with_fault, may_occur, release_with_fix, release_without_fault, conditions_not_met, not_confirmed] }, validUntil: { type: [string, 'null'], format: date-time } } } }
         organisation: { type: string }
         customer: { type: string }
         asOf: { type: string, format: date-time }
@@ -15015,3 +16191,1174 @@ components:
       properties:
         view: { $ref: '#/components/schemas/CustomerView' }
         assessmentsHeldBack: { type: integer }
+
+    SubjectRef:
+      type: object
+      description: What a campaign, notice or comparison is about.
+      required: [kind, id, identifier, title]
+      properties:
+        kind: { enum: [vulnerability, known_issue] }
+        id: { $ref: '#/components/schemas/Id' }
+        identifier: { type: string }
+        title: { type: [string, 'null'] }
+
+    KnownIssueContentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        category: { enum: [regression, performance, integration, functional, migration, data_integrity, null] }
+        severity: { enum: [critical, high, medium, low, null] }
+        title: { type: [string, 'null'] }
+        symptoms: { type: [string, 'null'] }
+        businessImpact: { type: [string, 'null'] }
+        workaround: { enum: [unknown, none, available, null] }
+        workaroundText: { type: [string, 'null'] }
+        componentPurls: { type: [array, 'null'], items: { type: string } }
+        relatedIssueIds: { type: [array, 'null'], items: { $ref: '#/components/schemas/Id' } }
+        conditionNote: { type: [string, 'null'] }
+        conditions: { type: [array, 'null'], items: { $ref: '#/components/schemas/ComponentRangeInput' } }
+
+    KnownIssueAssessmentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        releaseId: { type: [string, 'null'], format: uuid }
+        revision: { type: [integer, 'null'] }
+        outcome: { enum: [affected, fixed, not_affected, unknown, null] }
+        reason: { type: [string, 'null'] }
+
+    NamedRecord:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+
+    KnownIssueContent:
+      type: object
+      required: [category, severity, title, symptoms, businessImpact, workaround, workaroundText, componentPurls, conditionNote, conditions]
+      properties:
+        category: { enum: [regression, performance, integration, functional, migration, data_integrity] }
+        severity: { enum: [critical, high, medium, low] }
+        title: { type: string }
+        symptoms: { type: string }
+        businessImpact: { type: [string, 'null'] }
+        workaround: { enum: [unknown, none, available] }
+        workaroundText: { type: [string, 'null'] }
+        componentPurls: { type: array, items: { type: string } }
+        conditionNote: { type: [string, 'null'] }
+        conditions: { type: array, items: { $ref: '#/components/schemas/ComponentRange' } }
+
+    KnownIssue:
+      type: object
+      description: >-
+        A functional fault of one product (docs/114). Never in VEX, CSAF, CRA or security alerts.
+      required: [id, externalId, product, status, revision, approvedRevision, changesWaiting, content, createdAt, updatedAt, withdrawnAt, withdrawnReason]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        product: { $ref: '#/components/schemas/NamedRecord' }
+        status: { enum: [draft, approved, withdrawn] }
+        revision: { type: integer }
+        approvedRevision: { type: [integer, 'null'] }
+        changesWaiting: { type: boolean }
+        content: { $ref: '#/components/schemas/KnownIssueContent' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        withdrawnAt: { type: [string, 'null'], format: date-time }
+        withdrawnReason: { type: [string, 'null'] }
+
+    RelatedKnownIssue:
+      type: object
+      required: [id, externalId, title, product, status, own, waiting]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        title: { type: string }
+        product: { $ref: '#/components/schemas/NamedRecord' }
+        status: { enum: [draft, approved, withdrawn] }
+        own: { type: boolean, description: Written in the newest revision of this issue. The others are written on the other issue and changed there. }
+        waiting: { type: boolean, description: Only in a change that nobody approved yet. }
+
+    KnownIssueReference:
+      type: object
+      required: [id, system, key, url, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        system: { enum: [jira, azure_devops, other] }
+        key: { type: string }
+        url: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    KnownIssueDetail:
+      type: object
+      required: [issue, waiting, related, relatedElsewhere, references]
+      properties:
+        issue: { $ref: '#/components/schemas/KnownIssue' }
+        waiting: { oneOf: [{ $ref: '#/components/schemas/KnownIssueContent' }, { type: 'null' }] }
+        related: { type: array, items: { $ref: '#/components/schemas/RelatedKnownIssue' } }
+        relatedElsewhere: { type: integer }
+        references: { type: array, items: { $ref: '#/components/schemas/KnownIssueReference' } }
+
+    KnownIssueAssessment:
+      type: object
+      required: [id, releaseId, revision, outcome, reason, status, createdAt, approvedAt, reviewReason, reviewRequiredAt, supersededAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseId: { $ref: '#/components/schemas/Id' }
+        revision: { type: integer }
+        outcome: { enum: [affected, fixed, not_affected, unknown] }
+        reason: { type: string }
+        status: { enum: [draft, approved, review_required, superseded] }
+        createdAt: { type: string, format: date-time }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        reviewReason: { type: [string, 'null'] }
+        reviewRequiredAt: { type: [string, 'null'], format: date-time }
+        supersededAt: { type: [string, 'null'], format: date-time }
+
+    KnownIssueRelease:
+      type: object
+      required: [releaseId, releaseExternalId, versionLabel, publishedAt, registeredAt, counting, draft, latestRevision, containsComponent]
+      properties:
+        releaseId: { $ref: '#/components/schemas/Id' }
+        releaseExternalId: { type: string }
+        versionLabel: { type: string }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        registeredAt: { type: string, format: date-time }
+        counting: { oneOf: [{ $ref: '#/components/schemas/KnownIssueAssessment' }, { type: 'null' }] }
+        draft: { oneOf: [{ $ref: '#/components/schemas/KnownIssueAssessment' }, { type: 'null' }] }
+        latestRevision: { type: integer }
+        containsComponent: { type: [boolean, 'null'] }
+
+    KnownIssueRevision:
+      type: object
+      required: [number, content, createdAt, createdBy, approvedAt, approvedBy]
+      properties:
+        number: { type: integer }
+        content: { $ref: '#/components/schemas/KnownIssueContent' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: [string, 'null'] }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        approvedBy: { type: [string, 'null'] }
+
+    KnownIssueAssessmentHistory:
+      type: object
+      required: [assessment, versionLabel, createdBy, approvedBy, reviewRequiredBy]
+      properties:
+        assessment: { $ref: '#/components/schemas/KnownIssueAssessment' }
+        versionLabel:
+          type: string
+          description: The version label, with the identifier in brackets where another release of the product has the same label.
+        createdBy: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'] }
+        reviewRequiredBy: { type: [string, 'null'] }
+
+    KnownIssueHistory:
+      type: object
+      required: [revisions, assessments]
+      properties:
+        revisions: { type: array, items: { $ref: '#/components/schemas/KnownIssueRevision' } }
+        assessments: { type: array, items: { $ref: '#/components/schemas/KnownIssueAssessmentHistory' } }
+
+    KnownIssueCounts:
+      type: object
+      description: >-
+        Counts per group; a customer stands where their worst installation does.
+      required: [installations, customers, nodes]
+      properties:
+        installations: { type: object, additionalProperties: { type: integer } }
+        customers: { type: object, additionalProperties: { type: integer } }
+        nodes: { type: object, additionalProperties: { type: integer } }
+
+    ListedKnownIssue:
+      type: object
+      required: [issue, counts, campaign]
+      properties:
+        issue: { $ref: '#/components/schemas/KnownIssue' }
+        counts: { oneOf: [{ $ref: '#/components/schemas/KnownIssueCounts' }, { type: 'null' }] }
+        campaign:
+          description: The running campaign about the issue.
+          oneOf:
+            - type: object
+              required: [id, title]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                title: { type: string }
+            - { type: 'null' }
+
+    KnownIssuePage:
+      type: object
+      required: [items, total, moreThanListed, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ListedKnownIssue' } }
+        total: { type: integer }
+        moreThanListed: { type: boolean }
+        nextCursor: { type: [string, 'null'] }
+
+    ReleaseName:
+      type: object
+      required: [id, releaseExternalId, versionLabel]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        releaseExternalId: { type: string }
+        versionLabel:
+          type: string
+          description: The version label. Where another release of the product has the same label, the identifier follows in brackets.
+
+    KnownIssueInstallation:
+      type: object
+      description: >-
+        One installation: the group, why, and what it stands on. declaredVersions is a hint and never changes the group.
+      required: [installationId, installationExternalId, customer, environment, group, reason, evidenceState, gaps, releases, assessmentRevisions, observedAt, validUntil, declaredVersions, nodesInScope, inputObservationIds, conditions]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customer: { $ref: '#/components/schemas/NamedRecord' }
+        environment: { type: string }
+        group: { enum: [in_scope, possibly_in_scope, insufficient_data, out_of_scope] }
+        reason: { type: string }
+        evidenceState: { type: string }
+        gaps: { type: array, items: { type: string } }
+        releases: { type: array, items: { $ref: '#/components/schemas/ReleaseName' } }
+        assessmentRevisions: { type: array, items: { type: integer } }
+        observedAt: { type: [string, 'null'], format: date-time }
+        validUntil: { type: [string, 'null'], format: date-time }
+        declaredVersions: { type: array, items: { type: string } }
+        nodesInScope: { type: integer }
+        inputObservationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+        conditions: { type: array, items: { $ref: '#/components/schemas/KnownIssueConditionResult' } }
+
+    KnownIssueConditionResult:
+      type: object
+      required: [condition, result, gap, dataClass, values]
+      properties:
+        condition: { $ref: '#/components/schemas/ComponentRange' }
+        result: { enum: [met, not_met, undecided] }
+        gap: { enum: [none, missing, expired, source_not_trusted, sources_disagree, declared_only, not_comparable, component_removed, role_unknown, requirements_incomplete, not_linked, dependency_unconfirmed, outside_access] }
+        dataClass: { enum: [unknown, confirmed, declared, stale, conflicting] }
+        values: { type: array, items: { type: string } }
+
+    KnownIssueImpact:
+      type: object
+      description: >-
+        Every installation of the product that is in use, in exactly one group.
+      required: [issueId, externalId, issueRevision, counts, total, truncated, items, nextCursor, algorithm, policyRevision, evaluatedAt]
+      properties:
+        issueId: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        issueRevision: { type: integer }
+        counts: { $ref: '#/components/schemas/KnownIssueCounts' }
+        total: { type: integer }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/KnownIssueInstallation' } }
+        nextCursor: { type: [string, 'null'] }
+        algorithm: { type: string }
+        policyRevision: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+
+    InstallationKnownIssue:
+      type: object
+      required: [issue, state]
+      properties:
+        issue: { $ref: '#/components/schemas/KnownIssue' }
+        state: { $ref: '#/components/schemas/KnownIssueInstallation' }
+
+    ReleaseKnownIssue:
+      type: object
+      required: [issue, assessment]
+      properties:
+        issue: { $ref: '#/components/schemas/KnownIssue' }
+        assessment: { $ref: '#/components/schemas/KnownIssueAssessment' }
+
+    KnownIssueStatementInput:
+      type: object
+      additionalProperties: false
+      properties:
+        installationId: { type: [string, 'null'], format: uuid }
+        kind: { enum: [occurrence_reported, resolution_confirmed, still_occurs, null] }
+        statedAt: { type: [string, 'null'], format: date-time }
+        source: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+
+    KnownIssueStatement:
+      type: object
+      required: [id, installationId, installationExternalId, customerName, kind, statedAt, source, note, recordedAt, recordedByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customerName: { type: string }
+        kind: { enum: [occurrence_reported, resolution_confirmed, still_occurs] }
+        statedAt: { type: string, format: date-time }
+        source: { type: string }
+        note: { type: [string, 'null'] }
+        recordedAt: { type: string, format: date-time }
+        recordedByName: { type: [string, 'null'] }
+
+    KnownIssueReview:
+      type: object
+      required: [issueId, issueNumber, statementId, installationId, installationExternalId, customerName, statedAt, releaseIds]
+      properties:
+        issueId: { $ref: '#/components/schemas/Id' }
+        issueNumber: { type: string }
+        statementId: { $ref: '#/components/schemas/Id' }
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customerName: { type: string }
+        statedAt: { type: string, format: date-time }
+        releaseIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+
+    KnownIssueStatements:
+      type: object
+      required: [confirmed, stillOccurs, reported, items, toReview]
+      properties:
+        confirmed: { type: integer }
+        stillOccurs: { type: integer }
+        reported: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/KnownIssueStatement' } }
+        toReview: { type: array, items: { $ref: '#/components/schemas/KnownIssueReview' } }
+
+    ComponentRange:
+      type: object
+      required: [componentId, key, name, from, below, versions]
+      properties:
+        componentId: { $ref: '#/components/schemas/Id' }
+        key: { type: string }
+        name: { type: string }
+        from: { type: [string, 'null'] }
+        below: { type: [string, 'null'] }
+        versions: { type: [array, 'null'], items: { type: string } }
+
+    ComponentRangeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        componentKey: { type: [string, 'null'] }
+        from: { type: [string, 'null'] }
+        below: { type: [string, 'null'] }
+        versions: { type: [array, 'null'], items: { type: string } }
+
+    EnvironmentComponentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        key: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+        kind: { enum: [os, database, runtime, service, other, null] }
+        comparison: { enum: [semver, dotted, listed, null] }
+
+    EnvironmentComponent:
+      type: object
+      required: [id, key, name, kind, comparison]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        key: { type: string }
+        name: { type: string }
+        kind: { enum: [os, database, runtime, service, other] }
+        comparison: { enum: [semver, dotted, listed] }
+
+    EnvironmentDictionaryInput:
+      type: object
+      additionalProperties: false
+      properties:
+        components: { type: [array, 'null'], items: { $ref: '#/components/schemas/EnvironmentComponentInput' } }
+        sourceDays: { type: [integer, 'null'] }
+        declaredDays: { type: [integer, 'null'] }
+
+    EnvironmentDictionary:
+      type: object
+      required: [revision, sourceDays, declaredDays, updatedAt, components]
+      properties:
+        revision: { type: integer }
+        sourceDays: { type: integer }
+        declaredDays: { type: integer }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        components: { type: array, items: { $ref: '#/components/schemas/EnvironmentComponent' } }
+
+    EnvironmentFact:
+      type: object
+      required: [id, componentId, componentKey, componentName, nodeId, nodeExternalId, value, absent, origin, sourceName, observedAt, recordedAt, recordedByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        componentId: { $ref: '#/components/schemas/Id' }
+        componentKey: { type: string }
+        componentName: { type: string }
+        nodeId: { type: [string, 'null'], format: uuid }
+        nodeExternalId: { type: [string, 'null'] }
+        value: { type: [string, 'null'] }
+        absent: { type: boolean }
+        origin: { enum: [source, import, manual] }
+        sourceName: { type: [string, 'null'] }
+        observedAt: { type: [string, 'null'], format: date-time }
+        recordedAt: { type: string, format: date-time }
+        recordedByName: { type: [string, 'null'] }
+
+    EnvironmentReading:
+      type: object
+      description: >-
+        What counts now about one component, with its class. "absent" says that it is not there, which is not the same as nobody knowing.
+      required: [component, nodeId, nodeExternalId, class, reason, fact, validUntil, others]
+      properties:
+        component: { $ref: '#/components/schemas/EnvironmentComponent' }
+        nodeId: { type: [string, 'null'], format: uuid }
+        nodeExternalId: { type: [string, 'null'] }
+        class: { enum: [unknown, confirmed, declared, stale, conflicting] }
+        reason: { enum: [none, missing, expired, source_not_trusted, sources_disagree, declared_differs] }
+        fact: { $ref: '#/components/schemas/EnvironmentFact' }
+        validUntil: { type: string, format: date-time }
+        others: { type: array, items: { $ref: '#/components/schemas/EnvironmentFact' } }
+
+    InstallationEnvironment:
+      type: object
+      required: [sourceDays, declaredDays, items, unknown, incomplete, history]
+      properties:
+        sourceDays: { type: integer }
+        declaredDays: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/EnvironmentReading' } }
+        unknown: { type: array, items: { $ref: '#/components/schemas/EnvironmentComponent' } }
+        incomplete:
+          description: Components known only for some of the servers, with the servers nothing is known about.
+          type: array
+          items:
+            type: object
+            required: [component, servers]
+            properties:
+              component: { $ref: '#/components/schemas/EnvironmentComponent' }
+              servers: { type: array, items: { type: string } }
+        history: { type: array, items: { $ref: '#/components/schemas/EnvironmentFact' } }
+
+    EnvironmentFactInput:
+      type: object
+      additionalProperties: false
+      properties:
+        componentKey: { type: [string, 'null'] }
+        nodeId: { type: [string, 'null'], format: uuid }
+        value: { type: [string, 'null'] }
+        absent: { type: [boolean, 'null'] }
+        observedAt: { type: [string, 'null'], format: date-time }
+
+    EnvironmentSourceFact:
+      type: object
+      required: [installationExternalId, componentKey, observedAt]
+      properties:
+        installationExternalId: { type: [string, 'null'] }
+        nodeExternalId: { type: [string, 'null'] }
+        componentKey: { type: [string, 'null'] }
+        value: { type: [string, 'null'] }
+        absent: { type: [boolean, 'null'] }
+        observedAt: { type: string, format: date-time, description: When the source saw this. }
+
+    UpgradeRange:
+      type: object
+      required: [key, name, from, below, versions]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        from: { type: [string, 'null'] }
+        below: { type: [string, 'null'] }
+        versions: { type: [array, 'null'], items: { type: string } }
+
+    UpgradeAlternative:
+      type: object
+      required: [range, status, gap, values]
+      properties:
+        range: { $ref: '#/components/schemas/UpgradeRange' }
+        status: { enum: [met, unmet, undecided] }
+        gap: { type: string }
+        values: { type: array, items: { type: string } }
+
+    UpgradeDependency:
+      type: object
+      required: [productId, productName, versions]
+      properties:
+        productId: { type: [string, 'null'], format: uuid }
+        productName: { type: [string, 'null'] }
+        versions: { type: array, items: { type: string } }
+
+    UpgradeNeed:
+      type: object
+      required: [kind, role, anyOf, product, status, gap, basis, servers]
+      properties:
+        kind: { enum: [component, product, description] }
+        role: { type: [string, 'null'] }
+        anyOf: { type: array, items: { $ref: '#/components/schemas/UpgradeAlternative' } }
+        product: { oneOf: [{ $ref: '#/components/schemas/UpgradeDependency' }, { type: 'null' }] }
+        status: { enum: [met, unmet, undecided] }
+        gap: { type: string }
+        basis: { enum: [confirmed, declared] }
+        servers: { type: array, items: { type: string }, description: The servers that keep the need open or do not meet it; empty when that is every server it asks about. }
+
+    UpgradeWorkOption:
+      type: object
+      required: [range, timing, values]
+      properties:
+        range: { $ref: '#/components/schemas/UpgradeRange' }
+        timing: { enum: [before, together, check] }
+        values: { type: array, items: { type: string } }
+
+    UpgradeWork:
+      type: object
+      required: [role, options]
+      properties:
+        role: { type: [string, 'null'] }
+        options: { type: array, items: { $ref: '#/components/schemas/UpgradeWorkOption' } }
+
+    UpgradeStep:
+      type: object
+      required: [from, to, schemaMigration, reversible, note, status, supportEnded, needs, work]
+      properties:
+        from: { $ref: '#/components/schemas/ReleaseName' }
+        to: { $ref: '#/components/schemas/ReleaseName' }
+        schemaMigration: { enum: [unknown, none, automatic, manual] }
+        reversible: { enum: [unknown, 'yes', 'no'] }
+        note: { type: [string, 'null'] }
+        status: { enum: [met, unmet, undecided] }
+        supportEnded: { type: boolean }
+        needs: { type: array, items: { $ref: '#/components/schemas/UpgradeNeed' } }
+        work: { type: array, items: { $ref: '#/components/schemas/UpgradeWork' } }
+
+    UpgradePath:
+      type: object
+      required: [from, supportEnded, supportUntil, outcome, noPath, basis, steps]
+      properties:
+        from: { $ref: '#/components/schemas/ReleaseName' }
+        supportEnded: { type: boolean }
+        supportUntil: { type: [string, 'null'], format: date-time }
+        outcome: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] }
+        noPath: { enum: [none, forbidden, not_described] }
+        basis: { enum: [confirmed, declared] }
+        steps: { type: array, items: { $ref: '#/components/schemas/UpgradeStep' } }
+
+    InstallationUpgrade:
+      type: object
+      description: >-
+        One installation on the way to a release. indicative comes from versions people entered and never counts in a sum.
+      required: [installationId, installationExternalId, customerId, customerName, environment, outcome, noPath, basis, startUnknown, serverList, unconfirmedNodes, dependencyCycle, paths, indicative, inputSha256]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customerId: { $ref: '#/components/schemas/Id' }
+        customerName: { type: string }
+        environment: { type: string }
+        outcome: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] }
+        noPath: { enum: [none, forbidden, not_described] }
+        basis: { enum: [confirmed, declared] }
+        startUnknown: { type: boolean }
+        serverList: { enum: [confirmed, unconfirmed, expired, incomplete] }
+        unconfirmedNodes: { type: array, items: { type: string } }
+        dependencyCycle: { type: boolean }
+        paths: { type: array, items: { $ref: '#/components/schemas/UpgradePath' } }
+        indicative: { type: array, items: { $ref: '#/components/schemas/UpgradePath' } }
+        inputSha256: { type: string }
+
+    UpgradeAnswer:
+      type: object
+      required: [target, targetSupportEnded, targetSupportUntil, policyRevision, algorithm, evaluatedAt]
+      properties:
+        target: { $ref: '#/components/schemas/ReleaseName' }
+        targetSupportEnded: { type: boolean }
+        targetSupportUntil: { type: [string, 'null'], format: date-time }
+        policyRevision: { type: [integer, 'null'] }
+        algorithm: { type: string }
+        evaluatedAt: { type: string, format: date-time }
+
+    UpgradeObstacle:
+      type: object
+      required: [kind, role, anyOf, product, gap, installations, release]
+      properties:
+        kind: { enum: [component, product, description, start, server_list] }
+        role: { type: [string, 'null'] }
+        anyOf: { type: array, items: { $ref: '#/components/schemas/UpgradeRange' } }
+        product: { oneOf: [{ $ref: '#/components/schemas/UpgradeDependency' }, { type: 'null' }] }
+        gap: { type: string }
+        installations: { type: integer }
+        release:
+          description: The release whose list of requirements is not complete (description only).
+          oneOf: [{ $ref: '#/components/schemas/ReleaseName' }, { type: 'null' }]
+
+    UpgradeGroupChange:
+      type: object
+      required: [installationId, installationExternalId, customerName, from, to]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customerName: { type: string }
+        from: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] }
+        to: { enum: [no_confirmed_path, insufficient_data, environment_first, via_intermediate, direct, at_target] }
+
+    UpgradeNeedInput:
+      type: object
+      additionalProperties: false
+      properties:
+        anyOf: { type: [array, 'null'], items: { $ref: '#/components/schemas/ComponentRangeInput' } }
+        role: { type: [string, 'null'] }
+
+    UpgradeProductNeedInput:
+      type: object
+      additionalProperties: false
+      properties:
+        productId: { type: [string, 'null'], format: uuid }
+        releaseIds: { type: [array, 'null'], items: { $ref: '#/components/schemas/Id' } }
+
+    UpgradeRequirementsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        releaseId: { type: [string, 'null'], format: uuid }
+        complete: { type: [boolean, 'null'] }
+        needs: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/UpgradeNeedInput' }, { type: 'null' }] } }
+        products: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/UpgradeProductNeedInput' }, { type: 'null' }] } }
+
+    UpgradeTransitionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        fromReleaseId: { type: [string, 'null'], format: uuid }
+        toReleaseId: { type: [string, 'null'], format: uuid }
+        rule: { enum: [allowed, forbidden, null] }
+        schemaMigration: { enum: [unknown, none, automatic, manual, null] }
+        reversible: { enum: [unknown, 'yes', 'no', null] }
+        note: { type: [string, 'null'] }
+
+    UpgradePolicyInput:
+      type: object
+      additionalProperties: false
+      properties:
+        releases: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/UpgradeRequirementsInput' }, { type: 'null' }] } }
+        transitions: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/UpgradeTransitionInput' }, { type: 'null' }] } }
+        note: { type: [string, 'null'] }
+
+    UpgradePlanStepInput:
+      type: object
+      additionalProperties: false
+      properties:
+        installationId: { type: [string, 'null'], format: uuid }
+        fromReleaseId: { type: [string, 'null'], format: uuid }
+        toReleaseId: { type: [string, 'null'], format: uuid }
+        type: { enum: [update, contact, null] }
+
+    UpgradePolicyRange:
+      type: object
+      required: [componentKey, componentName, from, below, versions]
+      properties:
+        componentKey: { type: string }
+        componentName: { type: string }
+        from: { type: [string, 'null'] }
+        below: { type: [string, 'null'] }
+        versions: { type: [array, 'null'], items: { type: string } }
+
+    UpgradePolicyNeed:
+      type: object
+      required: [anyOf, role]
+      properties:
+        anyOf: { type: array, items: { $ref: '#/components/schemas/UpgradePolicyRange' } }
+        role: { type: [string, 'null'] }
+
+    UpgradeProductNeed:
+      type: object
+      required: [productId, productName, releaseIds]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
+        releaseIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+
+    UpgradeRequirements:
+      type: object
+      required: [releaseId, complete, needs, products, hiddenProducts]
+      properties:
+        releaseId: { $ref: '#/components/schemas/Id' }
+        complete: { type: boolean }
+        needs: { type: array, items: { $ref: '#/components/schemas/UpgradePolicyNeed' } }
+        products: { type: array, items: { $ref: '#/components/schemas/UpgradeProductNeed' } }
+        hiddenProducts: { type: integer }
+
+    UpgradeTransition:
+      type: object
+      required: [fromReleaseId, toReleaseId, rule, schemaMigration, reversible, note]
+      properties:
+        fromReleaseId: { $ref: '#/components/schemas/Id' }
+        toReleaseId: { $ref: '#/components/schemas/Id' }
+        rule: { enum: [allowed, forbidden] }
+        schemaMigration: { enum: [unknown, none, automatic, manual] }
+        reversible: { enum: [unknown, 'yes', 'no'] }
+        note: { type: [string, 'null'] }
+
+    UpgradePolicy:
+      type: object
+      required: [revision, releases, transitions, note, createdAt, approvedByName]
+      properties:
+        revision: { type: integer }
+        releases: { type: array, items: { $ref: '#/components/schemas/UpgradeRequirements' } }
+        transitions: { type: array, items: { $ref: '#/components/schemas/UpgradeTransition' } }
+        note: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        approvedByName: { type: [string, 'null'] }
+
+    UpgradePolicyRevision:
+      type: object
+      required: [revision, note, createdAt, approvedByName]
+      properties:
+        revision: { type: integer }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        approvedByName: { type: [string, 'null'] }
+
+    UpgradePolicyView:
+      type: object
+      required: [policy, revisions]
+      properties:
+        policy: { $ref: '#/components/schemas/UpgradePolicy' }
+        revisions: { type: array, items: { $ref: '#/components/schemas/UpgradePolicyRevision' } }
+
+    UpgradePathAnswer:
+      type: object
+      required: [answer, installation]
+      properties:
+        answer: { $ref: '#/components/schemas/UpgradeAnswer' }
+        installation: { $ref: '#/components/schemas/InstallationUpgrade' }
+
+    UpgradeReadiness:
+      type: object
+      description: >-
+        Every installation in use, in exactly one group. A path is a plan, never a guarantee.
+      required: [answer, groups, declaredBasis, total, truncated, obstacles, gaps, matching, items, nextCursor]
+      properties:
+        answer: { $ref: '#/components/schemas/UpgradeAnswer' }
+        groups: { type: object, additionalProperties: { type: integer } }
+        declaredBasis: { type: object, additionalProperties: { type: integer } }
+        total: { type: integer }
+        truncated: { type: boolean }
+        obstacles: { type: array, items: { $ref: '#/components/schemas/UpgradeObstacle' } }
+        gaps: { type: array, items: { $ref: '#/components/schemas/UpgradeObstacle' } }
+        matching: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/InstallationUpgrade' } }
+        nextCursor: { type: [string, 'null'] }
+
+    UpgradeSimulation:
+      type: object
+      required: [answer, before, after, total, truncated, obstacles, gaps, changed]
+      properties:
+        answer: { $ref: '#/components/schemas/UpgradeAnswer' }
+        before: { type: object, additionalProperties: { type: integer } }
+        after: { type: object, additionalProperties: { type: integer } }
+        total: { type: integer }
+        truncated: { type: boolean }
+        obstacles: { type: array, items: { $ref: '#/components/schemas/UpgradeObstacle' } }
+        gaps: { type: array, items: { $ref: '#/components/schemas/UpgradeObstacle' } }
+        changed: { type: array, items: { $ref: '#/components/schemas/UpgradeGroupChange' } }
+
+    UpgradePlanSummary:
+      type: object
+      description: >-
+        dataChanged null: the reader sees other products than the author did, so Aftory cannot tell.
+      required: [id, customerId, customerName, productId, productName, target, installations, dataChanged, readable, sha256, createdAt, createdByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        customerId: { $ref: '#/components/schemas/Id' }
+        customerName: { type: string }
+        productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
+        target: { $ref: '#/components/schemas/ReleaseName' }
+        installations: { type: integer }
+        dataChanged: { type: [boolean, 'null'] }
+        readable: { type: boolean }
+        sha256: { type: string }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+
+    UpgradePlan:
+      type: object
+      required: [summary, document]
+      properties:
+        summary: { $ref: '#/components/schemas/UpgradePlanSummary' }
+        document: { $ref: '#/components/schemas/UpgradePlanDocument' }
+
+    NamedParty:
+      type: object
+      required: [id, externalId, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        externalId: { type: string }
+        name: { type: string }
+
+    UpgradePlanDocument:
+      type: object
+      description: >-
+        A plan as it was written; it does not change.
+      required: [schemaVersion, planId, createdAt, customer, product, answer, groups, installations, statementEn, statementPl]
+      properties:
+        schemaVersion: { type: integer }
+        planId: { $ref: '#/components/schemas/Id' }
+        createdAt: { type: string, format: date-time }
+        customer: { $ref: '#/components/schemas/NamedParty' }
+        product: { $ref: '#/components/schemas/NamedParty' }
+        answer: { $ref: '#/components/schemas/UpgradeAnswer' }
+        groups: { type: object, additionalProperties: { type: integer } }
+        installations: { type: array, items: { $ref: '#/components/schemas/InstallationUpgrade' } }
+        statementEn: { type: string }
+        statementPl: { type: string }
+
+    InstallationLink:
+      type: object
+      required: [id, usesInstallationId, externalId, productId, productName, decommissioned, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        usesInstallationId: { type: [string, 'null'], format: uuid }
+        externalId: { type: [string, 'null'] }
+        productId: { type: [string, 'null'], format: uuid }
+        productName: { type: [string, 'null'] }
+        decommissioned: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    InstallationLinks:
+      type: object
+      required: [uses, usedBy, dependencyCycle]
+      properties:
+        uses: { type: array, items: { $ref: '#/components/schemas/InstallationLink' } }
+        usedBy: { type: array, items: { $ref: '#/components/schemas/InstallationLink' } }
+        dependencyCycle: { type: boolean }
+
+    TaskDraft:
+      type: object
+      required: [installationId, installationExternalId, type, title, status, taskId]
+      properties:
+        installationId: { type: [string, 'null'], format: uuid }
+        installationExternalId: { type: [string, 'null'] }
+        type: { enum: [update, contact, analysis] }
+        title: { type: string }
+        status: { enum: [new, exists, created, not_in_campaign] }
+        taskId: { type: [string, 'null'], format: uuid }
+
+    TaskDraftPreview:
+      type: object
+      description: >-
+        The tasks to add. Send previewSha256 back to create exactly these.
+      required: [campaignId, rows, new, previewSha256]
+      properties:
+        campaignId: { $ref: '#/components/schemas/Id' }
+        rows: { type: array, items: { $ref: '#/components/schemas/TaskDraft' } }
+        new: { type: integer }
+        previewSha256: { type: string }
+
+    PatchEstimate:
+      type: object
+      additionalProperties: false
+      properties:
+        from: { type: [number, 'null'] }
+        to: { type: [number, 'null'] }
+        source: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+
+    PatchPlannedReleaseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        label: { type: [string, 'null'] }
+        basedOnReleaseId: { type: [string, 'null'], format: uuid }
+        complete: { type: [boolean, 'null'] }
+        needs: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/UpgradeNeedInput' }, { type: 'null' }] } }
+        fromReleaseIds: { type: [array, 'null'], items: { $ref: '#/components/schemas/Id' } }
+
+    PatchBranchInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: [string, 'null'] }
+        fix: { enum: [unknown, possible, not_possible, null] }
+        fixNote: { type: [string, 'null'] }
+        releaseId: { type: [string, 'null'], format: uuid }
+        planned: { oneOf: [{ $ref: '#/components/schemas/PatchPlannedReleaseInput' }, { type: 'null' }] }
+        development: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        testing: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        release: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        maintenance: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        maintenanceMonths: { type: [integer, 'null'] }
+
+    PatchCosts:
+      type: object
+      additionalProperties: false
+      properties:
+        rolloutDirect: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        rolloutViaIntermediate: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        rolloutWithEnvironment: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+        customerService: { oneOf: [{ $ref: '#/components/schemas/PatchEstimate' }, { type: 'null' }] }
+
+    PatchCapacity:
+      type: object
+      additionalProperties: false
+      properties:
+        development: { type: [number, 'null'] }
+        testing: { type: [number, 'null'] }
+        rollout: { type: [number, 'null'] }
+        service: { type: [number, 'null'] }
+
+    PatchBranchPlanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        branch: { type: [string, 'null'] }
+        action: { enum: [fix_here, move_to, not_covered, null] }
+        moveTo: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+
+    PatchStrategyInput:
+      type: object
+      additionalProperties: false
+      properties:
+        key: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+        branches: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/PatchBranchPlanInput' }, { type: 'null' }] } }
+
+    PatchStrategyRequest:
+      type: object
+      description: >-
+        Without strategies Aftory builds the four templates. Every number comes from people; a missing one stays missing.
+      additionalProperties: false
+      properties:
+        productId: { type: [string, 'null'], format: uuid }
+        vulnerabilityId: { type: [string, 'null'] }
+        knownIssueId: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        startsOn: { type: [string, 'null'], format: date }
+        deadline: { type: [string, 'null'], format: date-time }
+        undecidedLimitPercent: { type: [integer, 'null'] }
+        ltsBranch: { type: [string, 'null'], description: The channel with long support. Null means the one whose name says so; an empty text means none. }
+        newestBranch: { type: [string, 'null'], description: The channel the product goes on in. Null means the default channel of the lifecycle. }
+        noDeadline: { type: [boolean, 'null'], description: True compares without a deadline also when the campaign has a due date. }
+        backportBranches: { type: [array, 'null'], items: { type: string } }
+        branches: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/PatchBranchInput' }, { type: 'null' }] } }
+        costs: { oneOf: [{ $ref: '#/components/schemas/PatchCosts' }, { type: 'null' }] }
+        capacity: { oneOf: [{ $ref: '#/components/schemas/PatchCapacity' }, { type: 'null' }] }
+        strategies: { type: [array, 'null'], items: { oneOf: [{ $ref: '#/components/schemas/PatchStrategyInput' }, { type: 'null' }] } }
+
+    PatchFixTarget:
+      type: object
+      required: [releaseId, label, planned, basedOn, assumed]
+      properties:
+        releaseId: { type: [string, 'null'], format: uuid }
+        label: { type: string }
+        planned: { type: boolean }
+        basedOn: { oneOf: [{ $ref: '#/components/schemas/ReleaseName' }, { type: 'null' }] }
+        assumed: { type: boolean }
+
+    PatchBranch:
+      type: object
+      required: [name, newest, lts, supported, supportUntil, releases, installations, fix, fixNote, target]
+      properties:
+        name: { type: string }
+        newest: { type: boolean }
+        lts: { type: boolean }
+        supported: { type: boolean }
+        supportUntil: { type: [string, 'null'], format: date-time }
+        releases: { type: array, items: { $ref: '#/components/schemas/ReleaseName' } }
+        installations: { type: integer }
+        fix: { enum: [unknown, possible, not_possible] }
+        fixNote: { type: [string, 'null'] }
+        target: { oneOf: [{ $ref: '#/components/schemas/PatchFixTarget' }, { type: 'null' }] }
+
+    PatchEffortKey:
+      type: object
+      required: [item, branch]
+      properties:
+        item: { enum: [development, testing, release, maintenance, rollout_direct, rollout_via_intermediate, rollout_with_environment, customer_service] }
+        branch: { type: [string, 'null'] }
+
+    PatchEffort:
+      type: object
+      required: [from, to, missing]
+      properties:
+        from: { type: number }
+        to: { type: number }
+        missing: { type: array, items: { $ref: '#/components/schemas/PatchEffortKey' } }
+
+    PatchStrategyTime:
+      type: object
+      required: [weeksFrom, weeksTo, missingCapacity, deadline]
+      properties:
+        weeksFrom: { type: [number, 'null'] }
+        weeksTo: { type: [number, 'null'] }
+        missingCapacity: { type: array, items: { enum: [development, testing, rollout, service] } }
+        deadline: { enum: [none, meets, misses, uncertain] }
+
+    PatchBranchPlan:
+      type: object
+      required: [branch, action, moveTo, reason]
+      properties:
+        branch: { type: string }
+        action: { enum: [fix_here, move_to, not_covered] }
+        moveTo: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+
+    PatchOpenInstallation:
+      type: object
+      required: [installationId, installationExternalId, customerName, production, group, reason, gap, branch, target]
+      properties:
+        installationId: { $ref: '#/components/schemas/Id' }
+        installationExternalId: { type: string }
+        customerName: { type: string }
+        production: { type: boolean }
+        group: { enum: [not_covered, undecided, needs_environment, covered_by_move, covered_in_branch] }
+        reason: { enum: [none, release_unknown, release_not_assessed, no_branch, branch_not_covered, path_not_described, path_forbidden, data_missing, environment_first] }
+        gap: { type: [string, 'null'] }
+        branch: { type: [string, 'null'] }
+        target: { type: [string, 'null'] }
+
+    PatchStrategy:
+      type: object
+      required: [key, name, template, branches, groups, covered, coveredProduction, coveredCustomers, coveredDeclared, afterEnvironment, engineering, maintenance, rollout, service, total, time, fixedBranches, dominated, productionLeft, open, reached]
+      properties:
+        key: { type: string }
+        name: { type: [string, 'null'] }
+        template: { enum: [newest_only, newest_and_lts, every_supported, chosen_branches, null] }
+        branches: { type: array, items: { $ref: '#/components/schemas/PatchBranchPlan' } }
+        groups: { type: object, additionalProperties: { type: integer } }
+        covered: { type: integer }
+        coveredProduction: { type: integer }
+        coveredCustomers: { type: integer }
+        coveredDeclared: { type: integer }
+        afterEnvironment: { type: integer }
+        engineering: { $ref: '#/components/schemas/PatchEffort' }
+        maintenance: { $ref: '#/components/schemas/PatchEffort' }
+        rollout: { $ref: '#/components/schemas/PatchEffort' }
+        service: { $ref: '#/components/schemas/PatchEffort' }
+        total: { $ref: '#/components/schemas/PatchEffort' }
+        time: { $ref: '#/components/schemas/PatchStrategyTime' }
+        fixedBranches: { type: integer }
+        dominated: { type: boolean }
+        productionLeft: { type: integer }
+        open: { type: array, items: { $ref: '#/components/schemas/PatchOpenInstallation' } }
+        reached:
+          description: The installations the strategy takes to each release, right away or after a change of their environment.
+          type: array
+          items:
+            type: object
+            required: [releaseId, label, planned, installationIds]
+            properties:
+              releaseId: { type: [string, 'null'], format: uuid }
+              label: { type: string }
+              planned: { type: boolean }
+              installationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+
+    PatchTemplateNotBuilt:
+      type: object
+      required: [template, reason, sameAs]
+      properties:
+        template: { enum: [newest_only, newest_and_lts, every_supported, chosen_branches] }
+        reason: { enum: [no_lts_channel, fix_not_possible, no_channels_chosen, no_branch_with_a_fix, same] }
+        sameAs: { type: [string, 'null'] }
+
+    PatchScope:
+      type: object
+      description: >-
+        What was compared; leftOut are installations a person took out of the campaign.
+      required: [installations, production, customers, leftOut, truncated, installationIds]
+      properties:
+        installations: { type: integer }
+        production: { type: integer }
+        customers: { type: integer }
+        leftOut: { type: integer }
+        truncated: { type: boolean }
+        installationIds: { type: array, items: { $ref: '#/components/schemas/Id' } }
+
+    PatchAspect:
+      type: object
+      required: [key, other, aspect, answer]
+      properties:
+        key: { type: string }
+        other: { type: string }
+        aspect: { enum: [coverage, production_coverage, effort, time, branches] }
+        answer: { enum: [better, same, worse, depends, unknown] }
+
+    PatchComparisonDocument:
+      type: object
+      description: >-
+        The strategies compared (docs/116). recommended is set only for a strategy that is worse in nothing while no number is missing.
+      required: [schemaVersion, evaluatedAt, algorithm, product, subject, title, startsOn, deadline, undecidedLimitPercent, lifecycleRevision, upgradePolicyRevision, scope, branches, strategies, notBuilt, verdict, recommended, missing, comparisons, assumptions, request, inputSha256]
+      properties:
+        schemaVersion: { type: integer }
+        evaluatedAt: { type: string, format: date-time }
+        algorithm: { type: string }
+        product: { $ref: '#/components/schemas/NamedParty' }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        title: { type: string }
+        startsOn: { type: string, format: date }
+        deadline: { type: [string, 'null'], format: date-time }
+        undecidedLimitPercent: { type: integer }
+        lifecycleRevision: { type: [integer, 'null'] }
+        upgradePolicyRevision: { type: [integer, 'null'] }
+        scope: { $ref: '#/components/schemas/PatchScope' }
+        branches: { type: array, items: { $ref: '#/components/schemas/PatchBranch' } }
+        strategies: { type: array, items: { $ref: '#/components/schemas/PatchStrategy' } }
+        notBuilt: { type: array, items: { $ref: '#/components/schemas/PatchTemplateNotBuilt' } }
+        verdict: { enum: [recommended, trade_off, not_enough_data] }
+        recommended: { type: [string, 'null'] }
+        missing: { type: array, items: { enum: [estimate_missing, capacity_missing, fix_possibility_unknown, too_many_undecided, one_strategy, nothing_in_scope] } }
+        comparisons: { type: array, items: { $ref: '#/components/schemas/PatchAspect' } }
+        assumptions: { type: array, items: { type: string } }
+        request: { $ref: '#/components/schemas/PatchStrategyRequest' }
+        inputSha256: { type: string }
+
+    PatchApprovalInput:
+      type: object
+      additionalProperties: false
+      properties:
+        strategyKey: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        inputSha256: { type: [string, 'null'] }
+        replacesDecisionId: { type: [string, 'null'], format: uuid }
+        campaignOwnerRef: { type: [string, 'null'] }
+        campaignTitle: { type: [string, 'null'] }
+
+    PatchComparisonSummary:
+      type: object
+      required: [id, productId, productName, subject, title, inputSha256, sha256, dataChanged, createdAt, createdByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        productName: { type: string }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        title: { type: string }
+        inputSha256: { type: string }
+        sha256: { type: string }
+        dataChanged: { type: [boolean, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+
+    PatchDecision:
+      type: object
+      description: >-
+        A decision of a person with its reason; a later one replaces it.
+      required: [id, comparisonId, comparisonTitle, campaignId, strategyKey, strategyName, template, reason, wasRecommended, replacesId, createdAt, createdByName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        comparisonId: { $ref: '#/components/schemas/Id' }
+        comparisonTitle: { type: [string, 'null'], description: Null when the comparison stands on a product this person does not see. }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        strategyKey: { type: string }
+        strategyName: { type: [string, 'null'] }
+        template: { enum: [newest_only, newest_and_lts, every_supported, chosen_branches, null] }
+        reason: { type: string }
+        wasRecommended: { type: boolean }
+        replacesId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: [string, 'null'] }
+
+    PatchComparison:
+      type: object
+      required: [summary, document, decisions, runningCampaignId]
+      properties:
+        summary: { $ref: '#/components/schemas/PatchComparisonSummary' }
+        document: { $ref: '#/components/schemas/PatchComparisonDocument' }
+        decisions: { type: array, items: { $ref: '#/components/schemas/PatchDecision' } }
+        runningCampaignId: { type: [string, 'null'], format: uuid }
+
+    PatchApproved:
+      type: object
+      required: [decision, campaignId, campaignCreated, targetsSet, waiting, outsideCampaign]
+      properties:
+        decision: { $ref: '#/components/schemas/PatchDecision' }
+        campaignId: { $ref: '#/components/schemas/Id' }
+        campaignCreated: { type: boolean }
+        targetsSet: { type: integer }
+        waiting: { type: integer, description: Installations of the campaign whose release is only planned; a person sets their target when it is registered. }
+        outsideCampaign: { type: integer, description: Installations the strategy reaches that are not in the campaign. }

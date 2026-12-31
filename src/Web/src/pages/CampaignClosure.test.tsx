@@ -23,7 +23,7 @@ const unit = (over: Partial<ClosureUnit> = {}): ClosureUnit => ({
 
 const detail = (over: Partial<Detail> = {}): Detail =>
   ({
-    campaign: { id: 'c1', status: 'open', scopeRevision: 1 },
+    campaign: { id: 'c1', status: 'open', scopeRevision: 1, subject: { kind: 'vulnerability' } },
     installations: [
       { exposure: { installationId: 'i1', installationExternalId: 'north-prod' } },
       { exposure: { installationId: 'i2', installationExternalId: 'south-prod' } },
@@ -106,7 +106,7 @@ describe('closing a campaign', () => {
       ),
     });
     const closed = detail({
-      campaign: { id: 'c1', status: 'verified_closed', scopeRevision: 1 } as Detail['campaign'],
+      campaign: { id: 'c1', status: 'verified_closed', scopeRevision: 1, subject: { kind: 'vulnerability' } } as Detail['campaign'],
       closure: { result: null, reviewRequired: true, verified: 0, excepted: 0, blocking: [unit()], newInstallationIds: [] },
     });
     wrap(<ClosureAction tenant={tenant(['operator'])} detail={closed} open={false} onOpen={vi.fn()} />);
@@ -158,23 +158,25 @@ describe('ExceptionsPanel and CommunicationsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
   });
 
-  it('joins the entries one customer notice made and words them in the reader’s language', async () => {
+  it.each(['Security', 'Customer'])('joins the entries one customer notice made and words them in the reader’s language (%s)', async (about) => {
     const sent = (id: string, installationId: string, language: string) => ({
       id,
       installationId,
       channel: 'email' as const,
       recipientRef: `contact:${id}`,
       occurredAt: '2026-12-02T09:00:12Z',
-      outcome: `Security notice revision 1 accepted by the mail server for a ${language} contact. Not a confirmation of reading or of an update.`,
+      outcome: `${about} notice revision 1 accepted by the mail server for a ${language} contact. Not a confirmation of reading or of an update.`,
       recordedAt: '',
     });
-    const api = client({ listCommunications: vi.fn(() => Promise.resolve({ items: [sent('m1', 'i1', 'en'), sent('m2', 'i2', 'pl')] })) });
+    const api = client({
+      listCommunications: vi.fn(() => Promise.resolve({ items: [sent('m1', 'i1', 'en'), sent('m2', 'i2', 'pl')] })),
+    });
     render(
       <I18nProvider initialLocale="pl">
         <CommunicationsPanel tenant={tenant(['viewer'])} client={api} detail={detail()} canEdit={false} />
       </I18nProvider>,
     );
-    expect(await screen.findByText(/^Komunikat bezpieczeństwa, wersja 1: przyjęty przez serwer pocztowy\./)).toBeTruthy();
+    expect(await screen.findByText(/^Komunikat do klienta, wersja 1: przyjęty przez serwer pocztowy\./)).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText('north-prod, south-prod')).toBeTruthy();
     expect(screen.queryByText(/contact:/)).toBeNull();

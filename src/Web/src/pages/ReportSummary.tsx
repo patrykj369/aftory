@@ -9,6 +9,7 @@ import { AiAssist, AnswerPoints, type AiAssistClient } from '../components/AiAss
 import { CopyText } from '../components/CopyText';
 import { DataRows, RecordLink, coded, questionColumns, recordHref, reportColumns } from '../components/DataRows';
 import { MetricStrip } from '../components/Metric';
+import { scopeWords } from '../components/subjectWords';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { currentSearch, Link, navigate } from '../router';
@@ -151,8 +152,9 @@ export function ReportSummary({
 function Brief({ brief: b }: { brief: ReportBrief }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const date = (iso: string) => formatDate(new Date(iso));
-  const facts = b.facts.filter((f) => !shownElsewhere.includes(f.code)).map((f) => ({ id: f.id, text: factText(t, date, f) }));
-  const found = t(`summary.found.${b.subject}`);
+  const words = scopeWords(b.scope, t);
+  const facts = b.facts.filter((f) => !shownElsewhere.includes(f.code)).map((f) => ({ id: f.id, text: factText(words, date, f) }));
+  const found = words(`summary.found.${b.subject}`);
   const basis = (b.policyRevision === null ? t('questions.basisNoPolicy') : t('questions.basis').replace('{policy}', String(b.policyRevision)))
     .replace('{algorithm}', b.algorithm)
     .replace('{time}', formatDateTime(new Date(b.asOf)));
@@ -224,7 +226,7 @@ function Brief({ brief: b }: { brief: ReportBrief }) {
       {b.rows.length > 0 && (
         <>
           <h3 className="subhead">{t('summary.rows')}</h3>
-          <DataRows rows={b.rows} columns={columnsOf(b)} />
+          <DataRows rows={b.rows} columns={columnsOf(b)} scope={b.scope} />
         </>
       )}
       <p className="hint">
@@ -262,7 +264,9 @@ function Narrative({
   const label = (id: string) => {
     if (id === 'counts') return t('summary.source.counts');
     const fact = brief.facts.find((f) => f.id === id);
-    return fact ? factText(t, (iso) => formatDate(new Date(iso)), fact)[0] : (brief.rows.find((r) => r.ref === id)?.records[0]?.name ?? null);
+    return fact
+      ? factText(scopeWords(brief.scope, t), (iso) => formatDate(new Date(iso)), fact)[0]
+      : (brief.rows.find((r) => r.ref === id)?.records[0]?.name ?? null);
   };
   return (
     <AiAssist

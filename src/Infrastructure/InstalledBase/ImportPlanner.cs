@@ -9,7 +9,16 @@ public sealed record ImportSnapshot(
     IReadOnlyDictionary<string, SnapCustomer> Customers,
     IReadOnlyDictionary<string, SnapProduct> Products,
     IReadOnlyDictionary<string, SnapInstallation> Installations,
-    IReadOnlyDictionary<(string Installation, string Node), SnapNode> Nodes);
+    IReadOnlyDictionary<(string Installation, string Node), SnapNode> Nodes)
+{
+    /// <summary>Keys of the components on the dictionary.</summary>
+    public IReadOnlySet<string> Components { get; init; } = new HashSet<string>();
+
+    /// <summary>The last fact a person entered or imported, per installation, server ("" for the whole installation) and component.</summary>
+    public IReadOnlyDictionary<(string Installation, string Node, string Component), SnapFact> Facts { get; init; } = new Dictionary<(string, string, string), SnapFact>();
+}
+
+public sealed record SnapFact(string? Value, DateTimeOffset? ObservedAt);
 
 public sealed record SnapCustomer(Guid Id, string ExternalId, string Name, string? CrmRef, bool Archived);
 
@@ -49,10 +58,14 @@ public sealed record InstallationAction(int Row, string ExternalId, RowKind Kind
 public sealed record NodeAction(int Row, string InstallationExternalId, string ExternalId, RowKind Kind, NodeType Type, string? Role,
     NodeTransition Transition, IReadOnlyDictionary<string, FieldChange> Changes);
 
+// Value null: the component is not there.
+public sealed record EnvironmentAction(int Row, string InstallationExternalId, string? NodeExternalId, string ComponentKey, RowKind Kind, string? Value,
+    DateTimeOffset? ObservedAt, IReadOnlyDictionary<string, FieldChange> Changes);
+
 public sealed record ImportCounts(int New, int Unchanged, int Changed, int Rejected);
 
 public sealed record ImportPlan(IReadOnlyList<CsvError> Errors, IReadOnlyList<CustomerAction> Customers, IReadOnlyList<InstallationAction> Installations,
-    IReadOnlyList<NodeAction> Nodes, ImportCounts Counts);
+    IReadOnlyList<NodeAction> Nodes, IReadOnlyList<EnvironmentAction> Environment, ImportCounts Counts);
 
 /// <summary>
 /// Decides, without writing anything, what an import would do (FR-023). Records are matched only
@@ -281,10 +294,97 @@ public static class ImportPlanner
                 topologyChanged ? topology : null));
         }
 
+        var environment = Environment(files.GetValueOrDefault("environment")?.Records ?? [], db, fileInstallations,
+            nodeRows.Select(r => (r["installation_external_id"], r["node_external_id"])).ToHashSet(), now, Add);
+
         var rejected = errors.Where(e => e.Row > 1).Select(e => (e.File, e.Row)).ToHashSet();
-        var all = customers.Select(c => c.Kind).Concat(installations.Select(i => i.Kind)).Concat(nodes.Select(n => n.Kind)).ToList();
+        var all = customers.Select(c => c.Kind).Concat(installations.Select(i => i.Kind)).Concat(nodes.Select(n => n.Kind))
+            .Concat(environment.Select(e => e.Kind)).ToList();
         var counts = new ImportCounts(all.Count(k => k == RowKind.New), all.Count(k => k == RowKind.Unchanged), all.Count(k => k == RowKind.Changed), rejected.Count);
-        return new(errors.OrderBy(e => Array.IndexOf(CsvSpec.FileNames, e.File)).ThenBy(e => e.Row).ToList(), customers, installations, nodes, counts);
+        return new(errors.OrderBy(e => Array.IndexOf(CsvSpec.FileNames, e.File)).ThenBy(e => e.Row).ToList(), customers, installations, nodes, environment, counts);
+    }
+
+    /// <summary>Rows of the fourth file (PSCP-182, docs/115 §4). A row that says what was entered last changes nothing.</summary>
+    private static List<EnvironmentAction> Environment(IReadOnlyList<CsvRecord> rows, ImportSnapshot db, HashSet<string> fileInstallations,
+        HashSet<(string Installation, string Node)> fileNodes, DateTimeOffset now, Action<string, int, string, string> add)
+    {
+        var actions = new List<EnvironmentAction>();
+        var seen = new HashSet<(string, string, string)>();
+        foreach (var r in rows)
+        {
+            var (inst, node, component) = (r["installation_external_id"], r["node_external_id"], r["component_key"]);
+            var ok = r.Valid;
+            void Refuse(string column, string code)
+            {
+                add("environment", r.Row, column, code);
+                ok = false;
+            }
+
+            if (inst.Length > 0 && !fileInstallations.Contains(inst) && !db.Installations.ContainsKey(inst))
+            {
+                Refuse("installation_external_id", "unknown_reference");
+            }
+            else if (node.Length > 0 && !fileNodes.Contains((inst, node)) && !db.Nodes.ContainsKey((inst, node)))
+            {
+                Refuse("node_external_id", "unknown_reference");
+            }
+
+            if (component.Length > 0 && !db.Components.Contains(component))
+            {
+                Refuse("component_key", "unknown_component");
+            }
+
+            var absent = r["presence"] == "absent";
+            var version = r["version"].Trim();
+            if (absent == (version.Length > 0))
+            {
+                Refuse("version", "version_or_absent");
+            }
+            else if (!absent && !Environments.InstallationEnvironments.IsVersion(version))
+            {
+                Refuse("version", "invalid_version");
+            }
+
+            var observedAt = CsvTemplates.ParseTimestamp(r["observed_at"]);
+            if (observedAt > now + InstalledBaseRegistry.ClockSkew)
+            {
+                Refuse("observed_at", "future_timestamp");
+            }
+
+            if (!seen.Add((inst, node, component)))
+            {
+                Refuse("component_key", "duplicate");
+            }
+
+            if (!ok)
+            {
+                continue;
+            }
+
+            var value = absent ? null : version;
+            var latest = db.Facts.GetValueOrDefault((inst, node, component));
+            var changes = new Dictionary<string, FieldChange>();
+            if (latest is not null && latest.Value != value)
+            {
+                changes["version"] = new(latest.Value, value);
+            }
+
+            if (latest is not null && latest.ObservedAt != observedAt)
+            {
+                changes["observedAt"] = new(latest.ObservedAt, observedAt);
+            }
+
+            var kind = latest is null ? RowKind.New : changes.Count > 0 ? RowKind.Changed : RowKind.Unchanged;
+            if (kind != RowKind.Unchanged && db.Installations.GetValueOrDefault(inst)?.Status == UnitStatus.Decommissioned)
+            {
+                add("environment", r.Row, "installation_external_id", "installation_decommissioned");
+                continue;
+            }
+
+            actions.Add(new(r.Row, inst, Opt(node), component, kind, value, observedAt, changes));
+        }
+
+        return actions;
     }
 
     private static string? Opt(string value) => value.Length == 0 ? null : value;

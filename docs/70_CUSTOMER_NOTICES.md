@@ -7,6 +7,8 @@ Status: zaimplementowane w PSCP-092, do akceptacji w PR. Realizuje docs/64 §4 (
 
 Gdy monitoring (docs/68) podniesie alert (docs/69), Aftory może przygotować szkic komunikatu do klientów, którzy używają produktu. Szkic to propozycja: ma treść z deterministycznego szablonu, listę klientów z przyczyną włączenia i brakami kontaktów. Do klienta nie trafia nic, dopóki osoba nie zaakceptuje jednej konkretnej wersji, a osoba z listy nadawców osobno nie zleci wysyłki. LLM nie bierze w tym udziału: nie dobiera odbiorców, nie pisze treści i nie wysyła.
 
+Komunikat może też dotyczyć znanego problemu produktu ([docs/114](114_KNOWN_ISSUES.md) §8, PSCP-180). Zaczyna go tylko osoba, ma własny szablon z objawami i obejściem, idzie do kontaktów technicznych i nie ma szkicu AI ani wersji publicznej. Wersje, akceptacja i osobne zlecenie wysyłki są te same.
+
 ## 1. Komunikat i jego wersje
 
 Jeden komunikat na parę (produkt, podatność) w organizacji. Każda zmiana treści, decyzji o klientach albo odbiorców to nowa wersja (append-only `communication_revisions`) z hashem SHA-256 treści, decyzji i listy odbiorców. Akceptacja wskazuje numer i hash wersji.

@@ -91,6 +91,8 @@ describe('SecurityContactsPanel', () => {
   });
 });
 
+const cve = { kind: 'vulnerability' as const, id: 'v1', identifier: 'CVE-2026-0001', title: null };
+
 describe('CustomerNoticeLink', () => {
   const linkClient = (found: boolean): NoticeLinkClient => ({
     listNotices: vi.fn(() =>
@@ -103,6 +105,7 @@ describe('CustomerNoticeLink', () => {
                   productId: 'p1',
                   productName: 'Billing',
                   vulnerabilityId: 'CVE-2026-0001',
+                  subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'CVE-2026-0001', title: null },
                   advisoryId: null,
                   campaignId: null,
                   state: 'draft' as const,
@@ -131,18 +134,18 @@ describe('CustomerNoticeLink', () => {
   });
 
   it('links to the existing notice', async () => {
-    inEnglish(<CustomerNoticeLink tenant={tenant(['viewer'])} productId="p1" vulnerabilityId="CVE-2026-0001" client={linkClient(true)} />);
+    inEnglish(<CustomerNoticeLink tenant={tenant(['viewer'])} productId="p1" subject={cve} client={linkClient(true)} />);
     expect((await screen.findByRole('link', { name: 'Open notice' })).getAttribute('href')).toBe('/customer-notices/n1');
   });
 
   it('lets a writer start a draft and tells a viewer there is none', async () => {
     const c = linkClient(false);
-    inEnglish(<CustomerNoticeLink tenant={tenant(['operator'])} productId="p1" vulnerabilityId="CVE-2026-0001" client={c} />);
+    inEnglish(<CustomerNoticeLink tenant={tenant(['operator'])} productId="p1" subject={cve} client={c} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Prepare a customer notice' }));
-    await waitFor(() => expect(c.createNotice).toHaveBeenCalledWith('t1', 'p1', 'CVE-2026-0001'));
+    await waitFor(() => expect(c.createNotice).toHaveBeenCalledWith('t1', 'p1', { vulnerabilityId: 'CVE-2026-0001' }));
     expect(await screen.findByText('That did not work. Try again.')).toBeTruthy();
     cleanup();
-    inEnglish(<CustomerNoticeLink tenant={tenant(['viewer'])} productId="p1" vulnerabilityId="CVE-2026-0001" client={linkClient(false)} />);
+    inEnglish(<CustomerNoticeLink tenant={tenant(['viewer'])} productId="p1" subject={cve} client={linkClient(false)} />);
     expect(await screen.findByText('No notice yet.')).toBeTruthy();
   });
 });

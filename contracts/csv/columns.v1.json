@@ -52,6 +52,22 @@
         { "name": "status", "required": true, "type": "enum", "values": ["active", "decommissioned"],
           "about": { "en": "active is in use, decommissioned asks for the server to be withdrawn in Aftory.", "pl": "active to serwer w użyciu, decommissioned zgłasza jego wycofanie w Aftory." }, "example": "active" }
       ]
+    },
+    "environment": {
+      "columns": [
+        { "name": "installation_external_id", "required": true, "type": "externalId", "references": "installations.installation_external_id",
+          "about": { "en": "Your own identifier of the installation.", "pl": "Własny identyfikator instalacji." }, "example": "customer-001-prod" },
+        { "name": "node_external_id", "required": false, "type": "externalId",
+          "about": { "en": "Your own identifier of the server. Leave it empty when the component belongs to the whole installation, like a database.", "pl": "Własny identyfikator serwera. Zostaw puste, gdy składnik należy do całej instalacji, na przykład baza danych." }, "example": "server-01" },
+        { "name": "component_key", "required": true, "type": "externalId",
+          "about": { "en": "Key of the component from the dictionary in Settings.", "pl": "Klucz składnika ze słownika w Ustawieniach." }, "example": "database-engine" },
+        { "name": "version", "required": false, "type": "text", "maxLength": 100,
+          "about": { "en": "The version. Leave it empty only when the component is absent.", "pl": "Wersja. Zostaw pustą tylko wtedy, gdy składnika nie ma." }, "example": "15.4" },
+        { "name": "presence", "required": false, "type": "enum", "values": ["present", "absent"],
+          "about": { "en": "absent says that the component is not there at all. Empty means present.", "pl": "absent mówi, że tego składnika w ogóle nie ma. Puste znaczy, że jest." }, "example": "present" },
+        { "name": "observed_at", "required": false, "type": "timestamp",
+          "about": { "en": "When somebody saw this version. Without it the day of the import counts.", "pl": "Kiedy ktoś widział tę wersję. Bez tej daty liczy się dzień importu." }, "example": "2026-12-01T09:00:00Z" }
+      ]
     }
   },
   "matching": "Rows are matched to existing records only by external id within the tenant, never by name (docs/06 §5). Re-importing the same file creates no duplicates."

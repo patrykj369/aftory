@@ -54,8 +54,8 @@ Przegląd modelu zagrożeń na kodzie, granice zaufania, mapa testów i znalezis
 | NFR-09 | Dostępność UX | Nawigacja klawiaturą, czytelne etykiety, kontrast, brak statusów wyłącznie kolorem; test podstawowych przepływów. |
 | NFR-10 | Portability | Uruchomienie w udokumentowanym Docker Compose, brak dostawcy cloud w domenie. |
 | NFR-11 | Utrzymanie | Powtarzalne testy automatyczne uruchamiane lokalnie, sprawdzone migracje uruchamiane w kontrolowany sposób, opis konfiguracji i API, release notes, SBOM własnego produktu. Dowody kontroli w PR; brak zależności od GitHub Actions/CI/CD projektu na początkowym etapie. |
-| NFR-12 | Powtarzalność analiz M6 (planowane) | Wpływ znanego problemu, ścieżka i porównanie strategii dają ten sam wynik i skrót dla tych samych danych, niezależnie od kolejności rekordów i strefy czasowej; bez LLM i bez sieci. |
-| NFR-13 | Skala analiz M6 (planowane) | 500 instalacji, 1500 węzłów, 50 wydań, 20 składników, 8 strategii: odczyt p95 ≤ 2 s; przekroczenie limitu jawne, nic nie jest pomijane po cichu. |
+| NFR-12 | Powtarzalność analiz M6 | Wpływ znanego problemu, ścieżka i porównanie strategii dają ten sam wynik i skrót dla tych samych danych, niezależnie od kolejności rekordów i strefy czasowej; bez LLM i bez sieci. |
+| NFR-13 | Skala analiz M6 | 500 instalacji, 1500 węzłów, 50 wydań, 20 składników, 8 strategii: odczyt p95 ≤ 2 s; przekroczenie limitu jawne, nic nie jest pomijane po cichu. |
 
 ## 4. Minimalizacja danych i retencja
 

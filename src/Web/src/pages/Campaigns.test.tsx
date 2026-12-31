@@ -26,6 +26,7 @@ const campaign = (over: Partial<Campaign> = {}): Campaign => ({
   productId: 'p1',
   productName: 'Lab App',
   vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
+  subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'GHSA-5crp-9r3c-p9vr', title: null },
   title: 'GHSA-5crp-9r3c-p9vr in Lab App',
   ownerRef: 'security-lead',
   targetReleaseId: null,
@@ -94,6 +95,7 @@ describe('Campaigns', () => {
     const exploited = campaign({
       id: '0b1e2c3d-0000-4000-8000-000000000002',
       vulnerabilityId: 'CVE-2026-1000',
+      subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'CVE-2026-1000', title: null },
       title: 'CVE-2026-1000 in Lab App',
     });
     const listCampaigns = vi.fn((_t: string, _s?: AbortSignal, sort: 'newest' | 'priority' = 'newest') =>

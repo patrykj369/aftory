@@ -6,12 +6,12 @@ Status: zaimplementowane w PSCP-013, do akceptacji w PR. Spełnia FR-023 i scena
 
 ## Przepływ
 
-1. Użytkownik z rolą Administrator, Security Manager lub Operator wgrywa od jednego do trzech plików (`customers`, `installations`, `nodes`) jako `multipart/form-data` na `POST /api/v1/installation-imports`.
+1. Użytkownik z rolą Administrator, Security Manager lub Operator wgrywa od jednego do czterech plików (`customers`, `installations`, `nodes`, `environment`) jako `multipart/form-data` na `POST /api/v1/installation-imports`.
 2. Serwer zapisuje surowe pliki w raw storage (adres SHA-256), waliduje je i planuje zmiany względem bieżącego rejestru. Zapisuje tylko rekord importu: liczniki, błędy wierszy i listę planowanych zmian. **Rejestr instalacji nie jest zmieniany.**
 3. Użytkownik przegląda podgląd: kafelki nowe / zmienione / bez zmian / odrzucone, tabelę problemów (plik, wiersz, kolumna, opis) i listę zmian z polami „było → będzie”.
 4. `POST /api/v1/installation-imports/{id}/commit` zakłada zadanie `installation_import.commit` (klucz idempotencji to identyfikator importu, 3 próby) i odpowiada 202. Ekran odpytuje import, aż ma status `committed` albo `failed`, i pokazuje raport.
 
-Szablony: `GET /api/v1/installation-imports/templates/{customers|installations|nodes}.xlsx?lang={en|pl}` dla ludzi i `….csv` (sam nagłówek) dla systemów.
+Szablony: `GET /api/v1/installation-imports/templates/{customers|installations|nodes|environment}.xlsx?lang={en|pl}` dla ludzi i `….csv` (sam nagłówek) dla systemów.
 
 - **Excel (.xlsx)**, przycisk „Pobierz szablon Excel”: każda informacja ma własną kolumnę, kolumny wymagane mają ciemny nagłówek, po kliknięciu komórki widać podpowiedź, a dozwolone wartości wybiera się z listy. Drugi arkusz „Opis kolumn” podaje znaczenie, dozwolone wartości i przykład. Komórki są sformatowane jako tekst, więc Excel nie zmienia identyfikatorów ani dat.
 - **CSV**: Excel dzieli taki plik według ustawień regionalnych komputera. W Polsce rozdziela średnikiem, więc plik z przecinkami otwiera się w jednej kolumnie. Dlatego szablonem dla ludzi jest Excel. Import przyjmuje CSV z przecinkami i ze średnikami (tak zapisuje go polski Excel); o separatorze decyduje nagłówek.
@@ -26,6 +26,7 @@ Reguły kolumn są w `contracts/csv/columns.v1.json`; backend wczytuje ten sam p
 |---|---|---|
 | Wszystko albo nic | Zatwierdzenie jest możliwe tylko przy 0 błędach. Jeden błędny wiersz blokuje cały import (409) | Częściowy import zostawia rejestr w stanie, którego nikt nie przejrzał |
 | Dopasowanie | Wyłącznie po identyfikatorze zewnętrznym: klient `customer_id`, instalacja `installation_id`, węzeł para (`installation_id`, `node_id`). Brak dopasowania po nazwie | Powtórny import tych samych plików daje 0 zmian i 0 duplikatów (T-REG-03) |
+| Plik `environment` | Wersje składników środowiska dla instalacji albo serwera (PSCP-182). Składnik musi być w słowniku organizacji. Wpis z pliku jest „podany ręcznie”, nigdy potwierdzony, a ponowny import daje 0 zmian | Arkusz nie jest pomiarem ([docs/115](115_UPGRADE_INTELLIGENCE.md) §4) |
 | Pola niezmienne | Zmiana klienta lub produktu istniejącej instalacji to błąd `immutable_changed` | Tożsamość instalacji z PSCP-012 |
 | Wycofanie z CSV | `status=decommissioned` w pliku daje tylko `withdrawal_pending`: węzeł **zostaje w zakresie**. Wycofanie z dowodem robi się w Aftory | FR-024: arkusz nie jest dowodem wycofania |
 | Przywrócenie z CSV | `active` przy `withdrawal_pending` przywraca węzeł. Przy węźle wycofanym z dowodem to błąd `decommissioned_in_aftory` | Dowód z Aftory ma pierwszeństwo przed arkuszem |
@@ -46,6 +47,8 @@ Reguły kolumn są w `contracts/csv/columns.v1.json`; backend wczytuje ten sam p
 Format: `encoding`, `invalid_workbook`, `too_large`, `header_mismatch`, `too_many_rows`, `column_count`, `formula_prefix`, `required`, `required_with`, `too_long`, `invalid_id`, `invalid_value`, `invalid_timestamp`, `duplicate`.
 
 Odniesienia i stan rejestru: `unknown_reference`, `customer_archived`, `product_archived`, `immutable_changed`, `installation_decommissioned`, `decommissioned_in_aftory`, `future_timestamp`, `no_nodes_to_confirm`.
+
+Plik ze środowiskiem (docs/115 §4): `unknown_component` (klucza nie ma w słowniku), `version_or_absent` (podano obie wartości albo żadnej), `invalid_version` (niedozwolone znaki).
 
 Ekran tłumaczy każdy kod (EN i PL); nieznany kod pokazuje komunikat z serwera.
 

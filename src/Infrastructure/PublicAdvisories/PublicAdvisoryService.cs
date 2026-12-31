@@ -244,6 +244,11 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
             return NoticeResult.Invalid<(PublicAdvisory, bool)>("noticeId", "Not a customer notice of this organisation.");
         }
 
+        if (notice.VulnerabilityId is null)
+        {
+            return NoticeResult.Invalid<(PublicAdvisory, bool)>("noticeId", "A public security advisory is about a vulnerability; this notice is about a known issue.");
+        }
+
         if (await SettingsAsync(ct) is not { } settings)
         {
             return NoticeResult.Conflict<(PublicAdvisory, bool)>("An administrator sets up the publisher and the signing key first.");
@@ -276,7 +281,7 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
             TenantId = Tenant,
             CommunicationId = id,
             ProductId = notice.ProductId,
-            VulnerabilityId = notice.VulnerabilityId,
+            VulnerabilityId = notice.VulnerabilityId.Value,
             TrackingId = string.Create(CultureInfo.InvariantCulture, $"{settings.IdPrefix}-{year}-{sequence:0000}"),
             Year = year,
             Sequence = sequence,
@@ -537,7 +542,7 @@ public sealed partial class PublicAdvisoryService(AftoryDbContext db, Communicat
     {
         var releases = await db.Releases.AsNoTracking().Where(r => r.ProductId == notice.ProductId)
             .Select(r => new { r.Id, r.VersionLabel, r.ExternalId, r.RegisteredAt }).ToListAsync(ct);
-        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId, [.. releases.Select(r => r.Id)], ct);
+        var counting = await joined.AssessmentsAsync(notice.VulnerabilityId!.Value, [.. releases.Select(r => r.Id)], ct);
         var rows = releases.Where(r => counting.ContainsKey(r.Id)).Select(r => (r.RegisteredAt, Release: counting[r.Id] is { Outcome: { } outcome, Disagree: false }
             ? new AdvisoryRelease(r.Id, r.VersionLabel, outcome, "assessment", leftOut.Contains(r.Id), r.ExternalId)
             : new AdvisoryRelease(r.Id, r.VersionLabel, AssessmentOutcome.Unknown, "review", leftOut.Contains(r.Id), r.ExternalId))).ToList();

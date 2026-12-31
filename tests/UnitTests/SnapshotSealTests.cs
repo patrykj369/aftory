@@ -100,6 +100,10 @@ public class SnapshotSealTests
             [
                 new("LAB-SA-2026-0001", "CVE-2026-2", "Lab App", "Older issue", "en", 1, at.AddDays(-52), "https://lab.example.test/2026/lab-sa-2026-0001.html",
                     [new("nw-prod", "fixed", null)]),
+            ],
+            [
+                new("LAB-77", "Lab App", at.AddDays(-1), false, new("Import drops a line", "Hello Nordwind"), new("Import gubi pozycję", "Dzień dobry Nordwind"),
+                    [new("nw-prod", "release_with_fault", at.AddDays(2)), new("nw-test", "not_confirmed", null)]),
             ]);
         return new(SnapshotDocument.CurrentVersion, view,
             [new(release, "openvex", "lab-app-1.4.0.openvex.json", "application/json", Encoding.UTF8.GetBytes("""{"statements":[]}"""))],

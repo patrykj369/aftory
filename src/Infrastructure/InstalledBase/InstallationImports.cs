@@ -2,6 +2,7 @@
 
 using System.Security.Cryptography;
 using System.Text.Json;
+using Aftory.Domain.Environments;
 using Aftory.Domain.Identity;
 using Aftory.Domain.InstalledBase;
 using Aftory.Domain.Platform;
@@ -73,6 +74,7 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
             CustomersSha256 = hashes.GetValueOrDefault("customers"),
             InstallationsSha256 = hashes.GetValueOrDefault("installations"),
             NodesSha256 = hashes.GetValueOrDefault("nodes"),
+            EnvironmentSha256 = hashes.GetValueOrDefault("environment"),
             Counts = Json(plan.Counts),
             ErrorCount = plan.Errors.Count,
             Errors = Json(plan.Errors.Take(MaxStoredErrors)),
@@ -99,7 +101,7 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
         var newest = await db.InstallationImports.AsNoTracking().Where(i => i.SourceId == sourceId)
             .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id).FirstOrDefaultAsync(ct);
         var same = newest is not null && newest.CustomersSha256 == Sha("customers") && newest.InstallationsSha256 == Sha("installations")
-            && newest.NodesSha256 == Sha("nodes");
+            && newest.NodesSha256 == Sha("nodes") && newest.EnvironmentSha256 == Sha("environment");
         return same && newest!.Status is not InstallationImportStatus.Failed && !IsExpired(newest) ? newest : null;
     }
 
@@ -157,7 +159,8 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
         IEnumerable<CsvRecord> Rows(string file) => files.GetValueOrDefault(file)?.Records ?? [];
         var customerIds = Rows("customers").Select(r => r["customer_external_id"]).Concat(Rows("installations").Select(r => r["customer_external_id"])).Distinct().ToList();
         var productIds = Rows("installations").Select(r => r["product_external_id"]).Distinct().ToList();
-        var installationIds = Rows("installations").Select(r => r["installation_external_id"]).Concat(Rows("nodes").Select(r => r["installation_external_id"])).Distinct().ToList();
+        var installationIds = Rows("installations").Select(r => r["installation_external_id"]).Concat(Rows("nodes").Select(r => r["installation_external_id"]))
+            .Concat(Rows("environment").Select(r => r["installation_external_id"])).Distinct().ToList();
 
         var customers = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.ExternalId))
             .ToDictionaryAsync(c => c.ExternalId, c => new SnapCustomer(c.Id, c.ExternalId, c.Name, c.CrmRef, c.Status == CustomerStatus.Archived), StringComparer.Ordinal, ct);
@@ -177,6 +180,17 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
                 .ToListAsync(ct))
             .ToDictionary(o => o.InstallationId);
         var byId = installations.ToDictionary(x => x.i.Id, x => x.i.ExternalId);
+        var components = new Dictionary<Guid, string>();
+        var facts = new Dictionary<(string, string, string), SnapFact>();
+        if (files.ContainsKey("environment"))
+        {
+            components = await db.EnvironmentComponents.AsNoTracking().Where(c => c.RemovedAt == null).ToDictionaryAsync(c => c.Id, c => c.Key, ct);
+            foreach (var f in (await db.EnvironmentFacts.AsNoTracking().Where(f => ids.Contains(f.InstallationId) && f.SourceId == null).ToListAsync(ct))
+                .Where(f => components.ContainsKey(f.ComponentId)).OrderBy(f => f.RecordedAt).ThenBy(f => f.Id))
+            {
+                facts[(byId[f.InstallationId], f.NodeId is { } n ? nodeNames[n] : "", components[f.ComponentId])] = new(f.Value, f.ObservedAt);
+            }
+        }
 
         return new ImportSnapshot(
             customers,
@@ -188,7 +202,11 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
                     o.Nodes.Select(n => nodeNames[n.NodeId]).ToHashSet(StringComparer.Ordinal));
                 return new SnapInstallation(x.i.Id, x.i.ExternalId, x.Customer, x.Product, x.i.Environment, x.i.ProcessOwnerRef, x.i.Status, topology);
             }, StringComparer.Ordinal),
-            nodes.ToDictionary(n => (byId[n.InstallationId], n.ExternalId), n => new SnapNode(n.Id, byId[n.InstallationId], n.ExternalId, n.Type, n.Role, n.Status)));
+            nodes.ToDictionary(n => (byId[n.InstallationId], n.ExternalId), n => new SnapNode(n.Id, byId[n.InstallationId], n.ExternalId, n.Type, n.Role, n.Status)))
+        {
+            Components = components.Values.ToHashSet(StringComparer.Ordinal),
+            Facts = facts,
+        };
     }
 
     internal static IEnumerable<PlannedChange> Changes(ImportPlan plan) =>
@@ -196,7 +214,9 @@ public sealed class InstallationImports(AftoryDbContext db, ITenantScope scope, 
             .Concat(plan.Installations.Where(i => i.Kind != RowKind.Unchanged).Select(i => new PlannedChange("installations", i.Row, i.ExternalId, Kind(i.Kind), i.Changes,
                 i.Topology is null ? null : $"topology confirmed: {i.Topology.NodeExternalIds.Count} nodes")))
             .Concat(plan.Nodes.Where(n => n.Kind != RowKind.Unchanged).Select(n => new PlannedChange("nodes", n.Row, $"{n.InstallationExternalId}/{n.ExternalId}", Kind(n.Kind), n.Changes,
-                n.Transition == NodeTransition.RequestWithdrawal ? "withdrawal requested; stays in scope until decommissioned with evidence" : null)));
+                n.Transition == NodeTransition.RequestWithdrawal ? "withdrawal requested; stays in scope until decommissioned with evidence" : null)))
+            .Concat(plan.Environment.Where(e => e.Kind != RowKind.Unchanged).Select(e => new PlannedChange("environment", e.Row,
+                $"{e.InstallationExternalId}{(e.NodeExternalId is null ? "" : "/" + e.NodeExternalId)}: {e.ComponentKey}", Kind(e.Kind), e.Changes, null)));
 
     private static string Kind(RowKind kind) => kind == RowKind.New ? "new" : "changed";
 
@@ -219,7 +239,8 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
         }
 
         var files = new Dictionary<string, CsvFileResult>();
-        foreach (var (name, sha) in new[] { ("customers", import.CustomersSha256), ("installations", import.InstallationsSha256), ("nodes", import.NodesSha256) })
+        foreach (var (name, sha) in new[] { ("customers", import.CustomersSha256), ("installations", import.InstallationsSha256), ("nodes", import.NodesSha256),
+            ("environment", import.EnvironmentSha256) })
         {
             if (sha is null)
             {
@@ -257,6 +278,11 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
             outbox.Add("installation.scope_changed", import.TenantId, new { installationId, reason = "csv_import" });
         }
 
+        if (writer.Environments.Count > 0)
+        {
+            outbox.Add(Aftory.Infrastructure.Environments.InstallationEnvironments.Changed, import.TenantId, new { installationIds = writer.Environments });
+        }
+
         import.Status = InstallationImportStatus.Committed;
         import.Counts = InstallationImports.Json(plan.Counts);
         import.Changes = InstallationImports.Json(InstallationImports.Changes(plan).Take(InstallationImports.MaxStoredChanges));
@@ -269,6 +295,8 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
     private sealed class Writer(AftoryDbContext db, Guid tenant, Guid? actor, DateTimeOffset now, string reason)
     {
         public HashSet<Guid> Touched { get; } = [];
+
+        public HashSet<Guid> Environments { get; } = [];
 
         public async Task ApplyAsync(ImportPlan plan, CancellationToken ct)
         {
@@ -294,7 +322,8 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
 
             var productIds = plan.Installations.Select(i => i.ProductExternalId).Distinct().ToList();
             var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.ExternalId)).ToDictionaryAsync(p => p.ExternalId, p => p.Id, StringComparer.Ordinal, ct);
-            var installationIds = plan.Installations.Select(i => i.ExternalId).Concat(plan.Nodes.Select(n => n.InstallationExternalId)).Distinct().ToList();
+            var installationIds = plan.Installations.Select(i => i.ExternalId).Concat(plan.Nodes.Select(n => n.InstallationExternalId))
+                .Concat(plan.Environment.Select(e => e.InstallationExternalId)).Distinct().ToList();
             var installations = await db.Installations.Where(i => installationIds.Contains(i.ExternalId)).ToDictionaryAsync(i => i.ExternalId, StringComparer.Ordinal, ct);
             foreach (var a in plan.Installations.Where(i => i.Kind != RowKind.Unchanged))
             {
@@ -409,6 +438,27 @@ public sealed class InstallationImportHandler(AftoryDbContext db, RawDocumentSto
                 Event("installation", installation.Id, installation.Id, "topology_confirmed",
                     new { revision, source = ImportPlanner.Wire(a.Topology.Source), nodes = observation.Nodes.Count });
                 Touched.Add(installation.Id);
+            }
+
+            var facts = plan.Environment.Where(e => e.Kind != RowKind.Unchanged).ToList();
+            var components = facts.Count == 0 ? [] : await db.EnvironmentComponents.AsNoTracking().Where(c => c.RemovedAt == null).ToDictionaryAsync(c => c.Key, c => c.Id, StringComparer.Ordinal, ct);
+            foreach (var a in facts)
+            {
+                var installation = installations[a.InstallationExternalId];
+                db.EnvironmentFacts.Add(new EnvironmentFact
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = tenant,
+                    InstallationId = installation.Id,
+                    NodeId = a.NodeExternalId is { } node ? nodeIndex[(installation.Id, node)].Id : null,
+                    ComponentId = components[a.ComponentKey],
+                    Value = a.Value,
+                    Origin = FactOrigin.Import,
+                    ObservedAt = a.ObservedAt,
+                    RecordedAt = now,
+                    RecordedBy = actor,
+                });
+                Environments.Add(installation.Id);
             }
         }
 

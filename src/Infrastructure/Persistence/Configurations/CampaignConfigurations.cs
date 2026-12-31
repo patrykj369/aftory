@@ -3,6 +3,7 @@
 using Aftory.Domain.Campaigns;
 using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,14 +16,16 @@ internal sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
 {
     public void Configure(EntityTypeBuilder<Campaign> b)
     {
-        b.ToTable("campaigns");
+        b.ToTable("campaigns", t => t.HasCheckConstraint("ck_campaigns_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1"));
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.ProductId).HasColumnName("product_id");
         b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
-        b.Property(x => x.Title).HasColumnName("title").HasMaxLength(200);
+        b.Property(x => x.KnownIssueId).HasColumnName("known_issue_id");
+        b.Ignore(x => x.Subject);
+        b.Property(x => x.Title).HasColumnName("title").HasMaxLength(Campaign.MaxTitleLength);
         b.Property(x => x.OwnerRef).HasColumnName("owner_ref").HasMaxLength(200);
         b.Property(x => x.TargetReleaseId).HasColumnName("target_release_id");
         b.Property(x => x.DueAt).HasColumnName("due_at");
@@ -32,13 +35,17 @@ internal sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
-        // One running campaign per product and vulnerability; closed ones stay as history.
+        // One running campaign per product and vulnerability or known issue; closed ones stay as history.
         b.HasIndex(x => new { x.TenantId, x.ProductId, x.VulnerabilityId }).IsUnique()
             .HasFilter("status IN ('open', 'reopened')").HasDatabaseName("ux_campaigns_running");
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.KnownIssueId }).IsUnique()
+            .HasFilter("status IN ('open', 'reopened') AND known_issue_id IS NOT NULL").HasDatabaseName("ux_campaigns_running_issue");
         b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
             .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
             .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<KnownIssue>().WithMany().HasForeignKey(x => new { x.TenantId, x.KnownIssueId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.TargetReleaseId })
             .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
     }
@@ -60,7 +67,10 @@ internal sealed class CampaignInstallationConfiguration : IEntityTypeConfigurati
         b.Property(x => x.IncludedInRevision).HasColumnName("included_in_revision");
         b.Property(x => x.ExcludedAt).HasColumnName("excluded_at");
         b.Property(x => x.ExclusionReason).HasColumnName("exclusion_reason").HasMaxLength(2000);
+        b.Property(x => x.TargetReleaseId).HasColumnName("target_release_id");
         b.HasIndex(x => new { x.TenantId, x.CampaignId, x.InstallationId }).IsUnique();
+        b.HasOne<Release>().WithMany().HasForeignKey(x => new { x.TenantId, x.TargetReleaseId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Installation>().WithMany().HasForeignKey(x => new { x.TenantId, x.InstallationId })
@@ -225,7 +235,7 @@ internal sealed class ReportEvaluationConfiguration : IEntityTypeConfiguration<R
 {
     public void Configure(EntityTypeBuilder<ReportEvaluation> b)
     {
-        b.ToTable("report_evaluations");
+        b.ToTable("report_evaluations", t => t.HasCheckConstraint("ck_report_evaluations_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1"));
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
@@ -233,6 +243,7 @@ internal sealed class ReportEvaluationConfiguration : IEntityTypeConfiguration<R
         b.Property(x => x.CampaignId).HasColumnName("campaign_id");
         b.Property(x => x.InstallationId).HasColumnName("installation_id");
         b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.KnownIssueId).HasColumnName("known_issue_id");
         b.Property(x => x.State).HasColumnName("state").HasMaxLength(30);
         b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(100);
         b.Property(x => x.ValidUntil).HasColumnName("valid_until");

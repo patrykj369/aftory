@@ -12,7 +12,18 @@ beforeEach(() => window.history.replaceState(null, '', '/campaigns/c1?tab=plan')
 const tenant = (roles: Role[]): Membership => ({ tenantId: 't1', slug: 'acme', name: 'Acme', roles });
 
 const view: CompanyPlanner = {
-  campaigns: [{ id: 'c1', title: 'Log4j in Desk', vulnerabilityIdentifier: 'CVE-1', productId: 'p', productName: 'Desk', dueAt: null, gaps: 1 }],
+  campaigns: [
+    {
+      id: 'c1',
+      title: 'Log4j in Desk',
+      vulnerabilityIdentifier: 'CVE-1',
+      subject: { kind: 'vulnerability', id: 'v1', identifier: 'CVE-1', title: null },
+      productId: 'p',
+      productName: 'Desk',
+      dueAt: null,
+      gaps: 1,
+    },
+  ],
   gaps: [
     {
       id: 'g1',

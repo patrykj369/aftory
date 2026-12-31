@@ -53,6 +53,19 @@ export interface ViewAdvisory {
   installations: ImpactRow[];
 }
 
+export type IssueStanding = 'release_with_fault' | 'may_occur' | 'release_with_fix' | 'release_without_fault' | 'conditions_not_met' | 'not_confirmed';
+
+/** A known issue the customer was told about; apart from notices, which are about vulnerabilities. */
+export interface ViewKnownIssue {
+  number: string;
+  product: string;
+  sentAt: string;
+  followUp: boolean;
+  en: { subject: string; body: string };
+  pl: { subject: string; body: string };
+  installations: { installationExternalId: string; standing: IssueStanding; validUntil: string | null }[];
+}
+
 export interface CustomerView {
   organisation: string;
   customer: string;
@@ -63,6 +76,8 @@ export interface CustomerView {
   releases: ViewRelease[];
   notices: ViewNotice[];
   advisories: ViewAdvisory[];
+  /** Left out by snapshots made before known issues existed. */
+  knownIssues?: ViewKnownIssue[];
 }
 
 export interface CustomerViewPreview {

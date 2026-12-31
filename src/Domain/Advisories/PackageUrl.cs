@@ -88,6 +88,23 @@ public static class PackageUrl
         return new PackageCoordinates(type, ecosystem, NormalizeName(ecosystem, display), display, string.IsNullOrWhiteSpace(version) ? null : version);
     }
 
+    /// <summary>The purl up to its version, qualifiers and subpath: the package whatever its version.</summary>
+    public static string WithoutVersion(string purl)
+    {
+        ArgumentNullException.ThrowIfNull(purl);
+        var cut = purl.IndexOfAny(['?', '#']);
+        var body = cut >= 0 ? purl[..cut] : purl;
+        var at = body.LastIndexOf('@');
+        // A literal '@' right after a slash is an npm scope, not a version.
+        return at > 0 && body[at - 1] != '/' ? body[..at] : body;
+    }
+
+    /// <summary>Whether two purls name the same package, whatever their versions; without a known ecosystem the texts must agree.</summary>
+    public static bool SamePackage(string? a, string? b) =>
+        Parse(a) is { } x && Parse(b) is { } y
+            ? x.Ecosystem == y.Ecosystem && x.Name == y.Name
+            : TypeOf(a) is not null && TypeOf(b) is not null && string.Equals(WithoutVersion(a!), WithoutVersion(b!), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A package name as its ecosystem compares names: NuGet and most registries ignore case, PyPI also treats - _ . alike (PEP 503).</summary>
     public static string NormalizeName(string ecosystem, string name)
     {

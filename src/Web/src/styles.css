@@ -878,6 +878,7 @@ a.button-secondary {
 }
 .metric--review .metric__value,
 .metric--review .metric__value a,
+.count-filter--fault:not(.is-zero) .count-filter__n,
 .count-filter--undecided:not(.is-zero) .count-filter__n {
   color: var(--review-text);
 }
@@ -1169,6 +1170,7 @@ button:disabled {
   border-top-right-radius: var(--radius-s);
 }
 .table tbody th {
+  vertical-align: middle;
   font-size: var(--text-md);
   color: var(--text);
   padding: 10px 12px;
@@ -1182,6 +1184,10 @@ button:disabled {
 .table tbody tr:hover td {
   background: var(--row-hover);
 }
+.table tbody th .observation__sub {
+  font-weight: 400;
+}
+.table tbody tr:last-child th,
 .table tr:last-child td {
   border-bottom: 0;
 }
@@ -1225,6 +1231,7 @@ td > .tag:first-child {
 }
 .tag--verified,
 .tag--affected,
+.tag--fault,
 .tag--review,
 .tag--unknown,
 .tag--info {
@@ -1232,6 +1239,7 @@ td > .tag:first-child {
 }
 .tag--verified::before,
 .tag--affected::before,
+.tag--fault::before,
 .tag--review::before,
 .tag--unknown::before,
 .tag--info::before,
@@ -1248,7 +1256,8 @@ td > .tag:first-child {
 .status-ok {
   --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.4l2.8 2.8L16.2 9.8'/%3E%3C/svg%3E");
 }
-.tag--affected {
+.tag--affected,
+.tag--fault {
   --tag-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.6 2.6 19.8h18.8z'/%3E%3Cpath d='M12 9.8v4.4M12 17.1v.1'/%3E%3C/svg%3E");
 }
 .tag--review,
@@ -1273,6 +1282,13 @@ td > .tag:first-child {
   border-color: var(--critical);
   background: var(--critical);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 24%, transparent);
+  font-weight: 600;
+}
+/* A fault of the product (docs/114): it needs work, but red stays for vulnerable and overdue. */
+.tag--fault {
+  color: var(--review-text);
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 18%, transparent);
   font-weight: 600;
 }
 .tag--review {
@@ -1562,6 +1578,9 @@ td > .tag:first-child {
     grid-column: 1 / -1;
   }
   /* A cell that only says there is nothing to say. */
+  .table.table--stack tbody th {
+    padding: 0;
+  }
   .table--stack td.cell-none {
     display: none;
   }
@@ -1588,6 +1607,16 @@ td > .tag:first-child {
 }
 .form-inline__full {
   flex-basis: 100%;
+}
+/* What a person has picked so far in a form that takes several records. */
+.chosen-list {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .field input[type='search'] {
   font: inherit;
@@ -1960,6 +1989,11 @@ button.tile[aria-pressed='true'] {
 .sev--low {
   border-color: var(--border);
   color: var(--muted);
+}
+.sev--fault {
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 18%, transparent);
+  color: var(--review-text);
 }
 .sev--unknown {
   border: 1px dashed var(--muted);
@@ -5072,6 +5106,21 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
 .roles--group {
   flex-basis: 100%;
 }
+/* A group with fields of several kinds: one line under another, the name of the group readable as a heading. */
+.roles--block {
+  display: grid;
+  gap: 12px;
+}
+.roles--block > legend {
+  font-weight: 600;
+  color: var(--text);
+}
+.form > h3 {
+  margin-bottom: 0;
+}
+.form > h3 + .hint {
+  margin-top: -10px;
+}
 .list-tools__more {
   display: none;
 }
@@ -5250,4 +5299,118 @@ th:is([aria-sort='ascending'], [aria-sort='descending']) .sort-th {
 .pick > input {
   padding-right: 28px;
   text-overflow: ellipsis;
+}
+
+/* Known issues (docs/114). Four counts in one cell of a list. */
+.issue-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.issue-counts .count-filter__n {
+  font-size: 15px;
+  line-height: 20px;
+}
+.fault-text {
+  margin: 0;
+  max-width: 75ch;
+  white-space: pre-line;
+}
+.facts--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Upgrade paths (docs/115): what a step needs, shortcuts written pair by pair, and the way as a chain of versions. */
+.upgrade-needs,
+.upgrade-obstacles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.upgrade-pairs {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.upgrade-path {
+  display: grid;
+  gap: 6px;
+}
+.upgrade-path > p,
+.upgrade-indicative > p {
+  margin: 0;
+}
+.upgrade-indicative {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.upgrade-note {
+  max-width: 75ch;
+  white-space: pre-line;
+}
+.upgrade-chain {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.count-filter--still {
+  cursor: default;
+}
+.count-filter--still:hover {
+  background: transparent;
+}
+.panel .catalog__item h3 {
+  margin: 0;
+}
+
+/* Patch strategies (docs/116): what comes out of a comparison, strategies in columns. */
+.strategy-verdict {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--elevated);
+}
+.strategy-verdict p,
+.strategy-verdict ul {
+  margin: 6px 0 0;
+}
+.strategy-verdict--not_enough_data {
+  border-left-color: var(--border);
+}
+.strategy-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.table.strategy-table tbody th,
+.strategy-table td,
+.strategy-table thead th {
+  vertical-align: top;
+  min-width: 150px;
+}
+.strategy-table thead .tag {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+}
+.strategy-hours__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.strategy-hours__pair input {
+  min-width: 0;
 }

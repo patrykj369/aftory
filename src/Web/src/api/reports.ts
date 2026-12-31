@@ -2,6 +2,7 @@
 // Campaign reports and the overview (PSCP-035, FR-065).
 import type { Locale } from '../i18n/core';
 import { api } from './client';
+import type { KnownIssueReview, SubjectRef } from './knownIssues';
 import type { InstallationState } from './installedBase';
 
 export type ReportFormat = 'json' | 'csv' | 'html';
@@ -25,7 +26,8 @@ export interface OverviewCampaign {
   title: string;
   status: string;
   productName: string;
-  vulnerabilityId: string;
+  subject: SubjectRef;
+  vulnerabilityId: string | null;
   installations: number;
   totals: Record<string, number>;
   blocking: number;
@@ -41,9 +43,14 @@ export interface Overview {
   truncated: boolean;
   closedCampaigns: number;
   totals: Record<string, number>;
+  /** Customers said that a known issue still occurs on a release assessed as fixed (docs/114 §9). */
+  issueReviews: KnownIssueReview[];
+  /** Known issues where something waits for approval: the issue, a change of its description or decisions about releases. */
+  issuesWaiting: { issueId: string; issueNumber: string; title: string; productName: string; what: 'issue' | 'changes' | 'releases' }[];
   expiring: {
     campaignId: string;
-    vulnerabilityId: string;
+    subject: SubjectRef;
+    vulnerabilityId: string | null;
     installationId: string;
     installationExternalId: string;
     customerName: string;

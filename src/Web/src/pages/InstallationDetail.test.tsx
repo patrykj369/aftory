@@ -393,7 +393,9 @@ describe('InstallationDetail', () => {
     const tabs = within(await screen.findByRole('navigation', { name: 'inst-north-prod' }));
     expect(tabs.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
       '/installations/i1',
+      '/installations/i1?tab=issues',
       '/installations/i1?tab=updates',
+      '/installations/i1?tab=environment',
       '/installations/i1?tab=history',
     ]);
     fireEvent.click(tabs.getByRole('link', { name: 'History' }));

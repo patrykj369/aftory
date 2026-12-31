@@ -87,6 +87,6 @@ public static class ImpactView
         return value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : value;
     }
 
-    private static string Time(DateTimeOffset? t) =>
+    public static string Time(DateTimeOffset? t) =>
         t?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture) ?? "";
 }

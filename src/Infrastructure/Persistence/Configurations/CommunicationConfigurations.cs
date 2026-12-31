@@ -5,6 +5,7 @@ using Aftory.Domain.Campaigns;
 using Aftory.Domain.Communications;
 using Aftory.Domain.Findings;
 using Aftory.Domain.InstalledBase;
+using Aftory.Domain.KnownIssues;
 using Aftory.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -52,13 +53,15 @@ internal sealed class CustomerCommunicationConfiguration : IEntityTypeConfigurat
 {
     public void Configure(EntityTypeBuilder<CustomerCommunication> b)
     {
-        b.ToTable("customer_communications");
+        b.ToTable("customer_communications", t => t.HasCheckConstraint("ck_customer_communications_subject", "num_nonnulls(vulnerability_id, known_issue_id) = 1"));
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.ProductId).HasColumnName("product_id");
         b.Property(x => x.VulnerabilityId).HasColumnName("vulnerability_id");
+        b.Property(x => x.KnownIssueId).HasColumnName("known_issue_id");
+        b.Ignore(x => x.Subject);
         b.Property(x => x.AdvisoryId).HasColumnName("advisory_id");
         b.Property(x => x.CampaignId).HasColumnName("campaign_id");
         b.Property(x => x.State).HasColumnName("state").HasMaxLength(20).HasConversion(SnakeEnum.Converter<CommunicationState>());
@@ -76,13 +79,16 @@ internal sealed class CustomerCommunicationConfiguration : IEntityTypeConfigurat
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-        // One logical notice per product and vulnerability; later messages are its revisions (docs/64 §4).
+        // One logical notice per product and vulnerability or known issue; later messages are its revisions (docs/64 §4).
         b.HasIndex(x => new { x.TenantId, x.ProductId, x.VulnerabilityId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.KnownIssueId }).IsUnique().HasFilter("known_issue_id IS NOT NULL").HasDatabaseName("ux_customer_communications_issue");
         b.HasIndex(x => new { x.TenantId, x.State });
         b.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId })
             .HasPrincipalKey(p => new { p.TenantId, p.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Vulnerability>().WithMany().HasForeignKey(x => new { x.TenantId, x.VulnerabilityId })
             .HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<KnownIssue>().WithMany().HasForeignKey(x => new { x.TenantId, x.KnownIssueId })
+            .HasPrincipalKey(i => new { i.TenantId, i.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Campaign>().WithMany().HasForeignKey(x => new { x.TenantId, x.CampaignId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
     }

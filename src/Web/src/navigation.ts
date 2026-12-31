@@ -50,14 +50,15 @@ export const menuGroups: MenuGroup[] = [
       {
         key: 'nav.vulnerabilities',
         href: '/vulnerabilities',
-        prefixes: ['/evidence/'],
+        prefixes: ['/evidence/', '/known-issues/'],
         icon: 'vulnerabilities',
         tabs: [
           { key: 'nav.tab.vulnerabilities', href: '/vulnerabilities' },
+          { key: 'nav.knownIssues', href: '/known-issues' },
           { key: 'nav.monitoring', href: '/vulnerability-monitoring' },
         ],
       },
-      { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/'], icon: 'campaigns', waiting: 'campaigns' },
+      { key: 'nav.campaigns', href: '/campaigns', prefixes: ['/campaigns/', '/patch-strategies'], icon: 'campaigns', waiting: 'campaigns' },
       { key: 'nav.planner', href: '/planner', icon: 'planner' },
       { key: 'nav.drill', href: '/drill', icon: 'drill' },
     ],
@@ -66,7 +67,7 @@ export const menuGroups: MenuGroup[] = [
     key: 'nav.group.base',
     entries: [
       { key: 'nav.products', href: '/products', prefixes: ['/products/', '/releases/'], icon: 'products' },
-      { key: 'nav.customerList', href: '/customers', prefixes: ['/customers/'], icon: 'customers' },
+      { key: 'nav.customerList', href: '/customers', prefixes: ['/customers/', '/upgrade-plans/'], icon: 'customers' },
       {
         key: 'nav.installations',
         href: '/installations',
@@ -75,6 +76,7 @@ export const menuGroups: MenuGroup[] = [
         tabs: [
           { key: 'nav.tab.installations', href: '/installations' },
           { key: 'nav.versions', href: '/installations/versions' },
+          { key: 'nav.upgrades', href: '/installations/upgrades' },
           { key: 'nav.offlineReports', href: '/offline-reports', visible: writers },
         ],
       },
@@ -115,6 +117,7 @@ export const settings: { key: MessageKey; entries: SettingsEntry[] }[] = [
     key: 'settings.group.rules',
     entries: [
       { key: 'nav.actionCatalog', hint: 'settings.hint.actionCatalog', href: '/settings/actions' },
+      { key: 'nav.environment', hint: 'settings.hint.environment', href: '/settings/environment' },
       { key: 'nav.evidencePolicy', hint: 'settings.hint.evidencePolicy', href: '/settings/evidence-policy', visible: admins },
     ],
   },

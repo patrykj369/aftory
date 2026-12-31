@@ -161,6 +161,27 @@ public sealed class AftoryDbContext(DbContextOptions<AftoryDbContext> options, I
     public DbSet<Domain.Communications.CommunicationEvent> CommunicationEvents => Set<Domain.Communications.CommunicationEvent>();
     public DbSet<Domain.Communications.CommunicationDelivery> CommunicationDeliveries => Set<Domain.Communications.CommunicationDelivery>();
     public DbSet<Domain.Communications.CommunicationSettings> CommunicationSettings => Set<Domain.Communications.CommunicationSettings>();
+    public DbSet<Domain.KnownIssues.KnownIssue> KnownIssues => Set<Domain.KnownIssues.KnownIssue>();
+    public DbSet<Domain.KnownIssues.KnownIssueRevision> KnownIssueRevisions => Set<Domain.KnownIssues.KnownIssueRevision>();
+    public DbSet<Domain.KnownIssues.KnownIssueAssessment> KnownIssueAssessments => Set<Domain.KnownIssues.KnownIssueAssessment>();
+    public DbSet<Domain.KnownIssues.KnownIssueStatement> KnownIssueStatements => Set<Domain.KnownIssues.KnownIssueStatement>();
+
+    public DbSet<Domain.Environments.EnvironmentComponent> EnvironmentComponents => Set<Domain.Environments.EnvironmentComponent>();
+
+    public DbSet<Domain.Environments.EnvironmentSettings> EnvironmentSettings => Set<Domain.Environments.EnvironmentSettings>();
+
+    public DbSet<Domain.Environments.EnvironmentFact> EnvironmentFacts => Set<Domain.Environments.EnvironmentFact>();
+
+    public DbSet<Domain.Upgrades.UpgradePolicy> UpgradePolicies => Set<Domain.Upgrades.UpgradePolicy>();
+
+    public DbSet<Domain.Upgrades.InstallationLink> InstallationLinks => Set<Domain.Upgrades.InstallationLink>();
+
+    public DbSet<Domain.Upgrades.UpgradePlan> UpgradePlans => Set<Domain.Upgrades.UpgradePlan>();
+
+    public DbSet<Domain.Strategies.PatchComparison> PatchComparisons => Set<Domain.Strategies.PatchComparison>();
+
+    public DbSet<Domain.Strategies.PatchDecision> PatchDecisions => Set<Domain.Strategies.PatchDecision>();
+    public DbSet<Domain.KnownIssues.KnownIssueReference> KnownIssueReferences => Set<Domain.KnownIssues.KnownIssueReference>();
     public DbSet<Domain.Ai.AiSettings> AiSettings => Set<Domain.Ai.AiSettings>();
     public DbSet<Domain.Ai.AiTask> AiTasks => Set<Domain.Ai.AiTask>();
     public DbSet<Domain.Ai.AiProfile> AiProfiles => Set<Domain.Ai.AiProfile>();

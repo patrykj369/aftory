@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Search;
 
-/// <summary>What a found record is; the order here is the order of the answer.</summary>
+/// <summary>What a found record is.</summary>
 public enum RecordKind
 {
     Vulnerability = 1,
@@ -14,6 +14,9 @@ public enum RecordKind
     Product = 4,
     Release = 5,
     Campaign = 6,
+
+    /// <summary>A known issue of an own product (docs/114); listed right after vulnerabilities, never among them.</summary>
+    KnownIssue = 7,
 }
 
 /// <param name="Id">The record; for a vulnerability its identifier, which is also its address.</param>
@@ -25,8 +28,8 @@ public sealed record FoundRecord(string Id, string Title, IReadOnlyList<string> 
 public sealed record FoundRecords(RecordKind Kind, int Total, IReadOnlyList<FoundRecord> Items);
 
 /// <summary>
-/// One search over the records people look for by name (PSCP-139): vulnerabilities, installations, customers, products,
-/// releases and campaigns of the organisation. It finds records and says nothing about their security state; an archived or
+/// One search over the records people look for by name (PSCP-139): vulnerabilities, known issues, installations, customers,
+/// products, releases and campaigns of the organisation. It finds records and says nothing about their security state; an archived or
 /// decommissioned one is found too, because its history is kept. An installation is also found by the name of its server and
 /// a vulnerability by the component it was found in.
 /// </summary>
@@ -66,6 +69,16 @@ public sealed class RecordSearch(AftoryDbContext db)
                 Title = v.Identifier,
                 First = db.Findings.Where(f => f.VulnerabilityId == v.Id).OrderBy(f => f.ComponentName).Select(f => f.ComponentName).FirstOrDefault(),
             }));
+        await Add(RecordKind.KnownIssue, from i in db.KnownIssues.AsNoTracking()
+                                         join c in db.KnownIssueRevisions.AsNoTracking() on new { i.Id, Number = i.ApprovedRevision ?? i.Revision } equals new { Id = c.IssueId, c.Number }
+                                         where EF.Functions.ILike(i.ExternalId, pattern, SqlPattern.Escape) || EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape)
+                                         select new Row
+                                         {
+                                             Id = i.Id.ToString(),
+                                             Title = c.Title,
+                                             First = i.ExternalId,
+                                             Second = db.Products.Where(p => p.Id == i.ProductId).Select(p => p.Name).FirstOrDefault(),
+                                         });
         await Add(RecordKind.Installation, db.Installations.AsNoTracking()
             .Where(i => EF.Functions.ILike(i.ExternalId, pattern, SqlPattern.Escape) || db.Nodes.Any(n => n.InstallationId == i.Id && EF.Functions.ILike(n.ExternalId, pattern, SqlPattern.Escape))
                 || db.Customers.Any(c => c.Id == i.CustomerId && EF.Functions.ILike(SqlPattern.Plain(c.Name), plain, SqlPattern.Escape)))
@@ -92,12 +105,14 @@ public sealed class RecordSearch(AftoryDbContext db)
                 Second = r.VersionLabel,
             }));
         await Add(RecordKind.Campaign, db.Campaigns.AsNoTracking()
-            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape)))
+            .Where(c => EF.Functions.ILike(SqlPattern.Plain(c.Title), plain, SqlPattern.Escape) || db.Vulnerabilities.Any(v => v.Id == c.VulnerabilityId && EF.Functions.ILike(v.Identifier, pattern, SqlPattern.Escape))
+                || db.KnownIssues.Any(i => i.Id == c.KnownIssueId && EF.Functions.ILike(i.ExternalId, pattern, SqlPattern.Escape)))
             .Select(c => new Row
             {
                 Id = c.Id.ToString(),
                 Title = c.Title,
-                First = db.Vulnerabilities.Where(v => v.Id == c.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault(),
+                First = db.Vulnerabilities.Where(v => v.Id == c.VulnerabilityId).Select(v => v.Identifier).FirstOrDefault()
+                    ?? db.KnownIssues.Where(i => i.Id == c.KnownIssueId).Select(i => i.ExternalId).FirstOrDefault(),
                 Second = db.Products.Where(p => p.Id == c.ProductId).Select(p => p.Name).FirstOrDefault(),
             }));
         return found;

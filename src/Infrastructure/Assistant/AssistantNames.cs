@@ -33,6 +33,7 @@ public sealed partial class AssistantNames(AssistantMode mode, string nameKey)
         ["node"] = "server",
         ["product"] = "product",
         ["campaign"] = "campaign",
+        ["known_issue"] = "issue",
     };
 
     private static readonly HashSet<string> Releases = new(StringComparer.Ordinal) { "release", "fixedRelease", "recommendedRelease", "targetRelease", "version" };

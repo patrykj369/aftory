@@ -6,6 +6,7 @@ import { getFleet, type Standing } from '../api/fleet';
 import type { Membership } from '../api/identity';
 import * as baseApi from '../api/installedBase';
 import type { Customer, HistoryEvent, Installation } from '../api/installedBase';
+import { CustomerUpgradePlans } from '../components/CustomerUpgradePlans';
 import { CustomerAccessPanel } from '../components/CustomerAccessPanel';
 import { EvidencePackPanel } from '../components/EvidencePackPanel';
 import { HistoryList, ReasonForm } from '../components/InstalledBase';
@@ -23,7 +24,7 @@ type Api = Pick<typeof baseApi, 'getCustomer' | 'listInstallations' | 'customerH
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
 /** One customer: its installations (decommissioned ones included), new installations, settings and history. */
-const tabs = ['installations', 'contact', 'settings'] as const;
+const tabs = ['installations', 'plans', 'contact', 'settings'] as const;
 type Tab = (typeof tabs)[number];
 
 export function CustomerDetail({
@@ -160,6 +161,15 @@ export function CustomerDetail({
             </div>
           )}
         </section>
+      )}
+
+      {tab === 'plans' && (
+        <CustomerUpgradePlans
+          tenant={tenant}
+          customerId={c.id}
+          installations={installations ?? []}
+          editable={editable && !archived && installations !== null}
+        />
       )}
 
       {tab === 'contact' && (

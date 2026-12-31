@@ -607,7 +607,11 @@ export function SecurityAlertDetail({
         {(detail) => <Explanation result={detail.result ?? {}} />}
       </AiAssist>
 
-      <CustomerNoticeLink tenant={tenant} productId={a.productId} vulnerabilityId={a.vulnerabilityId} />
+      <CustomerNoticeLink
+        tenant={tenant}
+        productId={a.productId}
+        subject={{ kind: 'vulnerability', id: a.vulnerabilityId, identifier: a.vulnerabilityId, title: null }}
+      />
 
       <section className="panel" aria-labelledby="alert-deliveries">
         <h2 id="alert-deliveries">{t('alerts.deliveries')}</h2>

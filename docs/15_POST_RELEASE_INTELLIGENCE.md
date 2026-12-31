@@ -113,7 +113,7 @@ PSCP-045–049: SDK i Fleet Intelligence. PSCP-056–058: dystrybucja self-hoste
 
 ## Rozszerzenie po MVP 2026-12-30: znane problemy, ścieżki aktualizacji, strategia poprawek
 
-**Planowane, niezaimplementowane.** Etap M6, priorytet P1. Nie blokuje pierwszego publicznego wydania (PSCP-112). Nie wprowadzać do marketingu przed implementacją i weryfikacją.
+Zbudowane 2026-12-31 (PSCP-176–192, PR #164), czekają na przyjęcie przez właściciela. Etap M6, priorytet P1. Nie blokują pierwszego publicznego wydania (PSCP-112).
 
 | Kolejność | Obszar | Zadania | Pierwszy moment, gdy daje wartość |
 |---|---|---|---|
@@ -127,4 +127,4 @@ PSCP-182 (dane o środowisku) należy do drugiego obszaru, ale wyprzedza PSCP-18
 
 **Przyjęte uproszczenia.** Bez drugiego silnika wpływu, modułu kampanii i systemu zadań. Bez nowego rodzaju alertu. Bez adaptera Azure DevOps na start. Bez solvera w strategii. Bez nowej telemetrii. Gałąź to kanał, a obowiązkowy przystanek to zestaw zakazanych przejść.
 
-**Punkty zatrzymania.** Po PSCP-179 i po PSCP-186 właściciel decyduje, czy iść dalej, na podstawie odzewu z PSCP-112. PSCP-188 można pominąć, jeśli nikt nie ma produktów zależnych.
+**Punkty zatrzymania.** Plan zakładał decyzję właściciela po PSCP-179 i po PSCP-186. 2026-12-30 właściciel polecił wykonać wszystkie zadania bez zatrzymywania się.

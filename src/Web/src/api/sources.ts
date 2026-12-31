@@ -7,8 +7,8 @@ export type SourceType = 'collector' | 'pipeline' | 'monitoring' | 'other';
 export const sourceTypes: SourceType[] = ['collector', 'pipeline', 'monitoring', 'other'];
 export type SourceStatus = 'pending' | 'active' | 'suspended' | 'revoked';
 /** Source kinds. 'installed-base' is not evidence: it lets a CRM, ITSM or CMDB send the installed-base CSV files (PSCP-064). */
-export type EvidenceKind = 'runtime' | 'offline-runtime' | 'pipeline' | 'download' | 'manual' | 'change' | 'installed-base';
-export const evidenceKinds: EvidenceKind[] = ['runtime', 'offline-runtime', 'pipeline', 'download', 'manual', 'change', 'installed-base'];
+export type EvidenceKind = 'runtime' | 'offline-runtime' | 'pipeline' | 'download' | 'manual' | 'change' | 'installed-base' | 'environment';
+export const evidenceKinds: EvidenceKind[] = ['runtime', 'offline-runtime', 'pipeline', 'download', 'manual', 'change', 'installed-base', 'environment'];
 
 export interface Source {
   id: string;

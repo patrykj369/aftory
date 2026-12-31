@@ -16,9 +16,13 @@ import { stateTag } from '../components/Exposure';
 import { LibraryUseLine } from '../components/LibraryUse';
 import type { AiAssistClient } from '../components/AiAssist';
 import { RemediationAdvicePanel, type AdviceClient } from '../components/RemediationAdvicePanel';
+import type { SubjectRef } from '../api/knownIssues';
+import { subjectWords } from '../components/subjectWords';
 import { CustomerNoticeLink } from '../components/CustomerNoticeLink';
+import { SubjectLink } from '../components/SubjectField';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
+import { PatchStrategies, type PatchStrategiesClient } from '../components/strategies/PatchStrategies';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { Link, useSearchParam } from '../router';
@@ -30,7 +34,10 @@ import * as jiraApi from '../api/jira';
 import { TaskJira, useCampaignJira, type JiraClient } from './Jira';
 import { canEditRegistry } from './Products';
 
-export type CampaignClient = Pick<typeof campaignsApi, 'getCampaign' | 'updateCampaign' | 'changeScope' | 'createTask' | 'updateTask'> &
+export type CampaignClient = Pick<
+  typeof campaignsApi,
+  'getCampaign' | 'updateCampaign' | 'changeScope' | 'setInstallationTargets' | 'createTask' | 'updateTask'
+> &
   ClosureClient &
   ReportsClient;
 
@@ -41,7 +48,7 @@ const defaultClient: CampaignClient = {
 
 type Load = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: Detail };
 
-const tabs = ['installations', 'plan', 'tasks', 'communication', 'exceptions', 'reports'] as const;
+const tabs = ['installations', 'strategies', 'plan', 'tasks', 'communication', 'exceptions', 'reports'] as const;
 type Tab = (typeof tabs)[number];
 
 /** What the list shows: the five undecided states stand together, because each of them asks somebody to check. */
@@ -61,6 +68,7 @@ export function CampaignDetail({
   planner,
   reporting,
   aiClient,
+  strategies,
 }: {
   tenant: Membership;
   campaignId: string;
@@ -69,6 +77,7 @@ export function CampaignDetail({
   planner?: PlannerClient;
   reporting?: AdviceClient;
   aiClient?: AiAssistClient;
+  strategies?: PatchStrategiesClient;
 }) {
   const { t, formatDateTime, formatDate } = useI18n();
   const asked = useSearchParam('tab');
@@ -142,10 +151,19 @@ export function CampaignDetail({
   const openTasks = detail.tasks.filter((x) => !finalTaskStatuses.includes(x.status)).length;
   const inForce = detail.exceptions.filter((x) => x.inForce);
   const exceptionEnds = new Map(inForce.map((x) => [x.installationId, x.expiresAt]));
+  const words = subjectWords(c.subject.kind, t);
+  const ownTargets = new Map(detail.installations.flatMap((r) => (r.targetRelease ? [[r.exposure.installationId, r.targetRelease] as const] : [])));
+  /** The target of the installation comes before the one of the campaign (docs/116 §8). */
+  const targetOf = (r: ExposureRow) => ownTargets.get(r.installationId) ?? detail.targetRelease;
+  const suggestedTitle = (installationId: string | null) => {
+    const target = (installationId && ownTargets.get(installationId)) || detail.targetRelease;
+    return target ? t('campaign.next.install').replace('{release}', target.externalId) : '';
+  };
   const nextOf = (r: ExposureRow) => {
     const until = exceptionEnds.get(r.installationId);
     if (until && groupOf(r.state) !== 'resolved') return t('campaign.next.exception').replace('{date}', formatDate(new Date(until)));
-    if (r.reason === 'node_affected' && detail.targetRelease) return t('campaign.next.install').replace('{release}', detail.targetRelease.externalId);
+    const target = targetOf(r);
+    if (r.reason === 'node_affected' && target) return t('campaign.next.install').replace('{release}', target.externalId);
     return t(`campaign.next.${r.reason}` as MessageKey);
   };
   /** The control that starts what comes next; the words beside it say why. */
@@ -157,7 +175,7 @@ export function CampaignDetail({
       </Link>
     );
     if (r.reason === 'node_affected') {
-      if (!detail.targetRelease)
+      if (!targetOf(r))
         return (
           <button
             type="button"
@@ -213,10 +231,7 @@ export function CampaignDetail({
             </span>
           </p>
           <p className="hint">
-            <Link href={`/vulnerabilities?vulnerabilityId=${encodeURIComponent(c.vulnerabilityId)}`} className="mono">
-              {c.vulnerabilityId}
-            </Link>{' '}
-            · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
+            <SubjectLink subject={c.subject} /> · <Link href={`/products/${c.productId}`}>{c.productName}</Link>
           </p>
         </div>
         <ClosureAction tenant={tenant} detail={detail} open={panel === 'closure'} onOpen={() => toggle('closure')} />
@@ -237,6 +252,7 @@ export function CampaignDetail({
         <section className="panel" aria-labelledby="campaign-target">
           <h2 id="campaign-target">{t('campaign.target')}</h2>
           <TargetRelease
+            subject={c.subject.kind}
             candidates={detail.targetCandidates}
             current={detail.targetRelease}
             busy={busy}
@@ -246,6 +262,12 @@ export function CampaignDetail({
                 return ok;
               })
             }
+          />
+          <OwnTargets
+            rows={detail.installations}
+            candidates={detail.targetCandidates}
+            busy={busy}
+            onSave={(ids, releaseId) => run(client.setInstallationTargets(tenant.tenantId, c.id, ids, releaseId))}
           />
         </section>
       )}
@@ -267,6 +289,7 @@ export function CampaignDetail({
               <h2 id="campaign-new">{t('campaign.new.title')}</h2>
               <p>{t('campaign.new.lead').replace('{count}', String(detail.newInstallations.length))}</p>
               <ScopeTable
+                subject={c.subject.kind}
                 rows={detail.newInstallations}
                 canEdit={canEdit}
                 busy={busy}
@@ -283,12 +306,12 @@ export function CampaignDetail({
                 <button
                   key={g}
                   type="button"
-                  className={`count-filter count-filter--${g}${(g === 'all' ? detail.installations.length : count(g)) === 0 ? ' is-zero' : ''}`}
+                  className={`count-filter count-filter--${g === 'affected' && detail.campaign.subject.kind === 'known_issue' ? 'fault' : g}${(g === 'all' ? detail.installations.length : count(g)) === 0 ? ' is-zero' : ''}`}
                   aria-pressed={group === g}
                   onClick={() => setGroup(g)}
                 >
                   <span className="count-filter__n">{g === 'all' ? detail.installations.length : count(g)}</span>
-                  {t(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
+                  {words(g === 'resolved' && (detail.totals.not_affected ?? 0) > 0 ? 'campaign.group.resolvedOrNot' : (`campaign.group.${g}` as MessageKey))}
                 </button>
               ))}
             </div>
@@ -296,6 +319,7 @@ export function CampaignDetail({
               <p className="hint">{t('campaign.noScope')}</p>
             ) : (
               <ScopeTable
+                subject={c.subject.kind}
                 listKey={group}
                 rows={groupOrder
                   .filter((g) => group === 'all' || group === g)
@@ -321,7 +345,9 @@ export function CampaignDetail({
                         <Link href={`/installations/${x.installationId}`} className="mono">
                           {x.installationExternalId}
                         </Link>
-                        <span className="observation__sub">{x.reason}</span>
+                        <span className="observation__sub">
+                          {x.reason && excludedReasons.has(x.reason) ? t(`campaign.excluded.${x.reason}` as MessageKey) : x.reason}
+                        </span>
                         <span className="hint observation__sub">{t('campaign.excludedOn').replace('{time}', formatDateTime(new Date(x.excludedAt)))}</span>
                       </span>
                       {canEdit && (
@@ -343,6 +369,28 @@ export function CampaignDetail({
             />
           </section>
         </>
+      )}
+
+      {tab === 'strategies' && (
+        <PatchStrategies
+          tenant={tenant}
+          productId={c.productId}
+          subject={c.subject}
+          campaign={{
+            id: c.id,
+            dueAt: c.dueAt,
+            running: c.status === 'open' || c.status === 'reopened',
+            installations: detail.installations.map(({ exposure: r }) => ({
+              id: r.installationId,
+              externalId: r.installationExternalId,
+              customerName: r.customer.name,
+              done: groupOf(r.state) === 'resolved',
+            })),
+          }}
+          onDecided={() => setVersion((v) => v + 1)}
+          onTasks={() => setVersion((v) => v + 1)}
+          client={strategies}
+        />
       )}
 
       {tab === 'plan' && <CampaignPlan tenant={tenant} campaignId={c.id} client={planner} onApproved={() => setVersion((v) => v + 1)} />}
@@ -383,7 +431,7 @@ export function CampaignDetail({
                 key={askedInstallation ?? 'any'}
                 installations={detail.installations.map((r) => r.exposure)}
                 forInstallation={askedInstallation}
-                suggestedTitle={detail.targetRelease ? t('campaign.next.install').replace('{release}', detail.targetRelease.externalId) : ''}
+                suggestedTitle={suggestedTitle(askedInstallation)}
                 busy={busy}
                 onAdd={(input) => run(client.createTask(tenant.tenantId, c.id, input))}
               />
@@ -396,7 +444,7 @@ export function CampaignDetail({
 
       {tab === 'communication' && (
         <>
-          <CustomerNoticeLink tenant={tenant} productId={c.productId} vulnerabilityId={c.vulnerabilityId} />
+          <CustomerNoticeLink tenant={tenant} productId={c.productId} subject={c.subject} />
           <CommunicationsPanel tenant={tenant} client={client} detail={detail} canEdit={canEdit} />
         </>
       )}
@@ -413,18 +461,129 @@ export function CampaignDetail({
   );
 }
 
+/** Installations that go to another release than the campaign, as after a decision about strategies. */
+function OwnTargets({
+  rows,
+  candidates,
+  busy,
+  onSave,
+}: {
+  rows: Detail['installations'];
+  candidates: Detail['targetCandidates'];
+  busy: boolean;
+  onSave: (installationIds: string[], releaseId: string) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [release, setRelease] = useState('');
+  const own = rows.filter((r) => r.targetRelease);
+  const { shown, more } = useShown(own, '');
+  const left = rows.filter((r) => !chosen.includes(r.exposure.installationId));
+  const names = new Map(rows.map((r) => [r.exposure.installationId, r.exposure.installationExternalId]));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (chosen.length === 0 || !release) return;
+    void onSave(chosen, release).then((ok) => {
+      if (ok) setChosen([]);
+    });
+  };
+  if (own.length === 0 && candidates.length === 0) return null;
+  return (
+    <div className="subsection">
+      <h3>{t('campaign.ownTargets')}</h3>
+      <p className="hint">{t('campaign.ownTargetsLead')}</p>
+      {own.length > 0 && (
+        <ul className="campaign-excluded">
+          {shown.map((r) => (
+            <li key={r.exposure.installationId}>
+              <span>
+                <Link href={`/installations/${r.exposure.installationId}`} className="mono">
+                  {r.exposure.installationExternalId}
+                </Link>
+                <span className="observation__sub">{t('campaign.ownTarget').replace('{release}', r.targetRelease?.externalId ?? '')}</span>
+              </span>
+              <button
+                type="button"
+                className="button-quiet"
+                aria-label={`${t('campaign.sameTarget')}: ${r.exposure.installationExternalId}`}
+                disabled={busy}
+                onClick={() => void onSave([r.exposure.installationId], '')}
+              >
+                {t('campaign.sameTarget')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {more}
+      {candidates.length > 0 && (
+        <form className="form-inline" onSubmit={submit}>
+          <label className="field">
+            <span>{t('campaign.addInstallation')}</span>
+            <PickOne
+              value=""
+              all={t('issues.chooseInstallation')}
+              options={left.map(({ exposure: r }) => ({ value: r.installationId, label: r.installationExternalId, hint: r.customer.name }))}
+              onChange={(id) => id && setChosen([...chosen, id])}
+            />
+          </label>
+          {left.length > 1 && (
+            <button type="button" className="button-quiet" onClick={() => setChosen(rows.map((r) => r.exposure.installationId))}>
+              {t('campaign.addAll').replace('{n}', String(rows.length))}
+            </button>
+          )}
+          {chosen.length > 0 && (
+            <ul className="chosen-list" aria-label={t('campaign.chosenInstallations')}>
+              {chosen.slice(0, 20).map((id) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="button-quiet"
+                    aria-label={t('campaign.removeChosen').replace('{name}', names.get(id) ?? '')}
+                    onClick={() => setChosen(chosen.filter((x) => x !== id))}
+                  >
+                    <span className="mono">{names.get(id)}</span> ×
+                  </button>
+                </li>
+              ))}
+              {chosen.length > 20 && <li className="hint">{t('campaign.chosenMore').replace('{n}', String(chosen.length - 20))}</li>}
+            </ul>
+          )}
+          <label className="field field--select">
+            <span>{t('campaign.itsTarget')}</span>
+            <select value={release} onChange={(e) => setRelease(e.target.value)} required>
+              <option value="">{t('upgradePolicy.chooseRelease')}</option>
+              {candidates.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.externalId} ({r.versionLabel})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button-secondary" disabled={busy || chosen.length === 0 || !release}>
+            {t('campaign.setItsTarget')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function TargetRelease({
+  subject,
   candidates,
   current,
   busy,
   onSave,
 }: {
+  subject: Detail['campaign']['subject']['kind'];
   candidates: Detail['targetCandidates'];
   current: Detail['targetRelease'];
   busy: boolean;
   onSave: (releaseId: string) => Promise<boolean>;
 }) {
   const { t } = useI18n();
+  const words = subjectWords(subject, t);
   const saved = current?.id ?? '';
   const [chosen, setChosen] = useState(saved);
   // The assessment behind a target can be withdrawn later; the current target stays visible until a person changes it.
@@ -435,7 +594,7 @@ function TargetRelease({
     void onSave(chosen);
   };
 
-  if (options.length === 0) return <p className="hint campaign-target">{t('campaign.targetEmpty')}</p>;
+  if (options.length === 0) return <p className="hint campaign-target">{words('campaign.targetEmpty')}</p>;
   return (
     <form className="form-inline campaign-target" onSubmit={submit}>
       <label className="field field--select">
@@ -452,12 +611,16 @@ function TargetRelease({
       <button type="submit" className="button-secondary" disabled={busy || chosen === saved}>
         {chosen === '' && saved !== '' ? t('campaign.targetClear') : t('campaign.targetSave')}
       </button>
-      <p className="hint form-inline__full">{t('campaign.targetHint')}</p>
+      <p className="hint form-inline__full">{words('campaign.targetHint')}</p>
     </form>
   );
 }
 
+/** Written by Aftory and not by a person: a condition of a known issue that is not met there. */
+const excludedReasons = new Set(['condition_not_met', 'condition_no_longer_excludes']);
+
 function ScopeTable({
+  subject,
   rows,
   listKey,
   next,
@@ -468,6 +631,7 @@ function ScopeTable({
   onInclude,
   onExclude,
 }: {
+  subject: SubjectRef['kind'];
   rows: ExposureRow[];
   /** Another list, such as another state, starts from its first rows. */
   listKey?: string;
@@ -483,6 +647,7 @@ function ScopeTable({
   onExclude: (installationId: string, reason: string) => Promise<boolean>;
 }) {
   const { t, formatDateTime } = useI18n();
+  const words = subjectWords(subject, t);
   const [excluding, setExcluding] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [q, setQ] = useState('');
@@ -535,10 +700,12 @@ function ScopeTable({
                     {groupOf(r.state) === 'undecided' ? (
                       <span className="tag tag--review tag--flush">{t('impact.undecided')}</span>
                     ) : (
-                      <span className={`${stateTag(r.state)} tag--flush`}>{t(`exposure.state.${r.state}` as MessageKey)}</span>
+                      <span className={`${subject === 'known_issue' && r.state === 'affected' ? 'tag tag--fault' : stateTag(r.state)} tag--flush`}>
+                        {words(`exposure.state.${r.state}` as MessageKey)}
+                      </span>
                     )}
                     {excepted?.has(r.installationId) && groupOf(r.state) !== 'resolved' && <span className="tag tag--info">{t('campaign.excepted')}</span>}
-                    <span className="observation__sub">{t(`exposure.reason.${r.reason}` as MessageKey)}</span>
+                    <span className="observation__sub">{words(`exposure.reason.${r.reason}` as MessageKey)}</span>
                     {/* Only where it helps to choose whom to call first. */}
                     {r.libraryUse?.state === 'loaded' && <LibraryUseLine use={r.libraryUse} />}
                   </td>

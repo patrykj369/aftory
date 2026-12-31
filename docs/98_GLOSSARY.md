@@ -71,29 +71,28 @@ Zmieniają się tylko słowa na ekranie. Kody w API, JSON i CSV, nazwy w modelu 
 | klient z najgorszą instalacją `affected`, `undecided` | Podatni klienci, klienci do sprawdzenia | Affected customers, customers to verify | (nowe) |
 | alert rules i webhooki | Alerty i powiadomienia | Alerts and notifications | Reguły alertów; Powiadomienia |
 
-### 1a. Słowa dla planowanych funkcji (M6, jeszcze nie na ekranach)
-
-Propozycja do docs/114–116. Wchodzi do tabeli wyżej razem z funkcją.
+### 1a. Błędy produktu, aktualizacje i strategia (docs/114–116)
 
 | Kod lub pojęcie domenowe | Po polsku | Po angielsku | Nie używać |
 |---|---|---|---|
 | `known_issue` | Znany problem | Known issue | incydent, ticket, usterka |
 | `workaround` | Obejście | Workaround | rozwiązanie tymczasowe |
-| `in_scope` | Objęta problemem | In scope | dotknięta, doświadczyła |
-| `possibly_in_scope` | Może być objęta | Possibly in scope | |
+| `in_scope` | Objęta problemem | Has the fault | dotknięta, doświadczyła |
+| `possibly_in_scope` | Może być objęta | May have it | |
 | `out_of_scope` | Poza zakresem | Out of scope | bezpieczna |
 | `insufficient_data` | Za mało danych | Not enough data | |
-| `statement` | Co powiedział klient | Customer’s statement | dowód |
+| `statement` | Głos klientów, co powiedział klient | What customers say | dowód |
 | `environment_fact` | Środowisko (sekcja), dane o środowisku | Environment | telemetria |
 | `declared` (klasa danych) | Podane ręcznie | Entered by hand | potwierdzone |
-| `transition` | Przejście | Upgrade step | |
-| `upgrade_path` | Ścieżka aktualizacji | Upgrade path | gwarantowana ścieżka |
-| `direct` | Można od razu | Can upgrade now | zgodna, bezpieczna |
+| `transition` | Przejście | Transition | |
+| `upgrade_path` | Droga do wydania | Way to a release | gwarantowana ścieżka |
+| `direct` | Można od razu | Can go right away | zgodna, bezpieczna |
+| `via_intermediate` | Przez wydanie pośrednie | Through another release | |
 | `environment_first` | Najpierw środowisko | Environment first | |
-| `no_confirmed_path` | Brak potwierdzonej ścieżki | No confirmed path | niemożliwa |
-| `patch_strategy` | Strategia poprawek | Patch strategy | plan (to słowo ma Planer luk) |
-| `backport` | Backport | Backport | |
-| `trade_off` | Kompromis | Trade-off | remis |
+| `no_confirmed_path` | Brak potwierdzonej drogi | No confirmed way | niemożliwa |
+| `upgrade_plan` | Plan aktualizacji | Upgrade plan | |
+| `patch_strategy` | Strategia poprawki | Patch strategy | plan (to słowo ma Planer luk) |
+| `branch` | Kanał | Channel | gałąź |
 
 Stan `partial` powstaje tylko wtedy, gdy lista serwerów jest niepotwierdzona, wygasła albo niepełna ([docs/29](29_INSTALLATION_EXPOSURE.md)), dlatego jego nazwa mówi o liście. Serwer jest nazwą ogólną; typ (maszyna wirtualna, kontener, stacja robocza) jest podany obok.
 

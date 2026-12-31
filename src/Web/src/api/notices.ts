@@ -4,6 +4,7 @@
 // security contacts the notices go to. Recipients, reasons and states come from the server; the screen only shows them.
 import type { AlertPriority } from './alerts';
 import { api } from './client';
+import type { SubjectRef } from './knownIssues';
 import type { LinkedVulnerability } from './vulnerabilities';
 
 export type NoticeState = 'draft' | 'in_review' | 'approved' | 'queued' | 'sending' | 'sent' | 'partial_failed' | 'failed' | 'rejected' | 'cancelled' | 'stale';
@@ -20,7 +21,9 @@ export interface CustomerNotice {
   id: string;
   productId: string;
   productName: string;
-  vulnerabilityId: string;
+  /** A vulnerability or a known issue of the product (docs/114 §6). */
+  subject: SubjectRef;
+  vulnerabilityId: string | null;
   advisoryId: string | null;
   campaignId: string | null;
   state: NoticeState;
@@ -67,7 +70,7 @@ export interface NoticeOverrides {
 
 export type Inclusion = 'affected' | 'potentially_affected' | 'to_verify' | 'evidence_fixed' | 'evidence_not_affected' | 'out_of_scope';
 export type CustomerReason = 'affected' | 'potentially_affected' | 'to_verify' | 'added_by_person' | 'resolved_by_evidence' | 'excluded_by_person';
-export type ContactProblem = 'no_contact' | 'unverified' | 'stale' | 'do_not_contact';
+export type ContactProblem = 'no_contact' | 'no_technical_contact' | 'unverified' | 'stale' | 'do_not_contact';
 
 export interface NoticeRecipientInstallation {
   installationId: string;
@@ -138,6 +141,8 @@ export interface CustomerNoticeDetail {
   overrides: NoticeOverrides;
   recipients: { customers: NoticeRecipientCustomer[]; truncated: boolean };
   scopeChanged: boolean;
+  /** The description of the known issue changed after this text was written. */
+  outdated: boolean;
   approvedByName: string | null;
   emailAvailable: boolean;
   maySend: boolean;
@@ -197,8 +202,8 @@ export const deliverable = (d: Pick<CustomerNoticeDetail, 'recipients'>) => d.re
 export const listNotices = (tenantId: string, states: NoticeState[], signal?: AbortSignal) =>
   api<{ items: CustomerNoticeSummary[] }>(`/customer-notices${states.length > 0 ? `?state=${states.join(',')}` : ''}`, { tenantId, signal });
 
-export const createNotice = (tenantId: string, productId: string, vulnerabilityId: string) =>
-  api<CustomerNoticeDetail>('/customer-notices', { method: 'POST', tenantId, body: { productId, vulnerabilityId } });
+export const createNotice = (tenantId: string, productId: string, about: { vulnerabilityId: string } | { knownIssueId: string }) =>
+  api<CustomerNoticeDetail>('/customer-notices', { method: 'POST', tenantId, body: { productId, ...about } });
 
 export const getNotice = (tenantId: string, id: string, signal?: AbortSignal) => api<CustomerNoticeDetail>(notice(id), { tenantId, signal });
 

@@ -11,7 +11,7 @@ namespace Aftory.Infrastructure.InstalledBase;
 /// <summary>Column rules of the CSV templates, read from contracts/csv/columns.v1.json (embedded), so the contract stays the single source.</summary>
 public sealed record CsvSpec(CsvFormat Format, IReadOnlyDictionary<string, CsvFileSpec> Files)
 {
-    public static readonly string[] FileNames = ["customers", "installations", "nodes"];
+    public static readonly string[] FileNames = ["customers", "installations", "nodes", "environment"];
 
     private static readonly Lazy<CsvSpec> Embedded = new(() =>
     {
@@ -87,6 +87,9 @@ public static partial class CsvTemplates
         "immutable_changed" => "An existing installation cannot move to another customer or product.",
         "installation_decommissioned" => "The installation is decommissioned in Aftory. Reinstate it there first.",
         "decommissioned_in_aftory" => "The node was decommissioned with evidence. Reinstate it in Aftory, not by import.",
+        "unknown_component" => "Not on the dictionary of environment components.",
+        "version_or_absent" => "Give the version, or say absent in the presence column, not both.",
+        "invalid_version" => "A version has letters, digits, spaces and . _ + ~ ( ) - only. No addresses, names of machines or connection settings.",
         "future_timestamp" => "Cannot be in the future.",
         "no_nodes_to_confirm" => "There are no active nodes to confirm for this installation.",
         _ => code,

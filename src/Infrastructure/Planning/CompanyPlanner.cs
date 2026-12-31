@@ -15,7 +15,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Planning;
 
-public sealed record CompanyCampaign(Guid Id, string Title, string VulnerabilityIdentifier, Guid ProductId, string ProductName, DateTimeOffset? DueAt, int Gaps);
+public sealed record CompanyCampaign(Guid Id, string Title, SubjectRef Subject, string? VulnerabilityIdentifier, Guid ProductId, string ProductName,
+    DateTimeOffset? DueAt, int Gaps);
 
 /// <summary>A gap of one campaign; <c>ExclusionReasons</c> says why no check covers it when none does.</summary>
 public sealed record CompanyGap(Guid Id, Guid CampaignId, Guid InstallationId, string InstallationExternalId, string? NodeExternalId, string Reason,
@@ -71,7 +72,7 @@ public sealed class CompanyPlanner(AftoryDbContext db, CampaignService campaigns
 
             var own = ActionCatalog.Sites(view).ToList();
             sites.AddRange(own.Select(g => new PlannedSite(g, id)));
-            listed.Add(new CompanyCampaign(id, view.Campaign.Title, view.VulnerabilityIdentifier, view.Campaign.ProductId, view.ProductName, view.Campaign.DueAt, own.Count));
+            listed.Add(new CompanyCampaign(id, view.Campaign.Title, view.Subject.Ref, view.Subject.VulnerabilityId, view.Campaign.ProductId, view.ProductName, view.Campaign.DueAt, own.Count));
         }
 
         var (gaps, checks, points, step) = await PlanAsync(sites, allowContact, allowOffline, ct);

@@ -165,7 +165,9 @@ Właściciel zatwierdził kierunek opcjonalnego, niezależnego od dostawcy wspar
 | Pierwsze wydanie | Nowe funkcje go nie blokują | PSCP-112 i bramka G3 bez zmian |
 | Granice | Bez Contextual Exposure Intelligence, bez wykonywania aktualizacji, bez obowiązkowego LLM i usług zewnętrznych | Zapisane w specyfikacjach i AGENTS.md |
 
-Sposób realizacji, uproszczenia i podział na zadania to propozycje Claude. Obowiązują po akceptacji PR.
+Sposób realizacji, uproszczenia i podział na zadania zaproponował Claude, a właściciel zaakceptował je 2026-12-30 razem ze scaleniem PR #163.
+
+**Zmiana tego samego dnia:** właściciel polecił zbudować wszystkie trzy obszary w podanej kolejności, bez czekania na zgodę między etapami, w jednym wspólnym PR (wyjątek od zasady jednego zadania na PR). Scalenie należy do właściciela. Decyzje podjęte przy budowie opisują tabele „Różnice wobec pierwszej wersji opisu” w docs/114 §14, docs/115 §15 i docs/116 §14. Są otwarte na sprzeciw do czasu scalenia.
 
 ## 7. Co dalej
 

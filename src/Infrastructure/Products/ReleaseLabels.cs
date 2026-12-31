@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using Aftory.Domain.Products;
 using Aftory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aftory.Infrastructure.Products;
 
 /// <summary>
-/// How a release is named to someone outside the organisation. A version label is informational and two builds may share it
+/// How a release is named where its label stands alone: in a letter, a plan, a list to choose from. A version label is informational and two builds may share it
 /// (T-REG-01): then the label alone could call the same version affected and fixed, so the build's identifier goes with it.
 /// </summary>
 public static class ReleaseLabels
@@ -17,7 +18,14 @@ public static class ReleaseLabels
     public static async Task<Dictionary<Guid, string>> ReadAsync(AftoryDbContext db, IReadOnlyCollection<Guid> releaseIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var rows = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id))
+        return (await ListAsync(db, db.Releases.Where(r => releaseIds.Contains(r.Id)), ct)).ToDictionary(r => r.Id, r => r.Name);
+    }
+
+    /// <summary>The same names, with the identifier of each release beside its name.</summary>
+    public static async Task<IReadOnlyList<(Guid Id, string ExternalId, string Name)>> ListAsync(AftoryDbContext db, IQueryable<Release> releases, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var rows = await releases.AsNoTracking()
             .Select(r => new
             {
                 r.Id,
@@ -25,6 +33,6 @@ public static class ReleaseLabels
                 r.ExternalId,
                 Shared = db.Releases.Any(o => o.ProductId == r.ProductId && o.VersionLabel == r.VersionLabel && o.Id != r.Id),
             }).ToListAsync(ct);
-        return rows.ToDictionary(r => r.Id, r => Of(r.VersionLabel, r.ExternalId, r.Shared));
+        return [.. rows.Select(r => (r.Id, r.ExternalId, Of(r.VersionLabel, r.ExternalId, r.Shared)))];
     }
 }

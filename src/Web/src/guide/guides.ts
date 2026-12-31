@@ -533,6 +533,44 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'environment',
+    topic: 'estate',
+    roles: managers,
+    title: { en: "Describe the customers' environment", pl: 'Opisz środowisko klientów' },
+    lead: {
+      en: 'Name the databases, systems and services that matter for your products.',
+      pl: 'Nazwij bazy danych, systemy i usługi, które mają znaczenie dla Twoich produktów.',
+    },
+    then: 'upgrades',
+    steps: [
+      step(
+        '/settings/environment',
+        'env-components',
+        ['Add what matters', 'Press [env.add] for each thing a release may need, for example a database. Choose how its versions are compared.'],
+        [
+          'Dodaj to, co ma znaczenie',
+          'Naciśnij [env.add] dla każdej rzeczy, której może wymagać wydanie, na przykład bazy danych. Wybierz, jak porównywać jej wersje.',
+        ],
+      ),
+      step(
+        '/settings/environment',
+        'env-validity',
+        ['Say how long data are valid', 'Older data are shown as out of date and settle nothing.'],
+        ['Ustal, jak długo dane są ważne', 'Starsze dane są pokazane jako nieaktualne i niczego nie rozstrzygają.'],
+      ),
+      step('/installations', 'dash-list', ['Open an installation', 'Click its name.'], ['Otwórz instalację', 'Kliknij jej nazwę.']),
+      step(
+        '/installations/:id?tab=environment',
+        'installation-environment',
+        ['Enter what the customer runs', '[env.enter] records a declaration. A source or a file can send the same, and data from a source count as confirmed.'],
+        [
+          'Wpisz, co działa u klienta',
+          '[env.enter] zapisuje deklarację. To samo może przysłać źródło albo plik, a dane ze źródła liczą się jako potwierdzone.',
+        ],
+      ),
+    ],
+  },
+  {
     id: 'fleet',
     topic: 'estate',
     title: { en: 'Read the state of your installations', pl: 'Odczytaj stan instalacji' },
@@ -1037,6 +1075,79 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
+    id: 'known-issue',
+    topic: 'vulnerabilities',
+    title: { en: 'Handle a known issue', pl: 'Obsłuż znany problem' },
+    lead: {
+      en: 'Write down a fault of your own product and see which customers have it.',
+      pl: 'Zapisz usterkę własnego produktu i zobacz, u których klientów występuje.',
+    },
+    then: 'campaign',
+    steps: [
+      step(
+        '/known-issues/new',
+        'issue-add-description',
+        [
+          'Describe the fault',
+          'Write what the customer sees and whether there is a workaround. If the fault needs a certain database or system, add it as a condition.',
+        ],
+        [
+          'Opisz usterkę',
+          'Napisz, co widzi klient i czy da się to obejść. Jeśli usterka występuje tylko z określoną bazą albo systemem, dodaj to jako warunek.',
+        ],
+        { roles: editors },
+      ),
+      step(
+        '/known-issues',
+        'known-issues-list',
+        [
+          'Look through the known issues',
+          'A known issue is a fault of your product, not a vulnerability. The list shows how many installations have each one and how many may have it.',
+        ],
+        [
+          'Przejrzyj znane problemy',
+          'Znany problem to usterka Twojego produktu, a nie podatność. Lista pokazuje, w ilu instalacjach każdy z nich występuje, a w ilu może występować.',
+        ],
+      ),
+      step(
+        '/known-issues/:id?tab=releases',
+        'issue-releases',
+        [
+          'Say which releases have it',
+          'Tick releases, choose what is true of them and how you know. A release without a decision counts as not known. [issues.saveApproved] is for an Administrator or a Security Manager.',
+        ],
+        [
+          'Wskaż wydania, które ją mają',
+          'Zaznacz wydania, wybierz, co jest o nich prawdą, i napisz, skąd to wiadomo. Wydanie bez decyzji liczy się jako nieznane. [issues.saveApproved] jest dla administratora albo menedżera bezpieczeństwa.',
+        ],
+        { roles: editors },
+      ),
+      step(
+        '/known-issues/:id',
+        'issue-impact',
+        ['See who has it', 'Every installation is in one of four groups, with the reason. Missing data never count as [issues.group.out_of_scope].'],
+        [
+          'Zobacz, u kogo występuje',
+          'Każda instalacja jest w jednej z czterech grup, z podaną przyczyną. Brak danych nigdy nie oznacza [issues.group.out_of_scope].',
+        ],
+      ),
+      step(
+        '/known-issues/:id?tab=customers',
+        'issue-statements',
+        ['Write down what customers say', 'Note who saw the fault and who confirmed that it is gone. Such a report never changes the result by itself.'],
+        ['Zapisz, co mówią klienci', 'Zanotuj, kto zauważył usterkę, a kto potwierdził, że zniknęła. Takie zgłoszenie samo nigdy nie zmienia wyniku.'],
+        { roles: editors },
+      ),
+      step(
+        '/known-issues/:id',
+        'issue-campaign',
+        ['Repair it', '[issues.startCampaign] leads the fix through all customers, the same way as with a vulnerability.'],
+        ['Napraw ją', '[issues.startCampaign] przeprowadza poprawkę przez wszystkich klientów, tak samo jak przy podatności.'],
+        { roles: editors },
+      ),
+    ],
+  },
+  {
     id: 'monitoring',
     topic: 'vulnerabilities',
     roles: managers,
@@ -1312,6 +1423,124 @@ export const guides: readonly Guide[] = [
           'Przeczytaj odpowiedź',
           'Czerwone instalacje byłyby podatne, o bursztynowych nikt nie ma pewności, a niżej widać, ile zajęłoby ustalenie tego. Nic nie jest zapisywane, więc próbę możesz powtarzać do woli.',
         ],
+      ),
+    ],
+  },
+  {
+    id: 'upgrades',
+    topic: 'planning',
+    title: { en: 'Check who can move to a new release', pl: 'Sprawdź, kto może przejść na nowe wydanie' },
+    lead: {
+      en: 'Write down what releases need and see who can move now, who has to do something first and what is not known.',
+      pl: 'Zapisz, czego wymagają wydania, i zobacz, kto może przejść od razu, kto musi najpierw coś zrobić, a czego nie wiadomo.',
+    },
+    then: 'strategies',
+    steps: [
+      step('/products', 'products-title', ['Open the product', 'Click its name.'], ['Otwórz produkt', 'Kliknij jego nazwę.'], { roles: editors }),
+      step(
+        '/products/:id?tab=upgrades',
+        'policy-requirements',
+        [
+          'Write down what a release needs',
+          'For each release say which database, system or other product it needs. [upgradePolicy.completeCheck] says that nothing is missing from the list.',
+        ],
+        [
+          'Zapisz, czego wymaga wydanie',
+          'Dla każdego wydania podaj, jakiej bazy, systemu albo innego produktu wymaga. [upgradePolicy.completeCheck] mówi, że na liście niczego nie brakuje.',
+        ],
+        { roles: editors },
+      ),
+      step(
+        '/products/:id?tab=upgrades',
+        'policy-transitions',
+        ['Say which updates are allowed', 'Aftory plans only the transitions you allowed. What is not on the list is not confirmed.'],
+        ['Wskaż dozwolone aktualizacje', 'Aftory planuje tylko przejścia, które dopuścisz. Tego, czego nie ma na liście, nie traktuje jako potwierdzonego.'],
+        { roles: editors },
+      ),
+      step(
+        '/installations/upgrades',
+        'readiness-question',
+        [
+          'Choose a release',
+          'Every installation then gets one result: it can go now, it has to stop on the way or change something first, or data are missing.',
+        ],
+        [
+          'Wybierz wydanie',
+          'Każda instalacja dostaje wtedy jeden wynik: może przejść od razu, musi się zatrzymać po drodze albo najpierw coś zmienić, albo brakuje danych.',
+        ],
+      ),
+      step(
+        '/customers',
+        'customers-title',
+        ['Open a customer', 'Click the name of the customer you want to agree the update with.'],
+        ['Otwórz klienta', 'Kliknij nazwę klienta, z którym chcesz ustalić aktualizację.'],
+        { roles: editors },
+      ),
+      step(
+        '/customers/:id?tab=plans',
+        'customer-plans',
+        ['Make a plan for the customer', '[plans.create] saves the steps in order. You can download the plan and hand it over; Aftory does not send it.'],
+        ['Przygotuj plan dla klienta', '[plans.create] zapisuje kroki w kolejności. Plan możesz pobrać i przekazać, Aftory go nie wysyła.'],
+        { roles: editors },
+      ),
+    ],
+  },
+  {
+    id: 'strategies',
+    topic: 'planning',
+    title: { en: 'Choose where to release the fix', pl: 'Wybierz, gdzie wydać poprawkę' },
+    lead: {
+      en: 'Compare releasing the fix only in the newest channel with releasing it in older ones too.',
+      pl: 'Porównaj wydanie poprawki tylko w najnowszym kanale z wydaniem jej także w starszych.',
+    },
+    steps: [
+      step(
+        '/campaigns',
+        'campaigns-list',
+        ['Open the campaign', 'Click its title. Before a campaign exists, the same comparison opens from the vulnerability or the known issue.'],
+        ['Otwórz kampanię', 'Kliknij jej tytuł. Zanim powstanie kampania, to samo porównanie otworzysz z podatności albo ze znanego problemu.'],
+      ),
+      step(
+        '/campaigns/:id?tab=strategies',
+        'strategies-list',
+        [
+          'Compare',
+          'Press [strategy.new], say in which channels the fix can be made and how many hours it takes. What you leave empty is shown as missing, not as zero.',
+        ],
+        [
+          'Porównaj',
+          'Naciśnij [strategy.new], podaj, w których kanałach da się zrobić poprawkę i ile to zajmie godzin. To, co zostawisz puste, będzie pokazane jako brak, a nie jako zero.',
+        ],
+        { roles: editors },
+      ),
+      step(
+        '/campaigns/:id?tab=strategies',
+        'strategies-saved, strategies-list',
+        [
+          'Read the result',
+          'For each strategy you see how many installations it reaches, the effort and the time. Aftory recommends one only when it is not worse in any respect.',
+        ],
+        [
+          'Odczytaj wynik',
+          'Przy każdej strategii widać, do ilu instalacji dociera, jaki ma nakład i czas. Aftory rekomenduje strategię tylko wtedy, gdy pod żadnym względem nie jest gorsza.',
+        ],
+      ),
+      step(
+        '/campaigns/:id?tab=strategies',
+        'strategies-saved, strategies-list',
+        ['Decide', '[strategy.approve] writes down who chose what and why, and gives installations their target releases. No update is carried out.'],
+        [
+          'Zdecyduj',
+          '[strategy.approve] zapisuje, kto co wybrał i dlaczego, oraz ustawia instalacjom wydania docelowe. Żadna aktualizacja nie jest wykonywana.',
+        ],
+        { roles: managers },
+      ),
+      step(
+        '/campaigns/:id?tab=strategies',
+        'strategies-decision, strategies-list',
+        ['Turn the decision into tasks', '[strategy.tasks] shows the tasks first and adds them only when you confirm.'],
+        ['Zamień decyzję w zadania', '[strategy.tasks] najpierw pokazuje zadania, a dodaje je dopiero po potwierdzeniu.'],
+        { roles: editors },
       ),
     ],
   },

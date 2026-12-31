@@ -22,6 +22,8 @@ const pages: Record<string, string> = {
   cra_case: '/cra',
   security_alert: '/security-alerts',
   vulnerability_report: '/vulnerability-reports',
+  known_issue: '/known-issues',
+  upgrade_plan: '/upgrade-plans',
 };
 
 /** The stored details as they are: identifiers and plain values, never translated or interpreted. */

@@ -25,6 +25,7 @@ const campaign = (over: Partial<Campaign> = {}): Campaign => ({
   productId: 'p1',
   productName: 'Lab App',
   vulnerabilityId: 'GHSA-5crp-9r3c-p9vr',
+  subject: { kind: 'vulnerability' as const, id: 'v1', identifier: 'GHSA-5crp-9r3c-p9vr', title: null },
   title: 'GHSA-5crp-9r3c-p9vr in Lab App',
   ownerRef: 'security-lead',
   targetReleaseId: null,
@@ -88,12 +89,14 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
       inclusionReason: 'initial_scope',
       includedInRevision: 1,
       includedAt: '',
+      targetRelease: null,
     },
     {
       exposure: row('inst-2'),
       inclusionReason: 'added_by_user',
       includedInRevision: 2,
       includedAt: '',
+      targetRelease: null,
     },
   ],
   excluded: [
@@ -127,6 +130,7 @@ function client(over: Partial<CampaignClient> = {}): CampaignClient {
     updateCampaign: vi.fn(() => Promise.resolve(detail())),
     changeScope: vi.fn(() => Promise.resolve(detail({ newInstallations: [] }))),
     createTask: vi.fn(() => Promise.resolve(task({ id: 'task-2' }))),
+    setInstallationTargets: vi.fn(() => Promise.resolve(detail())),
     updateTask: vi.fn(() => Promise.resolve(task({ status: 'done' }))),
     closeCampaign: vi.fn(() => Promise.resolve(detail())),
     reopenCampaign: vi.fn(() => Promise.resolve(detail())),
@@ -178,12 +182,30 @@ describe('CampaignDetail', () => {
     );
   });
 
+  it('puts the target of one installation before the one of the campaign, and lets a person set and clear it', async () => {
+    const [b102, b200] = [
+      { id: 'r2', externalId: 'lab-app-b102', versionLabel: '1.4.1' },
+      { id: 'r3', externalId: 'lab-app-b200', versionLabel: '2.0' },
+    ];
+    const base = detail();
+    const installations = base.installations.map((r) => (r.exposure.installationExternalId === 'inst-1' ? { ...r, targetRelease: b200 } : r));
+    const api = renderPage(
+      ['operator'],
+      client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations, targetRelease: b102, targetCandidates: [b102, b200] }))) }),
+    );
+    expect(await screen.findByText(/lab-app-b200/, { selector: 'td *, td' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'As the campaign: inst-1' }));
+    await waitFor(() => expect(api.setInstallationTargets).toHaveBeenCalledWith('t1', expect.any(String), [installations[0]?.exposure.installationId], ''));
+  });
+
   it('shows a large scope twenty at a time and finds one installation in it', async () => {
     const included = Array.from({ length: 60 }, (_, i) => ({
       exposure: row(`inst-${i}`, { installationId: `id-${i}`, customer: { ...row('x').customer, name: `Customer ${i}` } }),
       inclusionReason: 'initial_scope' as const,
       includedInRevision: 1,
       includedAt: '',
+      targetRelease: null,
     }));
     renderPage(['viewer'], client({ getCampaign: vi.fn(() => Promise.resolve(detail({ installations: included, newInstallations: [], tasks: [] }))) }));
     const scope = await screen.findByRole('region', { name: 'Installations in scope' });
@@ -224,7 +246,13 @@ describe('CampaignDetail', () => {
 
   it('names the installations where the library was seen loaded, and says nothing on the others (PSCP-166)', async () => {
     const use = (state: 'loaded' | 'not_seen', reason: string) => ({ state, reason, watchedDays: 9, seenAt: '2026-12-01T10:00:00Z', observationId: 'o-1' });
-    const scoped = (exposure: ExposureRow) => ({ exposure, inclusionReason: 'initial_scope' as const, includedInRevision: 1, includedAt: '' });
+    const scoped = (exposure: ExposureRow) => ({
+      exposure,
+      inclusionReason: 'initial_scope' as const,
+      includedInRevision: 1,
+      includedAt: '',
+      targetRelease: null,
+    });
     const installations = [
       scoped(row('inst-1', { state: 'affected', reason: 'node_affected', libraryUse: use('loaded', 'seen_loaded') })),
       scoped(row('inst-2', { state: 'affected', reason: 'node_affected', libraryUse: use('not_seen', 'not_seen_loaded') })),
@@ -297,6 +325,7 @@ describe('CampaignDetail', () => {
         .map((a) => [a.textContent, a.getAttribute('href')?.split('?')[1]]),
     ).toEqual([
       ['Installations', undefined],
+      ['Strategies', 'tab=strategies'],
       ['Gap planner', 'tab=plan'],
       ['Tasks (1)', 'tab=tasks'],
       ['Communication', 'tab=communication'],

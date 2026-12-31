@@ -63,7 +63,11 @@ public sealed class RecordLoadedFiles(AftoryDbContext db) : IOutboxHandler
 /// <param name="Nodes">Per node that may still be affected.</param>
 /// <param name="Installations">Per installation that may still be affected.</param>
 public sealed record LibraryUseOverview(IReadOnlyList<string> Libraries, IReadOnlyDictionary<Guid, LibraryUseResult> Nodes,
-    IReadOnlyDictionary<Guid, LibraryUseResult> Installations);
+    IReadOnlyDictionary<Guid, LibraryUseResult> Installations)
+{
+    /// <summary>For a subject no scanner names a library for, such as a known issue.</summary>
+    public static LibraryUseOverview Empty { get; } = new([], new Dictionary<Guid, LibraryUseResult>(), new Dictionary<Guid, LibraryUseResult>());
+}
 
 /// <summary>
 /// Answers, for one vulnerability, whether the vulnerable library was seen loaded where it is installed (docs/108). It reads

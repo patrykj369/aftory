@@ -11,6 +11,7 @@ import {
   type StatusEvent,
 } from '../api/campaigns';
 import type { Membership } from '../api/identity';
+import { subjectWords } from '../components/subjectWords';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { hasAnyRole } from '../session/SessionProvider';
@@ -109,7 +110,7 @@ export function ClosureForm({
           {t('campaign.cancel')}
         </button>
       </form>
-      {!closed && <p className="hint">{t('closure.lead')}</p>}
+      {!closed && <p className="hint">{subjectWords(detail.campaign.subject.kind, t)('closure.lead')}</p>}
     </section>
   );
 }
@@ -149,12 +150,17 @@ export function ClosureHistory({ tenant, client, detail }: { tenant: Membership;
               </span>
               {/* The system words its own reason in English; the causes say the same in the reader's language. */}
               {(e.actorId || e.causes.length === 0) && <span>{e.reason}</span>}
-              {e.causes.length > 0 && <span>{e.causes.map((cause) => t(`closure.cause.${cause}` as MessageKey)).join(' ')}</span>}
+              {e.causes.length > 0 && (
+                <span>{e.causes.map((cause) => subjectWords(detail.campaign.subject.kind, t)(`closure.cause.${cause}` as MessageKey)).join(' ')}</span>
+              )}
               <details>
                 <summary>{t('closure.unitsThen').replace('{count}', String(e.units.length))}</summary>
                 <span className="observation__sub">
                   {e.units
-                    .map((u) => `${names.get(u.installationId) ?? u.installationExternalId}: ${t(`exposure.state.${u.state}` as MessageKey).toLowerCase()}`)
+                    .map(
+                      (u) =>
+                        `${names.get(u.installationId) ?? u.installationExternalId}: ${subjectWords(c.subject.kind, t)(`exposure.state.${u.state}` as MessageKey).toLowerCase()}`,
+                    )
                     .join(' · ')}
                 </span>
               </details>
@@ -297,9 +303,9 @@ export function ExceptionsPanel({
 
 /** What the server writes into the log when a customer notice goes out (NoticeJobs.cs), always in English. */
 const noticeWords: [RegExp, MessageKey][] = [
-  [/^Security notice revision (\d+) accepted by the mail server/, 'communications.notice.sent'],
-  [/^Security notice revision (\d+): not known whether the email left/, 'communications.notice.unknown'],
-  [/^Security notice revision (\d+) not delivered \((.*)\)\.$/, 'communications.notice.failed'],
+  [/^(?:Security|Customer) notice revision (\d+) accepted by the mail server/, 'communications.notice.sent'],
+  [/^(?:Security|Customer) notice revision (\d+): not known whether the email left/, 'communications.notice.unknown'],
+  [/^(?:Security|Customer) notice revision (\d+) not delivered \((.*)\)\.$/, 'communications.notice.failed'],
 ];
 
 function noticeOutcome(outcome: string, t: (key: MessageKey) => string): string | null {

@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { messages, type MessageKey } from '../i18n/messages';
 import { Link } from '../router';
 import { stateTag } from './Exposure';
+import { scopeWords } from './subjectWords';
 
 /** Where a record lives in the app; a report has no page of its own. */
 export function recordHref(r: { kind: string; id: string }): string | null {
@@ -24,6 +25,8 @@ export function recordHref(r: { kind: string; id: string }): string | null {
       return `/campaigns/${id}`;
     case 'evidence':
       return `/evidence/${id}`;
+    case 'known_issue':
+      return `/known-issues/${id}`;
     case 'vulnerability':
       return `/vulnerabilities?vulnerabilityId=${id}`;
     case 'fleet_report':
@@ -64,7 +67,8 @@ export function RecordLink({ record }: { record: DataRecord }) {
   return href ? <Link href={href}>{record.name}</Link> : <span className="mono">{record.name}</span>;
 }
 
-export function DataRows({ rows, columns }: { rows: DataRow[]; columns: string[] }) {
+/** `scope`: the records the answer is about; they decide between the words for a vulnerability and for a known issue. */
+export function DataRows({ rows, columns, scope = [] }: { rows: DataRow[]; columns: string[]; scope?: DataRecord[] }) {
   const { t } = useI18n();
   return (
     <div className="table-wrap">
@@ -87,7 +91,7 @@ export function DataRows({ rows, columns }: { rows: DataRow[]; columns: string[]
               </td>
               {columns.map((c) => (
                 <td key={c} data-label={t(`questions.cell.${c}` as MessageKey)} className={c === 'fixedRelease' && !r.cells[c] ? 'cell-none' : undefined}>
-                  <Cell row={r} name={c} />
+                  <Cell row={r} name={c} scope={scope} />
                 </td>
               ))}
             </tr>
@@ -99,8 +103,9 @@ export function DataRows({ rows, columns }: { rows: DataRow[]; columns: string[]
 }
 
 /** One cell in the reader's words: a link where it names a record of the row, a code explained, otherwise the text itself. */
-function Cell({ row, name }: { row: DataRow; name: string }) {
+function Cell({ row, name, scope }: { row: DataRow; name: string; scope: DataRecord[] }) {
   const { t, formatDateTime } = useI18n();
+  const words = scopeWords(scope, t);
   const value = row.cells[name];
   const reasons = (row.cells.reason ?? '').split(', ').filter(Boolean);
   if (value === null || value === undefined) {
@@ -113,9 +118,9 @@ function Cell({ row, name }: { row: DataRow; name: string }) {
     case 'state':
       return (
         <>
-          <span className={`${stateTag(value as InstallationState)} tag--flush`}>{coded(t, value, 'exposure.state.')}</span>
+          <span className={`${stateTag(value as InstallationState)} tag--flush`}>{coded(words, value, 'exposure.state.')}</span>
           <span className="hint block">
-            {reasons.map((r) => coded(t, r, 'questions.reason.', 'exposure.reason.', 'gap.reason.', 'nodeEvidence.reason.')).join(' ')}
+            {reasons.map((r) => coded(words, r, 'questions.reason.', 'exposure.reason.', 'gap.reason.', 'nodeEvidence.reason.')).join(' ')}
           </span>
         </>
       );

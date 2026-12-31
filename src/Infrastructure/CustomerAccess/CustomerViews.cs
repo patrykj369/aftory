@@ -10,6 +10,7 @@ using Aftory.Domain.Products;
 using Aftory.Domain.Time;
 using Aftory.Infrastructure.Evidence;
 using Aftory.Infrastructure.Findings;
+using Aftory.Infrastructure.KnownIssues;
 using Aftory.Infrastructure.Persistence;
 using Aftory.Infrastructure.Persistence.Configurations;
 using Aftory.Infrastructure.Platform;
@@ -38,8 +39,18 @@ public sealed record CustomerNotice(string Vulnerability, string Product, DateTi
 public sealed record CustomerPublicAdvisory(string TrackingId, string Vulnerability, string Product, string Title, string Language, int Version,
     DateTimeOffset ReleasedAt, string Url, IReadOnlyList<CustomerImpactRow> Installations);
 
+/// <summary>
+/// A known issue the customer was told about (docs/114 §8), in the words it was sent with. <see cref="CustomerIssueRow.Standing"/>
+/// is release_with_fault, may_occur, release_with_fix, release_without_fault, conditions_not_met or not_confirmed.
+/// </summary>
+public sealed record CustomerKnownIssue(string Number, string Product, DateTimeOffset SentAt, bool FollowUp, NoticeText En, NoticeText Pl,
+    IReadOnlyList<CustomerIssueRow> Installations);
+
+public sealed record CustomerIssueRow(string InstallationExternalId, string Standing, DateTimeOffset? ValidUntil);
+
 public sealed record CustomerView(string Organisation, string Customer, DateTimeOffset AsOf, int InstallationsTotal, IReadOnlyList<CustomerInstallation> Installations,
-    IReadOnlyList<CustomerRelease> Releases, IReadOnlyList<CustomerNotice> Notices, IReadOnlyList<CustomerPublicAdvisory> Advisories);
+    IReadOnlyList<CustomerRelease> Releases, IReadOnlyList<CustomerNotice> Notices, IReadOnlyList<CustomerPublicAdvisory> Advisories,
+    IReadOnlyList<CustomerKnownIssue> KnownIssues);
 
 /// <summary>A file of a snapshot; <see cref="Type"/> is sbom, openvex or cyclonedx.</summary>
 public sealed record CustomerFile(Guid ReleaseId, string Type, string FileName, string MediaType, byte[] Content);
@@ -56,7 +67,7 @@ public sealed record CustomerViewPreview(CustomerView View, int AssessmentsHeldB
 /// customer about it: a notice that was sent to it, or a published public advisory about a product it has.
 /// </summary>
 public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEvaluator evaluator, VexService vex, JoinedVulnerabilities joined, RawDocumentStore store,
-    IClock clock)
+    KnownIssueImpact issues, IClock clock)
 {
     public const int MaxInstallations = 500;
     public const int MaxNotices = 50;
@@ -171,11 +182,12 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         var organisation = await db.Tenants.AsNoTracking().Where(t => t.Id == tenant).Select(t => t.Name).SingleAsync(ct);
         var now = clock.UtcNow;
         var own = await OwnAsync(customerId, ct);
-        var sent = await SentAsync(customerId, ct);
+        var told = await SentAsync(customerId, ct);
+        var sent = told.Where(s => s.Notice.VulnerabilityId is not null).ToList();
         var published = await PublishedAsync(own, ct);
 
         // Vulnerability names are looked up only for what the customer was told.
-        var vulnerabilityIds = sent.Select(s => s.Notice.VulnerabilityId).Concat(published.Select(p => p.Advisory.VulnerabilityId)).Distinct().ToList();
+        var vulnerabilityIds = sent.Select(s => s.Notice.VulnerabilityId!.Value).Concat(published.Select(p => p.Advisory.VulnerabilityId)).Distinct().ToList();
         var vulnerabilities = await db.Vulnerabilities.AsNoTracking().Where(v => vulnerabilityIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Identifier, ct);
         var noticeProducts = sent.Select(s => s.Notice.ProductId).Distinct().ToList();
         var products = await db.Products.AsNoTracking().Where(p => noticeProducts.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
@@ -195,8 +207,8 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
         {
             var content = Notices.Deserialize<NoticeContent>(s.Revision.Content);
             var recipient = Notices.Deserialize<RecipientList>(s.Revision.Recipients).Customers.First(c => c.CustomerId == customerId);
-            return new CustomerNotice(vulnerabilities[s.Notice.VulnerabilityId], products[s.Notice.ProductId], s.SentAt, s.Revision.Kind == "follow_up",
-                Notices.Personalise(content.En, recipient, "en"), Notices.Personalise(content.Pl, recipient, "pl"), Impact(s.Notice.VulnerabilityId, s.Notice.ProductId));
+            return new CustomerNotice(vulnerabilities[s.Notice.VulnerabilityId!.Value], products[s.Notice.ProductId], s.SentAt, s.Revision.Kind == "follow_up",
+                Notices.Personalise(content.En, recipient, "en"), Notices.Personalise(content.Pl, recipient, "pl"), Impact(s.Notice.VulnerabilityId!.Value, s.Notice.ProductId));
         }).ToList();
 
         var advisories = published.Select(p => new CustomerPublicAdvisory(p.Advisory.TrackingId, vulnerabilities[p.Advisory.VulnerabilityId],
@@ -204,7 +216,8 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
 
         var disclosed = await DisclosedAsync(sent, published, ct);
         var (releases, heldBack) = await ReleasesAsync(own, disclosed, sbom, includeVex, ct);
-        var view = new CustomerView(organisation, customerName, now, own.Total, await InstallationsAsync(own, now, ct), releases, notices, advisories);
+        var view = new CustomerView(organisation, customerName, now, own.Total, await InstallationsAsync(own, now, ct), releases, notices, advisories,
+            await IssuesAsync(customerId, [.. told.Where(s => s.Notice.KnownIssueId is not null)], ct));
         return new(view, heldBack, own, disclosed);
     }
 
@@ -244,13 +257,51 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
                 var revision = g.Max(d => d.Revision);
                 return (Id: g.Key, Revision: revision, SentAt: g.Where(d => d.Revision == revision).Min(d => d.SentAt));
             })
-            .OrderByDescending(n => n.SentAt).Take(MaxNotices).ToList();
+            .OrderByDescending(n => n.SentAt).ToList();
         var ids = newest.Select(n => n.Id).ToList();
         var notices = await db.CustomerCommunications.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        // The limit holds for each kind, so many messages about faults never push out a vulnerability, nor the other way round.
+        newest = [.. newest.GroupBy(n => notices[n.Id].KnownIssueId is null).SelectMany(g => g.Take(MaxNotices)).OrderByDescending(n => n.SentAt)];
+        ids = [.. newest.Select(n => n.Id)];
         var revisions = (await db.CommunicationRevisions.AsNoTracking().Where(r => ids.Contains(r.CommunicationId)).ToListAsync(ct))
             .ToDictionary(r => (r.CommunicationId, r.Number));
         return [.. newest.Select(n => new SentNotice(notices[n.Id], revisions[(n.Id, n.Revision)], n.SentAt))];
     }
+
+    /// <summary>
+    /// Known issues this customer was told about and that still count, with where its own installations stand. Impact on the
+    /// producer's business, references and other customers never get here: the only words are those of the sent message.
+    /// </summary>
+    private async Task<List<CustomerKnownIssue>> IssuesAsync(Guid customerId, List<SentNotice> sent, CancellationToken ct)
+    {
+        var result = new List<CustomerKnownIssue>();
+        foreach (var s in sent)
+        {
+            if (await issues.ForAsync(s.Notice.KnownIssueId!.Value, customerId, ct) is not { } impact)
+            {
+                continue;
+            }
+
+            var content = Notices.Deserialize<NoticeContent>(s.Revision.Content);
+            var recipient = Notices.Deserialize<RecipientList>(s.Revision.Recipients).Customers.First(c => c.CustomerId == customerId);
+            var product = await db.Products.AsNoTracking().Where(p => p.Id == s.Notice.ProductId).Select(p => p.Name).SingleAsync(ct);
+            result.Add(new(impact.Issue.Issue.ExternalId, product, s.SentAt, s.Revision.Kind == "follow_up",
+                Notices.Personalise(content.En, recipient, "en", SubjectKind.KnownIssue), Notices.Personalise(content.Pl, recipient, "pl", SubjectKind.KnownIssue),
+                [.. impact.Rows.Where(r => r.Exposure.Installation.Installation.Status != UnitStatus.Decommissioned)
+                    .OrderBy(r => r.Exposure.Installation.Installation.ExternalId, StringComparer.Ordinal)
+                    .Select(r => new CustomerIssueRow(r.Exposure.Installation.Installation.ExternalId, Standing(r), r.Exposure.Result.ValidUntil))]));
+        }
+
+        return result;
+    }
+
+    private static string Standing(IssueInstallation row) => row.Group switch
+    {
+        IssueGroup.InScope => "release_with_fault",
+        IssueGroup.PossiblyInScope => "may_occur",
+        IssueGroup.InsufficientData => "not_confirmed",
+        _ => row.Reason switch { "release_fixed" => "release_with_fix", "release_without_issue" => "release_without_fault", _ => "conditions_not_met" },
+    };
 
     private sealed record Published(Domain.PublicAdvisories.PublicAdvisory Advisory, int Number, DateTimeOffset ReleasedAt, string Title, string Url);
 
@@ -272,7 +323,7 @@ public sealed class CustomerViews(AftoryDbContext db, Exposure exposure, NodeEva
     /// <summary>Per product, the vulnerabilities this customer was told about.</summary>
     private async Task<Dictionary<Guid, HashSet<Guid>>> DisclosedAsync(List<SentNotice> sent, List<Published> published, CancellationToken ct)
     {
-        var told = sent.Select(s => (s.Notice.ProductId, s.Notice.VulnerabilityId))
+        var told = sent.Select(s => (s.Notice.ProductId, VulnerabilityId: s.Notice.VulnerabilityId!.Value))
             .Concat(published.Select(p => (p.Advisory.ProductId, p.Advisory.VulnerabilityId))).ToList();
         // Told about one identifier of a joined vulnerability is told about the vulnerability (ADR-038).
         var groups = await joined.GroupsAsync([.. told.Select(x => x.VulnerabilityId)], ct);

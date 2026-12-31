@@ -30,11 +30,13 @@ import { AddForm } from '../components/AddForm';
 import { AiAssist, AnswerList, type AiAssistClient } from '../components/AiAssist';
 import { LinkedIdentifiers } from '../components/LinkedIdentifiers';
 import { MetricStrip } from '../components/Metric';
+import { SubjectField, subjectBody, type SubjectChoice } from '../components/SubjectField';
 import { PublicAdvisoryLink, type AdvisoryLinkClient } from '../components/PublicAdvisoryLink';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { ShortListSearch } from '../components/ListTools';
 import { holds } from '../components/listOrder';
+import { subjectWords } from '../components/subjectWords';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { Link, navigate, useFilters, useSearchParam } from '../router';
@@ -93,6 +95,8 @@ const short = (sha: string) => sha.slice(0, 12);
 
 /** Messages the server words in English that a person can act on; shown in the reader's language when known. */
 const knownProblems: [string, MessageKey][] = [
+  ['description of the known issue changed', 'issues.notice.outdated'],
+  ['known issue is withdrawn', 'issues.notice.withdrawn'],
   ['changed meanwhile', 'notices.problem.changed'],
   ['not the revision you saw', 'notices.problem.changed'],
   ['changed since this revision', 'notices.problem.scope'],
@@ -159,7 +163,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
 
   const [{ q = '' }, setFilters] = useFilters(['q'] as const);
   const items = load.kind === 'ready' ? load.value : [];
-  const found = items.filter((i) => holds(q, i.notice.vulnerabilityId, i.notice.productName));
+  const found = items.filter((i) => holds(q, i.notice.subject.identifier, i.notice.subject.title ?? '', i.notice.productName));
   const waiting = items.filter((i) => i.notice.state === 'in_review').length;
   const approved = items.filter((i) => i.notice.state === 'approved').length;
   const missing = items.reduce((n, i) => n + (i.missingContacts > 0 ? 1 : 0), 0);
@@ -220,7 +224,7 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
             <table className="table table--stack">
               <thead>
                 <tr>
-                  <th scope="col">{t('notices.vulnerability')}</th>
+                  <th scope="col">{t('subject.about')}</th>
                   <th scope="col">{t('notices.product')}</th>
                   <th scope="col">{t('notices.recipients')}</th>
                   <th scope="col">{t('notices.state')}</th>
@@ -230,9 +234,9 @@ export function CustomerNotices({ tenant, client = defaultClient }: { tenant: Me
               <tbody>
                 {found.map(({ notice: n, kind, customers, contacts, missingContacts }) => (
                   <tr key={n.id}>
-                    <td data-label={t('notices.vulnerability')}>
+                    <td data-label={t('subject.about')}>
                       <Link href={`/customer-notices/${n.id}`} className="mono">
-                        {n.vulnerabilityId}
+                        {n.subject.identifier}
                       </Link>
                       <span className="hint block">
                         {t(n.origin === 'proposed' ? 'notices.origin.proposed' : 'notices.origin.manual')}
@@ -270,7 +274,7 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
   const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
   const [productId, setProductId] = useState('');
-  const [vulnerabilityId, setVulnerabilityId] = useState('');
+  const [about, setAbout] = useState<SubjectChoice>({ kind: 'vulnerability', value: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -284,11 +288,13 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
     e.preventDefault();
     setBusy(true);
     setError(null);
-    client.createNotice(tenant.tenantId, productId, vulnerabilityId.trim()).then(
+    client.createNotice(tenant.tenantId, productId, subjectBody(about)).then(
       (d) => navigate(`/customer-notices/${d.notice.id}`),
       (err: unknown) => {
         setBusy(false);
-        setError(err instanceof ApiError && err.status === 400 ? t('notices.unknownVulnerability') : t('notices.actionFailed'));
+        setError(
+          about.kind === 'vulnerability' && err instanceof ApiError && err.status === 400 ? t('notices.unknownVulnerability') : t('notices.actionFailed'),
+        );
       },
     );
   };
@@ -305,20 +311,13 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
               required
               all={t('base.chooseProduct')}
               options={products.map((p) => ({ value: p.id, label: p.name }))}
-              onChange={(v) => setProductId(v)}
+              onChange={(v) => {
+                setProductId(v);
+                if (about.kind === 'known_issue') setAbout({ kind: 'known_issue', value: '' });
+              }}
             />
           </label>
-          <label className="field">
-            <span>{t('notices.vulnerability')}</span>
-            <input
-              className="mono"
-              value={vulnerabilityId}
-              onChange={(e) => setVulnerabilityId(e.target.value)}
-              maxLength={128}
-              placeholder="CVE-2026-1234"
-              required
-            />
-          </label>
+          <SubjectField tenant={tenant} productId={productId} choice={about} onChange={setAbout} vulnerabilityLabel={t('notices.vulnerability')} />
         </div>
         {error && (
           <p className="notice" role="alert">
@@ -326,7 +325,7 @@ function StartNotice({ tenant, client }: { tenant: Membership; client: NoticesCl
           </p>
         )}
         <div>
-          <button type="submit" className="button-primary" disabled={busy || productId === '' || vulnerabilityId.trim() === ''}>
+          <button type="submit" className="button-primary" disabled={busy || productId === '' || about.value.trim() === ''}>
             {t('notices.startSubmit')}
           </button>
         </div>
@@ -566,6 +565,7 @@ export function CustomerNoticeDetailPage({
 
   const d = load.value;
   const n = d.notice;
+  const words = subjectWords(n.subject.kind, t);
   const when = (v: string | null) => (v ? formatDateTime(new Date(v)) : '—');
   const reach = deliverable(d);
   const contacts = reach.reduce((sum, c) => sum + c.contacts.length, 0);
@@ -590,10 +590,10 @@ export function CustomerNoticeDetailPage({
           <Link href="/customer-notices">{t('notices.title')}</Link>
         </nav>
         <h1>
-          {t('notices.titleOf').replace('{vulnerability}', '')} <span className="mono-title">{n.vulnerabilityId}</span>
+          {t('notices.titleOf').replace('{vulnerability}', '')} <span className="mono-title">{n.subject.identifier}</span>
         </h1>
         <p className="lead">
-          {t('notices.detailLead').replace('{product}', n.productName)}
+          {words('notices.detailLead').replace('{product}', n.productName)}
           {d.current.kind === 'follow_up' && ` ${t('notices.followUpLead')}`}
         </p>
       </header>
@@ -642,7 +642,7 @@ export function CustomerNoticeDetailPage({
           </div>
           <div>
             <dt>{t('notices.campaign')}</dt>
-            <dd>{n.campaignId ? <Link href={`/campaigns/${n.campaignId}`}>{t('notices.openCampaign')}</Link> : t('notices.noCampaign')}</dd>
+            <dd>{n.campaignId ? <Link href={`/campaigns/${n.campaignId}`}>{t('notices.openCampaign')}</Link> : words('notices.noCampaign')}</dd>
           </div>
         </dl>
         <LinkedIdentifiers linked={d.linked} />
@@ -677,7 +677,7 @@ export function CustomerNoticeDetailPage({
         </div>
         {reach.length === 0 && !d.scopeChanged && ['draft', 'rejected', 'stale', 'in_review'].includes(n.state) && (
           <div className="notice notice--action">
-            <p>{t('notices.approveNobody')}</p>
+            <p>{words('notices.approveNobody')}</p>
             {firstWithout && canWrite && (
               <Link href={`/customers/${firstWithout.customerId}?tab=contact`} className="button-primary">
                 {t('notices.addContact').replace('{name}', firstWithout.name)}
@@ -804,7 +804,7 @@ export function CustomerNoticeDetailPage({
       </section>
 
       <Tabs
-        label={n.vulnerabilityId}
+        label={n.subject.identifier}
         items={tabs.map((x) => ({
           href: x === 'content' ? `/customer-notices/${n.id}` : `/customer-notices/${n.id}?tab=${x}`,
           label: t(`notices.tab.${x}` as MessageKey),
@@ -823,6 +823,8 @@ export function CustomerNoticeDetailPage({
           aiPollMs={aiPollMs}
           content={d.content}
           canWrite={canWrite && editable(n.state)}
+          aiDraft={n.subject.kind === 'vulnerability'}
+          outdated={d.outdated}
           busy={busy}
           onSave={(content, why, aiTaskId) => revise({ content, note: why || undefined, aiTaskId })}
           onTemplate={() => void revise({ useTemplate: true })}
@@ -830,7 +832,9 @@ export function CustomerNoticeDetailPage({
 
         <PreviewPanel tenant={tenant} client={client} detail={d} />
 
-        <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+        {n.subject.kind === 'vulnerability' && (
+          <PublicAdvisoryLink tenant={tenant} noticeId={n.id} approved={n.approvedRevision !== null} client={advisoryClient} />
+        )}
       </div>
 
       {tab === 'recipients' && (
@@ -974,6 +978,7 @@ function RecipientsPanel({
   const [editing, setEditing] = useState<{ customer: NoticeRecipientCustomer; decision: 'exclude' | 'include' } | null>(null);
   const [reason, setReason] = useState('');
   const customers = detail.recipients.customers;
+  const words = subjectWords(detail.notice.subject.kind, t);
 
   const decide = (e: FormEvent) => {
     e.preventDefault();
@@ -990,7 +995,7 @@ function RecipientsPanel({
           {t('notices.recipients')}
           <span className="count">{customers.length}</span>
         </h2>
-        <p className="hint">{t('notices.recipientsLead')}</p>
+        <p className="hint">{words('notices.recipientsLead')}</p>
       </div>
       {customers.length === 0 ? (
         <p className="hint">{t('notices.noCustomers')}</p>
@@ -1014,7 +1019,7 @@ function RecipientsPanel({
                     <span className="hint block mono">{c.externalId}</span>
                   </td>
                   <td data-label={t('notices.why')}>
-                    <span className={`tag tag--flush ${includedTag[c.reason] ?? 'tag--info'}`}>{t(`notices.reason.${c.reason}` as MessageKey)}</span>
+                    <span className={`tag tag--flush ${includedTag[c.reason] ?? 'tag--info'}`}>{words(`notices.reason.${c.reason}` as MessageKey)}</span>
                     <span className="hint block">{t(c.included ? 'notices.included' : 'notices.excluded')}</span>
                     {c.note && <span className="hint block">{c.note}</span>}
                   </td>
@@ -1026,7 +1031,7 @@ function RecipientsPanel({
                             {i.externalId}
                           </Link>{' '}
                           <span className="hint">
-                            {t(`notices.inclusion.${i.inclusion}` as MessageKey)}
+                            {words(`notices.inclusion.${i.inclusion}` as MessageKey)}
                             {i.versions.length > 0 && ` · ${i.versions.join(', ')}`}
                           </span>
                         </li>
@@ -1187,6 +1192,8 @@ function ContentPanel({
   aiPollMs,
   content,
   canWrite,
+  aiDraft,
+  outdated,
   busy,
   onSave,
   onTemplate,
@@ -1197,6 +1204,10 @@ function ContentPanel({
   aiPollMs?: number;
   content: NoticeContent;
   canWrite: boolean;
+  /** Drafts by a model are written about vulnerabilities only. */
+  aiDraft: boolean;
+  /** The known issue is described otherwise now: the text saved again, also as it is, says that somebody checked it. */
+  outdated: boolean;
   busy: boolean;
   onSave: (content: NoticeContent, note: string, aiTaskId?: string) => Promise<boolean>;
   onTemplate: () => void;
@@ -1227,6 +1238,11 @@ function ContentPanel({
         <h2 id="notice-content">{t('notices.content')}</h2>
         <p className="hint">{t('notices.contentLead')}</p>
       </div>
+      {outdated && (
+        <p className="notice" role="status">
+          {t('issues.notice.outdated')}
+        </p>
+      )}
       <div className="segmented" role="group" aria-label={t('notices.language')}>
         {noticeLanguages.map((l) => (
           <button key={l} type="button" className="segmented__option" aria-pressed={language === l} onClick={() => setLanguage(l)}>
@@ -1251,8 +1267,8 @@ function ContentPanel({
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
           </label>
           <div className="actions-row">
-            <button type="submit" className="button-secondary" disabled={busy || !changed}>
-              {t('notices.saveRevision')}
+            <button type="submit" className="button-secondary" disabled={busy || !(changed || outdated)}>
+              {t(outdated && !changed ? 'issues.notice.checked' : 'notices.saveRevision')}
             </button>
             <button type="button" className="button-quiet" disabled={busy || changed} onClick={onTemplate}>
               {t('notices.useTemplate')}
@@ -1265,7 +1281,7 @@ function ContentPanel({
           <pre className="mail-preview__body">{content[language].body}</pre>
         </article>
       )}
-      {canWrite && (
+      {canWrite && aiDraft && (
         <AiAssist
           key={language}
           tenant={tenant}

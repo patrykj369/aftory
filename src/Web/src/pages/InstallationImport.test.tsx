@@ -13,7 +13,7 @@ const tenant = (roles: Membership['roles']): Membership => ({ tenantId: 't1', sl
 const preview = (over: Partial<Import> = {}): Import => ({
   id: 'imp1',
   status: 'previewed',
-  files: { customers: false, installations: true, nodes: false },
+  files: { customers: false, installations: true, nodes: false, environment: false },
   rows: { new: 2, unchanged: 0, changed: 0, rejected: 0 },
   errorCount: 0,
   errors: [],

@@ -43,11 +43,11 @@ Każda tabela organizacji ma opis w `ProductScopes`. Test porównuje opis ze sch
 
 | Rodzaj | Ile tabel | Co widzi osoba z ograniczeniem |
 |---|---|---|
-| Ma produkt wprost | 12 | Wiersze swoich produktów |
-| Dziedziczy produkt | 45 | Jak wyżej. Kolumnę `product_id` wypełnia wyzwalacz `<tabela>_product` z rekordu nadrzędnego, więc nie da się jej podać z zewnątrz, a polityka nie łączy tabel |
+| Ma produkt wprost | 17 | Wiersze swoich produktów |
+| Dziedziczy produkt | 53 | Jak wyżej. Kolumnę `product_id` wypełnia wyzwalacz `<tabela>_product` z rekordu nadrzędnego, więc nie da się jej podać z zewnątrz, a polityka nie łączy tabel |
 | Powiązana | 7 | Wiersz, do którego prowadzi widoczny rekord: klient z instalacją swojego produktu, podatność znaleziona w swoim produkcie, działanie z katalogu |
-| Tylko bez ograniczenia | 10 | Nic: audyt, zaproszenia, mapowanie grup, plany całej firmy, zgłoszenia podatności, linki i pakiety dla klientów, importy instalacji |
-| Wspólna | 34 | To samo co inni. Każda ma w kodzie powód, na przykład zasady dowodów, które są jedne dla wszystkich |
+| Tylko bez ograniczenia | 12 | Nic: audyt, zaproszenia, mapowanie grup, plany całej firmy, zgłoszenia podatności, linki i pakiety dla klientów, importy instalacji |
+| Wspólna | 37 | To samo co inni. Każda ma w kodzie powód, na przykład zasady dowodów, które są jedne dla wszystkich |
 
 ## 4. Wyjątek w kodzie
 

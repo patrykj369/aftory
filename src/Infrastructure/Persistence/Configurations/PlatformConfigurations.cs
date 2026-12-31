@@ -39,6 +39,20 @@ internal static class SnakeEnum
 public static class SnakeEnumPublic
 {
     public static string ToWire<T>(T value) where T : struct, Enum => SnakeEnum.ToWire(value);
+
+    /// <summary>The value a wire name stands for, or null when no value has this name.</summary>
+    public static T? Parse<T>(string? wire) where T : struct, Enum
+    {
+        foreach (var value in Enum.GetValues<T>())
+        {
+            if (SnakeEnum.ToWire(value) == wire)
+            {
+                return value;
+            }
+        }
+
+        return null;
+    }
 }
 
 internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEvent>

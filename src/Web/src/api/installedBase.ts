@@ -175,8 +175,8 @@ export const recordTopology = (
   input: { nodeExternalIds: string[]; confirmedAt: string; validUntil?: string; source: TopologySource; note?: string },
 ) => api<TopologyObservation>(`/installations/${enc(installationId)}/topology-observations`, { method: 'POST', tenantId, body: input });
 
-export type ImportFile = 'customers' | 'installations' | 'nodes';
-export const importFiles: ImportFile[] = ['customers', 'installations', 'nodes'];
+export type ImportFile = 'customers' | 'installations' | 'nodes' | 'environment';
+export const importFiles: ImportFile[] = ['customers', 'installations', 'nodes', 'environment'];
 
 export interface ImportError {
   file: ImportFile;

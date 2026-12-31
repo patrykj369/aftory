@@ -79,7 +79,7 @@ describe('AppShell', () => {
   it('puts the screens of one subject side by side and keeps the menu entry marked', () => {
     shell(['administrator'], '/installations/versions');
     const tabs = screen.getByRole('navigation', { name: 'Installations' });
-    expect(names(tabs)).toEqual(['All installations', 'Versions in use', 'Offline reports']);
+    expect(names(tabs)).toEqual(['All installations', 'Versions in use', 'Upgrades', 'Offline reports']);
     expect(within(tabs).getByRole('link', { name: 'Versions in use' }).getAttribute('aria-current')).toBe('page');
     expect(within(tabs).getByRole('link', { name: 'All installations' }).getAttribute('aria-current')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
@@ -96,7 +96,7 @@ describe('AppShell', () => {
     const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' });
     expect(within(nav).queryByRole('link', { name: 'Zgłoszenia podatności' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Ustawienia' })).toBeTruthy();
-    expect(names(screen.getByRole('navigation', { name: 'Instalacje' }))).toEqual(['Wszystkie instalacje', 'Wersje w użyciu']);
+    expect(names(screen.getByRole('navigation', { name: 'Instalacje' }))).toEqual(['Wszystkie instalacje', 'Wersje w użyciu', 'Aktualizacje']);
   });
 
   it('leads back to the settings from a page that belongs there', () => {

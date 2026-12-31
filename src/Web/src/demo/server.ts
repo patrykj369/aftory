@@ -85,6 +85,18 @@ const narrowing: { path: RegExp; fields: Record<string, (item: Item, wanted: str
       q: (i, wanted) => says(wanted, i.installationExternalId, nameIn(i.customer), nameIn(i.product)),
     },
   },
+  {
+    path: /^known-issues$/,
+    fields: {
+      q: (i, wanted) => holds(i.issue as Item, wanted),
+      productId: (i, wanted) => ((i.issue as Item).product as Item).id === wanted,
+      category: (i, wanted) => ((i.issue as Item).content as Item).category === wanted,
+      severity: (i, wanted) => ((i.issue as Item).content as Item).severity === wanted,
+      status: (i, wanted) => (i.issue as Item).status === wanted,
+    },
+  },
+  { path: /^known-issues\/[^/]+\/impact$/, fields: { group: is('group') } },
+  { path: /^products\/[^/]+\/upgrade-readiness$/, fields: { group: is('outcome') } },
   { path: /^security-alerts$/, fields: { state: among('state') } },
   { path: /^advisory-matches$/, fields: { state: among('state') } },
   { path: /^customer-notices$/, fields: { state: (n, wanted) => among('state')(n.notice as Item, wanted) } },
@@ -193,6 +205,15 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         })),
       ],
       [
+        'known_issue',
+        all('known-issues')
+          .map((i) => i.issue as Item)
+          .map((i) => {
+            const title = (i.content as { title: string }).title;
+            return { id: i.id, title, context: [i.externalId, nameIn(i.product)], by: [i.externalId] };
+          }),
+      ],
+      [
         'installation',
         all('installations?includeDecommissioned=true').map((i) => ({
           id: i.id,
@@ -208,7 +229,10 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         'campaign',
         all('campaigns')
           .map((c) => c.campaign as Item)
-          .map((c) => ({ id: c.id, title: c.title, context: [c.vulnerabilityId, c.productName], by: [c.vulnerabilityId] })),
+          .map((c) => {
+            const about = (c.subject as { identifier: string }).identifier;
+            return { id: c.id, title: c.title, context: [about, c.productName], by: [about] };
+          }),
       ],
     ];
     const groups = kinds.flatMap(([kind, records]) => {
@@ -242,6 +266,9 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
       const field = params.has('introduced') ? 'introduced' : 'fixedIn';
       return { status: 400, body: { title: 'Not recorded', errors: { [field]: ['Not recorded'] } }, refused: 'action' };
     }
+    // A release after its end of support is a target only for somebody who means it (docs/115 §6).
+    if (found === undefined && /\/upgrade-(readiness|path)$/.test(path) && kept.has(nameOf(path, [...params, ['allowUnsupported', 'true']])))
+      return { status: 409, body: { detail: 'Support of this release has ended.', code: 'target_support_ended' } };
     // Nobody in the invented company entered a version by hand; its servers are measured.
     if (found === undefined && /^installations\/[^/]+\/declared-versions$/.test(path)) return { status: 200, body: { items: [] } };
     // A vulnerability nobody has assessed in a release has an empty history.
@@ -274,7 +301,8 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         items: items.slice(from, to),
         ...(list.page && { page: { ...list.page, total: items.length, nextCursor } }),
         ...('matching' in list && { matching: items.length, nextCursor }),
-        ...('total' in list && { total: items.length }),
+        // Where the answer counts both, one is of everybody and only the other of what is listed.
+        ...('total' in list && !('groups' in list) && { total: items.length }),
       },
     };
   }
@@ -525,6 +553,15 @@ export function createServer(recording: Recording, locale: () => Locale, now: ()
         countTasks(task.campaignId);
         return { status: 200, body: task };
       }
+    }
+    if (path === 'patch-strategies/preview') {
+      const first = kept.get(
+        nameOf(
+          path,
+          Object.entries(body).map(([k, v]) => [k, String(v)]),
+        ),
+      );
+      if (first) return { status: 200, body: first };
     }
     if (path.startsWith('plans/') && step === 'approve') return approve(id);
     if (path === 'planner/approve') return approveCompany(body as never);

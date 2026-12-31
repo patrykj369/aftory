@@ -165,13 +165,19 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         ["evidenceId"] = "observations",
         ["exceptionId"] = "campaign_exceptions",
         ["installationId"] = "installations",
+        ["issueId"] = "known_issues",
         ["linkId"] = "jira_links",
+        ["/installations/linkId"] = "installation_links",
+        ["upgradePlanId"] = "upgrade_plans",
+        ["comparisonId"] = "patch_comparisons",
+        ["decisionId"] = "patch_decisions",
         ["matchId"] = "advisory_matches",
         ["nodeId"] = "nodes",
         ["noticeId"] = "customer_communications",
         ["planId"] = "campaign_plans",
         ["productId"] = "products",
         ["publicAdvisoryId"] = "public_advisories",
+        ["referenceId"] = "known_issue_references",
         ["releaseId"] = "releases",
         ["revisionId"] = "sbom_revisions",
         ["replyId"] = "customer_scan_replies",
@@ -262,7 +268,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         async Task<List<string>> Names(string table, string column) =>
             await world.SqlAsync($"SELECT DISTINCT t.{column} FROM aftory.{table} t WHERE t.tenant_id = '{world.Tenant}' AND NOT ({Visible(ProductScopes.Of(table)!)})");
         string[] names = [.. await Names("products", "name"), .. await Names("customers", "name"), .. await Names("customers", "external_id"),
-            .. await Names("installations", "external_id"), .. await Names("releases", "external_id"), .. await Names("vulnerabilities", "identifier"),
+            .. await Names("installations", "external_id"), .. await Names("releases", "external_id"), .. await Names("vulnerabilities", "identifier"), .. await Names("known_issues", "external_id"),
             .. await Names("campaigns", "title"), .. await Names("fleet_report_schedules", "name"), "zorvik-pit-1", "Visit the Zorvik pit"];
         Assert.Contains("Halvorn Gateway", names);
         Assert.Contains("Zorvik Mining", names);
@@ -377,7 +383,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
             }
 
             // The questions and briefs name records in the query.
-            foreach (var (name, table) in new[] { ("installationId", "installations"), ("customerId", "customers"), ("campaignId", "campaigns"), ("scheduleId", "fleet_report_schedules"), ("releaseId", "releases") })
+            foreach (var (name, table) in new[] { ("installationId", "installations"), ("customerId", "customers"), ("campaignId", "campaigns"), ("scheduleId", "fleet_report_schedules"), ("releaseId", "releases"), ("targetReleaseId", "releases") })
             {
                 asks.AddRange(Fill(route, ids, 1, ["CVE-2024-21907"]).SelectMany(f => new[] { ids[table].FirstOrDefault(), hidden[table].FirstOrDefault() }.OfType<string>()
                     .SelectMany(id => new[] { $"?{name}={id}", $"?{name}={id}&vulnerabilityId=CVE-2024-21907&limit=200" }).Select(q => (route, route.Path(f) + q))));
@@ -620,8 +626,8 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
 
         var everything = await Get(world.Administrator, "campaigns");
         var mine = await Get(world.Limited, "campaigns");
-        Assert.Equal(4, everything["items"]!.AsArray().Count);
-        Assert.Equal(2, mine["items"]!.AsArray().Count);
+        Assert.Equal(7, everything["items"]!.AsArray().Count);
+        Assert.Equal(4, mine["items"]!.AsArray().Count);
         Assert.Equal(["Halvorn Desk"], (await Get(world.Limited, "products"))["items"]!.AsArray().Select(p => p!["name"]!.GetValue<string>()));
 
         // The same campaign answers the same to both, so nothing in it was quietly left out.
@@ -675,13 +681,32 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
             return rows;
         }
 
+        // The version before the scopes knew no campaign about a known issue, so going back to it is refused while one exists
+        // (T-KI-08). Here the way back is only a means to get old rows: those campaigns go first.
+        await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync("20261226130327_InvitedPeopleAndMailboxes"));
+        // The refusal came after younger migrations had gone; each is a step of its own.
+        await db.GetService<IMigrator>().MigrateAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            DO $$ DECLARE t text; BEGIN
+                SET LOCAL session_replication_role = replica;
+                FOR t IN SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables b USING (table_schema, table_name)
+                    WHERE c.table_schema = 'aftory' AND c.column_name = 'campaign_id' AND b.table_type = 'BASE TABLE' LOOP
+                    EXECUTE format('DELETE FROM aftory.%I WHERE campaign_id IN (SELECT id FROM aftory.campaigns WHERE known_issue_id IS NOT NULL)', t);
+                END LOOP;
+                DELETE FROM aftory.campaigns WHERE known_issue_id IS NOT NULL;
+            END $$;
+            """);
         var before = await Products();
         Assert.True(before.Select(r => r.Split(' ')[0]).Distinct().Count() > 25, "the story fills too few tables to prove anything");
         Assert.Contains(before, r => r.Contains(world.Gateway.ToString(), StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261226130327_InvitedPeopleAndMailboxes");
         Assert.Empty(await db.Database.SqlQueryRaw<string>("SELECT policyname::text AS \"Value\" FROM pg_policies WHERE policyname = 'product_scope'").ToListAsync());
+        var tables = await db.Database.SqlQueryRaw<string>("SELECT table_name::text AS \"Value\" FROM information_schema.tables WHERE table_schema = 'aftory'").ToListAsync();
         await migrator.MigrateAsync();
-        Assert.Equal(before, await Products());
+        // Tables younger than the scopes come back empty; they never had a row without its product.
+        var younger = before.Select(r => r.Split(' ')[0]).Distinct().Where(t => !tables.Contains(t) && t is not ("loaded_files" or "process_watches")).ToList();
+        Assert.All(younger, t => Assert.Matches("^(known_issue|environment_fact|upgrade_|installation_link|patch_)", t));
+        Assert.Equal(before.Where(r => !younger.Contains(r.Split(' ')[0])), await Products());
     }
 }

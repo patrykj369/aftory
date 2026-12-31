@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-using System.Globalization;
 using Aftory.Api.Auth;
 using Aftory.Api.Http;
 using Aftory.Domain.Findings;
@@ -49,7 +48,7 @@ internal static class AssessmentEndpoints
                 }
 
                 var latest = revisions.Count == 0 ? 0 : revisions[0].Revision;
-                response.Headers.ETag = Tag(latest);
+                Revisions.Tag(response, latest);
                 return TypedResults.Ok(new HistoryDto(vulnerabilityId, latest, revisions.Select(a => ToDto(a, vulnerabilityId)).ToList()));
             })
             .WithName("GetAssessmentHistory").WithTags("Findings and assessments").RequireTenant(Roles.All).WithinProducts();
@@ -57,9 +56,9 @@ internal static class AssessmentEndpoints
         app.MapPut("/api/v1/releases/{releaseId:guid}/assessments/{vulnerabilityId}", async (Guid releaseId, string vulnerabilityId, AssessmentBody body,
                 HttpRequest request, HttpResponse response, MemberContext member, ReleaseAssessments assessments, CancellationToken ct) =>
             {
-                if (IfMatch(request) is not { } expected)
+                if (Revisions.IfMatch(request) is not { } expected)
                 {
-                    return PreconditionRequired();
+                    return Revisions.Required();
                 }
 
                 if (body.Outcome is null || !TryOutcome(body.Outcome, out var outcome))
@@ -76,11 +75,11 @@ internal static class AssessmentEndpoints
                     case ReviseOutcome.Invalid:
                         return TypedResults.ValidationProblem(result.Errors!.ToDictionary(e => e.Key, e => new[] { e.Value }));
                     case ReviseOutcome.PreconditionFailed:
-                        response.Headers.ETag = Tag(result.CurrentRevision);
+                        Revisions.Tag(response, result.CurrentRevision);
                         return TypedResults.Problem(statusCode: 412, title: "Precondition failed",
                             detail: $"The assessment changed meanwhile; the latest revision is {result.CurrentRevision}. Reload it and write your change on top.");
                     default:
-                        response.Headers.ETag = Tag(result.Assessment!.Revision);
+                        Revisions.Tag(response, result.Assessment!.Revision);
                         return TypedResults.Ok(ToDto(result.Assessment, vulnerabilityId));
                 }
             })
@@ -89,9 +88,9 @@ internal static class AssessmentEndpoints
         app.MapPost("/api/v1/assessments/{assessmentId:guid}/approve", async (Guid assessmentId, HttpRequest request, HttpResponse response,
                 MemberContext member, ReleaseAssessments assessments, CancellationToken ct) =>
             {
-                if (IfMatch(request) is not { } expected)
+                if (Revisions.IfMatch(request) is not { } expected)
                 {
-                    return PreconditionRequired();
+                    return Revisions.Required();
                 }
 
                 if (await assessments.FindAsync(assessmentId, ct) is not { } found)
@@ -116,28 +115,9 @@ internal static class AssessmentEndpoints
 
     private static Microsoft.AspNetCore.Http.HttpResults.Ok<AssessmentDto> Approved(HttpResponse response, Assessment a, string vulnerabilityId)
     {
-        response.Headers.ETag = Tag(a.Revision);
+        Revisions.Tag(response, a.Revision);
         return TypedResults.Ok(ToDto(a, vulnerabilityId));
     }
-
-    private static string Tag(int revision) => $"\"{revision.ToString(CultureInfo.InvariantCulture)}\"";
-
-    /// <summary>The revision number from If-Match: "3", W/"3" or 3. Null when the header is missing or not a revision.</summary>
-    private static int? IfMatch(HttpRequest request)
-    {
-        var value = request.Headers.IfMatch.ToString().Trim();
-        if (value.StartsWith("W/", StringComparison.Ordinal))
-        {
-            value = value[2..];
-        }
-
-        value = value.Trim('"');
-        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
-    }
-
-    private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult PreconditionRequired() =>
-        TypedResults.Problem(statusCode: 428, title: "Precondition required",
-            detail: "Send If-Match with the latest revision you have seen (\"0\" when there is none yet), so two people cannot overwrite each other.");
 
     private static bool TryOutcome(string value, out AssessmentOutcome outcome)
     {

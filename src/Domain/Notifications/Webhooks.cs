@@ -29,6 +29,9 @@ public enum WebhookTopic
 
     /// <summary>Security alerts of advisory monitoring (PSCP-091) that an alert rule sends to webhooks.</summary>
     Vulnerabilities = 4,
+
+    /// <summary>A known issue was approved, or came back after its campaign was closed (docs/114 §8). Ids only.</summary>
+    KnownIssues = 5,
 }
 
 public enum WebhookDeliveryStatus
@@ -124,6 +127,7 @@ public static class WebhookWire
         WebhookTopic.EvidenceExpiring => "evidence_expiring",
         WebhookTopic.Reports => "reports",
         WebhookTopic.Vulnerabilities => "vulnerabilities",
+        WebhookTopic.KnownIssues => "known_issues",
         _ => throw new ArgumentOutOfRangeException(nameof(topic)),
     };
 
@@ -133,6 +137,7 @@ public static class WebhookWire
         "evidence_expiring" => WebhookTopic.EvidenceExpiring,
         "reports" => WebhookTopic.Reports,
         "vulnerabilities" => WebhookTopic.Vulnerabilities,
+        "known_issues" => WebhookTopic.KnownIssues,
         _ => null,
     };
 
@@ -316,6 +321,8 @@ public static class WebhookTexts
                 _ => "A new customer evidence pack is ready.",
             },
             "vulnerability.alert" => VulnerabilityText(Data("priority"), Data("change"), Data("releases"), Data("stage").StartsWith("escalation", StringComparison.Ordinal), pl),
+            "known_issue.approved" => pl ? "Zatwierdzono znany problem albo zmianę jego treści." : "A known issue, or a change to what it says, was approved.",
+            "known_issue.returned" => pl ? "Znany problem wrócił: jego kampania jest znowu otwarta." : "A known issue is back: its campaign is open again.",
             "webhook.test" => pl ? "Wiadomość testowa z Aftory: webhook działa." : "Test message from Aftory: the webhook works.",
             _ => e.Type,
         };

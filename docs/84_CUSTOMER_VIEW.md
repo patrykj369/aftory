@@ -60,6 +60,7 @@ Błędna albo niepełna konfiguracja zatrzymuje start z opisem, zamiast ujawnić
 |---|---|---|
 | Instalacje | Identyfikator, produkt, środowisko, wersja, liczba maszyn bez potwierdzenia, wsparcie i jego koniec | Wersja tylko z aktualnego, zweryfikowanego dowodu; inaczej „niepotwierdzona”. Wycofane instalacje pominięte, do 500 na stronie z podaną liczbą wszystkich |
 | Komunikaty | Treść wysłana do tego klienta i stan jego instalacji teraz | Tylko komunikat, który serwer poczty przyjął dla kontaktu tego klienta; najnowsza wysłana rewizja; do 50 |
+| Znane problemy | Numer, tytuł, objawy i obejście z wysłanego komunikatu oraz stan instalacji tego klienta | Dopiero po wysłaniu komunikatu do tego klienta. Wpływ biznesowy, odnośniki i notatki nigdy nie wychodzą ([docs/114](114_KNOWN_ISSUES.md) §8) |
 | Komunikaty publiczne | Tytuł, wersja i odnośnik do opublikowanego advisory | Tylko dla produktów, które klient ma; do 50 |
 | Pliki | SBOM i VEX wersji potwierdzonych u klienta | Tylko, gdy link na nie pozwala; razem do 32 MiB, plik ponad to jest wymieniony jako pominięty |
 

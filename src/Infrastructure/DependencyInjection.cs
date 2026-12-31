@@ -127,6 +127,20 @@ public static class DependencyInjection
         services.AddScoped<Findings.ReleaseAssessments>();
         services.AddScoped<Findings.JoinedVulnerabilities>();
         services.AddScoped<Findings.VulnerabilityIdentities>();
+        services.AddScoped<KnownIssues.KnownIssueRegistry>();
+        services.AddScoped<KnownIssues.KnownIssueAssessments>();
+        services.AddScoped<KnownIssues.IssueConditionEvaluator>();
+        services.AddScoped<KnownIssues.KnownIssueImpact>();
+        services.AddScoped<Campaigns.IssueCampaignScope>();
+        services.AddScoped<KnownIssues.KnownIssueStatements>();
+        services.AddScoped<Environments.EnvironmentComponents>();
+        services.AddScoped<Environments.InstallationEnvironments>();
+        services.AddScoped<Upgrades.UpgradePolicies>();
+        services.AddScoped<Upgrades.UpgradeEvaluator>();
+        services.AddScoped<Campaigns.CampaignTaskDrafts>();
+        services.AddScoped<Upgrades.UpgradePlans>();
+        services.AddScoped<Strategies.PatchStrategyService>();
+        services.AddScoped<Upgrades.InstallationLinkService>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnSbomRevision>();
         services.AddScoped<IOutboxHandler, Findings.ReviewOnFindingNotReported>();
         services.AddScoped<Evidence.SourceRegistry>();
@@ -217,8 +231,14 @@ public static class DependencyInjection
         services.AddScoped<Campaigns.Overview>();
         services.AddScoped<Reporting.WaitingCounts>();
         services.AddSingleton<Campaigns.CampaignReviewSweep>();
+        foreach (var type in new[] { Environments.InstallationEnvironments.Changed, "environment.dictionary_changed" })
+        {
+            services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReturnConditionedInstallations(sp.GetRequiredService<Campaigns.IssueCampaignScope>(),
+                sp.GetRequiredService<Campaigns.CampaignClosure>(), type));
+        }
+
         foreach (var type in new[] { "node.evaluated", "assessment.approved", "assessment.review_required", "installation.scope_changed", "policy.changed",
-            "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed" })
+            "source.trust_changed", "campaign.exception_revoked", "vulnerability.identity_changed", "known_issue.approved", "known_issue.assessments_changed" })
         {
             services.AddScoped<IOutboxHandler>(sp => new Campaigns.ReviewClosedCampaigns(sp.GetRequiredService<AftoryDbContext>(),
                 sp.GetRequiredService<Campaigns.CampaignClosure>(), type));

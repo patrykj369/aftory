@@ -225,6 +225,7 @@ export function SourceDetail({
 
           {s.allowedKinds.includes('pipeline') && <PipelineUse />}
           {s.allowedKinds.includes('installed-base') && <InstalledBaseUse apply={s.applyInstalledBase} />}
+          {s.allowedKinds.includes('environment') && <EnvironmentUse />}
           {s.allowedKinds.includes('runtime') && s.type === 'collector' && <CollectorUse />}
           {s.allowedKinds.includes('runtime') && <MeasurementUse />}
         </>
@@ -1192,6 +1193,36 @@ export function InstalledBaseUse({ apply }: { apply: boolean }) {
         <li>{t('installedBaseSync.match')}</li>
         <li>{t(apply ? 'installedBaseSync.applied' : 'installedBaseSync.review')}</li>
         <li>{t('installedBaseSync.same')}</li>
+        <li>{t('pipeline.token')}</li>
+      </ul>
+    </section>
+  );
+}
+
+/** How a monitoring system or an inventory sends what runs around the product (FR-113, docs/115 §4). */
+export function EnvironmentUse() {
+  const { t } = useI18n();
+  const command = [
+    'curl -sS -X POST "$AFTORY_URL/api/v1/ingest/environment" \\',
+    '  -H "Authorization: Bearer $AFTORY_TOKEN" -H "Content-Type: application/json" \\',
+    `  -d '{"schemaVersion":1,"items":[{"installationExternalId":"<id>","componentKey":"postgresql","value":"15.4","observedAt":"2027-01-15T08:00:00Z"}]}'`,
+  ];
+  return (
+    <section className="panel" aria-labelledby="source-environment">
+      <div>
+        <h2 id="source-environment">{t('env.send')}</h2>
+        <p className="hint">{t('env.sendLead')}</p>
+      </div>
+      <pre className="command" aria-label={t('env.sendCommand')}>
+        {command.join('\n')}
+      </pre>
+      <ul className="change-list">
+        <li>{t('env.sendTime')}</li>
+        <li>{t('env.sendServer')}</li>
+        <li>{t('env.sendAbsent')}</li>
+        <li>
+          {t('env.sendComponents')} <Link href="/settings/environment">{t('env.title')}</Link>
+        </li>
         <li>{t('pipeline.token')}</li>
       </ul>
     </section>

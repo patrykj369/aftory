@@ -140,7 +140,7 @@ public sealed class WebhookService(AftoryDbContext db, WebhookOptions options, I
 
         if (Topics(input.Topics) is not { } topics)
         {
-            return new(WebhookOutcome.Invalid, null, "topics", "One or more of: alerts, evidence_expiring, reports.");
+            return new(WebhookOutcome.Invalid, null, "topics", "One or more of: alerts, evidence_expiring, reports, known_issues.");
         }
 
         if (await db.WebhookEndpoints.AnyAsync(e => e.Name == name, ct))
@@ -239,7 +239,7 @@ public sealed class WebhookService(AftoryDbContext db, WebhookOptions options, I
         {
             if (Topics(input.Topics) is not { } topics)
             {
-                return new(WebhookOutcome.Invalid, null, "topics", "One or more of: alerts, evidence_expiring, reports.");
+                return new(WebhookOutcome.Invalid, null, "topics", "One or more of: alerts, evidence_expiring, reports, known_issues.");
             }
 
             endpoint.Topics = topics;

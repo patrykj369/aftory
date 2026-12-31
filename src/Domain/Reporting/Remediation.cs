@@ -84,6 +84,8 @@ public sealed record RemediationSituation
     public int Affected { get; init; }
     public int Undecided { get; init; }
 
+    /// <summary>False for a known issue: no public source writes about it, so there is nothing to check.</summary>
+    public bool AdvisoryApplies { get; init; } = true;
     public bool AdvisoryKnown { get; init; }
     public bool AdvisoryWithdrawn { get; init; }
     public bool FixInSource { get; init; }
@@ -145,7 +147,7 @@ public static class RemediationRules
         var open = s.Affected + s.Undecided + s.NewInstallations > 0;
         var toAssess = s.ReleasesNotAssessed + s.ReleasesToReview;
         // What the source says matters while someone still has to assess, or has nothing to move the affected ones to.
-        if ((toAssess > 0 || (s.Affected > 0 && !s.FixedReleaseKnown)) && (!s.AdvisoryKnown || s.AdvisoryWithdrawn || !s.FixInSource))
+        if (s.AdvisoryApplies && (toAssess > 0 || (s.Affected > 0 && !s.FixedReleaseKnown)) && (!s.AdvisoryKnown || s.AdvisoryWithdrawn || !s.FixInSource))
         {
             Add(RemediationActions.CheckAdvisory, null, null, !s.AdvisoryKnown ? RemediationReasons.NoAdvisory
                 : s.AdvisoryWithdrawn ? RemediationReasons.AdvisoryWithdrawn : RemediationReasons.NoFixInSource);

@@ -31,6 +31,10 @@ import { InstallationLifecyclePanel, type LifecycleClient } from '../components/
 import { HistoryList, ReasonForm, TopologyBadge, UnitStatusBadge } from '../components/InstalledBase';
 import { MissingData } from '../components/MissingData';
 import { StandingPanel } from '../components/Standing';
+import { InstallationEnvironmentPanel } from '../components/InstallationEnvironment';
+import { InstallationLinksPanel } from '../components/InstallationLinksPanel';
+import { UpgradePathPanel } from '../components/UpgradePathPanel';
+import { InstallationIssuesPanel } from '../components/KnownIssuePanels';
 import { Tabs } from '../components/Tabs';
 import { TechnicalDetails } from '../components/TechnicalDetails';
 import { useI18n } from '../i18n/I18nProvider';
@@ -64,7 +68,7 @@ const defaultClient: Api = { ...baseApi, listReleases: productsApi.listReleases 
 
 type Load<T> = { kind: 'loading' } | { kind: 'missing' } | { kind: 'failed' } | { kind: 'ready'; value: T };
 
-const tabs = ['servers', 'updates', 'history'] as const;
+const tabs = ['servers', 'issues', 'updates', 'environment', 'history'] as const;
 type Tab = (typeof tabs)[number];
 
 /** Value for a datetime-local input, in the browser's time zone. */
@@ -306,6 +310,8 @@ export function InstallationDetail({
         </>
       )}
 
+      {tab === 'issues' && <InstallationIssuesPanel tenant={tenant} installationId={i.id} />}
+
       {tab === 'updates' &&
         (decommissioned ? (
           <p className="hint">{t('installation.noUpdates')}</p>
@@ -313,8 +319,16 @@ export function InstallationDetail({
           <>
             <InstallationLifecyclePanel tenant={tenant} installationId={i.id} editable={editable} client={lifecycle} />
             <FleetPanel tenant={tenant} installationId={i.id} client={fleet} />
+            <UpgradePathPanel tenant={tenant} installation={i} />
           </>
         ))}
+
+      {tab === 'environment' && (
+        <>
+          <InstallationEnvironmentPanel tenant={tenant} installationId={i.id} nodes={nodes ?? []} editable={editable && !decommissioned} />
+          <InstallationLinksPanel tenant={tenant} installation={i} editable={editable && !decommissioned} />
+        </>
+      )}
 
       {tab === 'history' && (
         <section className="panel" aria-labelledby="installation-history-title">

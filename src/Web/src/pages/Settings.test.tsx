@@ -25,7 +25,7 @@ describe('Settings', () => {
       'Organisation',
       'This installation',
     ]);
-    expect(links()).toHaveLength(15);
+    expect(links()).toHaveLength(16);
     const sources = screen.getByRole('region', { name: 'Data sources' });
     expect(within(sources).getByRole('link', { name: 'Vulnerability sources' }).getAttribute('href')).toBe('/settings/vulnerability-sources');
   });
@@ -36,6 +36,7 @@ describe('Settings', () => {
       'Vulnerability sources',
       'KEV and EPSS',
       'Action catalogue',
+      'Customer environment',
       'My alert channels',
       'API tokens',
       'AI assistant',

@@ -16,6 +16,7 @@ import type { Product } from '../api/products';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
 import { currentSearch, Link, navigate, useFilters } from '../router';
+import { SubjectField, subjectBody, type SubjectChoice } from '../components/SubjectField';
 import { canEditRegistry } from './Products';
 
 export type CampaignsClient = Pick<typeof campaignsApi, 'listCampaigns' | 'createCampaign'> & Pick<typeof productsApi, 'listProducts'>;
@@ -57,7 +58,7 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
   const items = sorted(
     all.filter(
       (c) =>
-        holds(q, c.campaign.title, c.campaign.vulnerabilityId, c.campaign.productName, c.campaign.ownerRef) &&
+        holds(q, c.campaign.title, c.campaign.subject.identifier, c.campaign.subject.title ?? '', c.campaign.productName, c.campaign.ownerRef) &&
         (!status || isOpen(c) === (status === 'open')) &&
         (!productId || c.campaign.productId === productId),
     ),
@@ -146,7 +147,7 @@ export function Campaigns({ tenant, client = defaultClient }: { tenant: Membersh
                     <td data-label={t('campaigns.campaign')}>
                       <Link href={`/campaigns/${c.id}`}>{c.title}</Link>
                       <span className="hint observation__sub">
-                        <span className="mono">{c.vulnerabilityId}</span> · {c.productName} · {c.ownerRef}
+                        <span className="mono">{c.subject.identifier}</span> · {c.productName} · {c.ownerRef}
                       </span>
                       <ExploitBadge value={exploitation} />
                     </td>
@@ -175,7 +176,12 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
   const params = new URLSearchParams(currentSearch());
   const [products, setProducts] = useState<Product[]>([]);
   const [productId, setProductId] = useState(params.get('productId') ?? '');
-  const [vulnerability, setVulnerability] = useState(params.get('vulnerabilityId') ?? '');
+  const [about, setAbout] = useState<SubjectChoice>(
+    params.has('knownIssueId')
+      ? { kind: 'known_issue', value: params.get('knownIssueId') ?? '' }
+      : { kind: 'vulnerability', value: params.get('vulnerabilityId') ?? '' },
+  );
+  const [issueNumber, setIssueNumber] = useState(params.get('issue') ?? '');
   const [owner, setOwner] = useState('');
   const [due, setDue] = useState('');
   const [title, setTitle] = useState('');
@@ -195,12 +201,12 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
     client
       .createCampaign(tenant.tenantId, {
         productId,
-        vulnerabilityId: vulnerability.trim(),
+        ...subjectBody(about),
         ownerRef: owner.trim(),
         title:
           title.trim() ||
           t('campaigns.defaultTitle')
-            .replace('{vulnerability}', vulnerability.trim())
+            .replace('{vulnerability}', about.kind === 'known_issue' ? issueNumber : about.value.trim())
             .replace('{product}', products.find((p) => p.id === productId)?.name ?? ''),
         ...(due ? { dueAt: endOfDay(due) } : {}),
       })
@@ -208,7 +214,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
         (created) => navigate(`/campaigns/${created.campaign.id}`),
         (err: unknown) => {
           setBusy(false);
-          if (err instanceof ApiError && err.status === 409) setError(t('campaigns.running'));
+          if (err instanceof ApiError && err.status === 409) setError(t(about.kind === 'known_issue' ? 'campaigns.runningIssue' : 'campaigns.running'));
           else if (err instanceof ApiError && err.errors?.vulnerabilityId) setError(t('exposure.unknownVulnerability'));
           else setError(t('campaign.failed'));
         },
@@ -217,7 +223,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
 
   return (
     <div className="page-add" id="campaigns-new">
-      <AddForm label={t('campaigns.new')} defaultOpen={params.has('vulnerabilityId')}>
+      <AddForm label={t('campaigns.new')} defaultOpen={params.has('vulnerabilityId') || params.has('knownIssueId')}>
         <p className="hint">{t('campaigns.scopeHint')}</p>
         <form className="form-inline" onSubmit={submit}>
           <label className="field field--narrow">
@@ -227,22 +233,22 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
               required
               all={t('campaigns.choose')}
               options={products.map((p) => ({ value: p.id, label: p.name }))}
-              onChange={(v) => setProductId(v)}
+              onChange={(v) => {
+                setProductId(v);
+                if (about.kind === 'known_issue') setAbout({ kind: 'known_issue', value: '' });
+              }}
             />
           </label>
-          <label className="field">
-            <span>{t('campaigns.vulnerability')}</span>
-            <input
-              className="mono"
-              value={vulnerability}
-              onChange={(e) => setVulnerability(e.target.value)}
-              placeholder="CVE-2026-12345"
-              maxLength={100}
-              spellCheck={false}
-              autoComplete="off"
-              required
-            />
-          </label>
+          <SubjectField
+            tenant={tenant}
+            productId={productId}
+            choice={about}
+            vulnerabilityLabel={t('campaigns.vulnerability')}
+            onChange={(choice, issue) => {
+              setAbout(choice);
+              setIssueNumber(issue?.issue.externalId ?? '');
+            }}
+          />
           <label className="field field--narrow">
             <span>{t('campaigns.owner')}</span>
             <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={t('campaigns.ownerPlaceholder')} maxLength={200} required />
@@ -255,7 +261,7 @@ function CreateCampaign({ tenant, client }: { tenant: Membership; client: Campai
             <span>{t('campaigns.titleOptional')}</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
           </label>
-          <button type="submit" className="button-primary" disabled={busy || !productId || !vulnerability.trim() || !owner.trim()}>
+          <button type="submit" className="button-primary" disabled={busy || !productId || !about.value.trim() || !owner.trim()}>
             {t('campaigns.create')}
           </button>
         </form>

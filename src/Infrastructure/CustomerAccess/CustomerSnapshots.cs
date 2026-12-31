@@ -21,9 +21,16 @@ public sealed record NoticeDto(string Vulnerability, string Product, DateTimeOff
 public sealed record AdvisoryDto(string TrackingId, string Vulnerability, string Product, string Title, string Language, int Version, DateTimeOffset ReleasedAt,
     string Url, IReadOnlyList<ImpactDto> Installations);
 
+public sealed record IssueStandingDto(string InstallationExternalId, string Standing, DateTimeOffset? ValidUntil);
+
+public sealed record KnownIssueDto(string Number, string Product, DateTimeOffset SentAt, bool FollowUp, TextDto En, TextDto Pl,
+    IReadOnlyList<IssueStandingDto> Installations);
+
 /// <summary>The view on the wire: the same in the preview for members and in a snapshot.</summary>
 public sealed record CustomerViewDto(string Organisation, string Customer, DateTimeOffset AsOf, DateTimeOffset? LinkExpiresAt, int InstallationsTotal,
-    IReadOnlyList<InstallationDto> Installations, IReadOnlyList<ReleaseDto> Releases, IReadOnlyList<NoticeDto> Notices, IReadOnlyList<AdvisoryDto> Advisories)
+    IReadOnlyList<InstallationDto> Installations, IReadOnlyList<ReleaseDto> Releases, IReadOnlyList<NoticeDto> Notices, IReadOnlyList<AdvisoryDto> Advisories,
+    // Added later: a page that does not know this list shows the rest, so the version of the snapshot stays.
+    IReadOnlyList<KnownIssueDto> KnownIssues)
 {
     public static CustomerViewDto From(CustomerView v, DateTimeOffset? expiresAt) => new(v.Organisation, v.Customer, v.AsOf, expiresAt, v.InstallationsTotal,
         [.. v.Installations.Select(i => new InstallationDto(i.ExternalId, i.Product, SnakeEnumPublic.ToWire(i.Environment), i.Versions, i.Nodes, i.NodesNotConfirmed,
@@ -31,7 +38,9 @@ public sealed record CustomerViewDto(string Organisation, string Customer, DateT
         [.. v.Releases.Select(r => new ReleaseDto(r.Id, r.Product, r.Version, r.SbomFormat, r.VexStatements))],
         [.. v.Notices.Select(n => new NoticeDto(n.Vulnerability, n.Product, n.SentAt, n.FollowUp, new(n.En.Subject, n.En.Body), new(n.Pl.Subject, n.Pl.Body),
             Rows(n.Installations)))],
-        [.. v.Advisories.Select(a => new AdvisoryDto(a.TrackingId, a.Vulnerability, a.Product, a.Title, a.Language, a.Version, a.ReleasedAt, a.Url, Rows(a.Installations)))]);
+        [.. v.Advisories.Select(a => new AdvisoryDto(a.TrackingId, a.Vulnerability, a.Product, a.Title, a.Language, a.Version, a.ReleasedAt, a.Url, Rows(a.Installations)))],
+        [.. v.KnownIssues.Select(k => new KnownIssueDto(k.Number, k.Product, k.SentAt, k.FollowUp, new(k.En.Subject, k.En.Body), new(k.Pl.Subject, k.Pl.Body),
+            [.. k.Installations.Select(r => new IssueStandingDto(r.InstallationExternalId, r.Standing, r.ValidUntil))]))]);
 
     private static List<ImpactDto> Rows(IReadOnlyList<CustomerImpactRow> rows) =>
         [.. rows.Select(r => new ImpactDto(r.InstallationExternalId, SnakeEnumPublic.ToWire(r.Impact), r.ValidUntil))];

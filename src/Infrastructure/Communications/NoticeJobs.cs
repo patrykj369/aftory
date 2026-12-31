@@ -66,6 +66,8 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
             ? "The send was cancelled or replaced before this email left."
             : !contacts.IsCurrent(contact, now) ? "The contact is no longer active and confirmed."
             : !customerActive ? "The customer was archived."
+            : notice.KnownIssueId is { } issue && !await db.KnownIssues.AnyAsync(i => i.Id == issue && i.Status == Domain.KnownIssues.KnownIssueStatus.Approved, ct)
+                ? "The known issue was withdrawn before this email left."
             : null;
         if (stop is not null)
         {
@@ -77,7 +79,7 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
 
         var revision = await db.CommunicationRevisions.AsNoTracking().SingleAsync(r => r.CommunicationId == notice.Id && r.Number == delivery.Revision, ct);
         var customer = Notices.Deserialize<RecipientList>(revision.Recipients).Customers.Single(c => c.CustomerId == delivery.CustomerId);
-        var text = Notices.Personalise(Notices.Deserialize<NoticeContent>(revision.Content).For(delivery.Language), customer, delivery.Language);
+        var text = Notices.Personalise(Notices.Deserialize<NoticeContent>(revision.Content).For(delivery.Language), customer, delivery.Language, notice.Subject.Kind);
         delivery.Attempts++;
         try
         {
@@ -144,11 +146,12 @@ public sealed class NoticeDeliveryHandler(AftoryDbContext db, CommunicationServi
         var inScope = await db.CampaignInstallations.AsNoTracking()
             .Where(i => i.CampaignId == campaignId && i.Status == CampaignInstallationStatus.Included && concerned.Contains(i.InstallationId))
             .Select(i => i.InstallationId).ToListAsync(ct);
+        var about = notice.KnownIssueId is null ? "Security notice" : "Customer notice";
         var outcome = delivery.Status switch
         {
-            CommunicationDeliveryStatus.Sent => $"Security notice revision {delivery.Revision} accepted by the mail server for a {delivery.Language} contact. Not a confirmation of reading or of an update.",
-            CommunicationDeliveryStatus.Unknown => $"Security notice revision {delivery.Revision}: not known whether the email left.",
-            _ => $"Security notice revision {delivery.Revision} not delivered ({delivery.LastError}).",
+            CommunicationDeliveryStatus.Sent => $"{about} revision {delivery.Revision} accepted by the mail server for a {delivery.Language} contact. Not a confirmation of reading or of an update.",
+            CommunicationDeliveryStatus.Unknown => $"{about} revision {delivery.Revision}: not known whether the email left.",
+            _ => $"{about} revision {delivery.Revision} not delivered ({delivery.LastError}).",
         };
         foreach (var installation in inScope)
         {
