@@ -167,6 +167,10 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
         ["installationId"] = "installations",
         ["issueId"] = "known_issues",
         ["linkId"] = "jira_links",
+        ["/installations/linkId"] = "installation_links",
+        ["upgradePlanId"] = "upgrade_plans",
+        ["comparisonId"] = "patch_comparisons",
+        ["decisionId"] = "patch_decisions",
         ["matchId"] = "advisory_matches",
         ["nodeId"] = "nodes",
         ["noticeId"] = "customer_communications",
@@ -379,7 +383,7 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
             }
 
             // The questions and briefs name records in the query.
-            foreach (var (name, table) in new[] { ("installationId", "installations"), ("customerId", "customers"), ("campaignId", "campaigns"), ("scheduleId", "fleet_report_schedules"), ("releaseId", "releases") })
+            foreach (var (name, table) in new[] { ("installationId", "installations"), ("customerId", "customers"), ("campaignId", "campaigns"), ("scheduleId", "fleet_report_schedules"), ("releaseId", "releases"), ("targetReleaseId", "releases") })
             {
                 asks.AddRange(Fill(route, ids, 1, ["CVE-2024-21907"]).SelectMany(f => new[] { ids[table].FirstOrDefault(), hidden[table].FirstOrDefault() }.OfType<string>()
                     .SelectMany(id => new[] { $"?{name}={id}", $"?{name}={id}&vulnerabilityId=CVE-2024-21907&limit=200" }).Select(q => (route, route.Path(f) + q))));
@@ -622,8 +626,8 @@ public class ProductPermissionLeakTests(LimitedMemberWorld world) : IClassFixtur
 
         var everything = await Get(world.Administrator, "campaigns");
         var mine = await Get(world.Limited, "campaigns");
-        Assert.Equal(5, everything["items"]!.AsArray().Count);
-        Assert.Equal(3, mine["items"]!.AsArray().Count);
+        Assert.Equal(7, everything["items"]!.AsArray().Count);
+        Assert.Equal(4, mine["items"]!.AsArray().Count);
         Assert.Equal(["Halvorn Desk"], (await Get(world.Limited, "products"))["items"]!.AsArray().Select(p => p!["name"]!.GetValue<string>()));
 
         // The same campaign answers the same to both, so nothing in it was quietly left out.

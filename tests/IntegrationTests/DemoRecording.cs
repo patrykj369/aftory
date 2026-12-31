@@ -79,7 +79,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
     private readonly Dictionary<string, Guid> _installations = [];
     private HttpClient _admin = null!, _security = null!, _operator = null!;
     private readonly List<Guid> _teams = [];
-    private Guid _tenant, _adminId, _securityId, _operatorId, _developerId, _supportId;
+    private Guid _tenant, _adminId, _securityId, _operatorId, _developerId, _supportId, _slowList, _forwarding;
     private string _collector = "", _pipeline = "";
     private readonly List<string> _refused = [];
     private int _event;
@@ -545,11 +545,11 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
     // ---- three months --------------------------------------------------------------------------------------------------
 
-    private async Task IngestAsync(string token, JsonObject body)
+    private async Task IngestAsync(string token, JsonObject body, string kind = "events")
     {
         using var client = factory.CreateBrowserClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        await Json(client.PostAsync(U("ingest/events"), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json")));
+        await Json(client.PostAsync(U($"ingest/{kind}"), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json")));
     }
 
     private Task RunsAsync(Site site, string node, string version, DateTimeOffset started, bool swapped = false)
@@ -652,20 +652,21 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         }))["campaign"]!["id"]);
 
     private Task<JsonNode> PolicyAsync(string product, int revision, string recommended, double deadlineInDays, params (string Version, double? SupportDays)[] releases) =>
+        PolicyAsync(product, revision, [("stable", recommended, releases)], deadlineInDays);
+
+    // The first channel is the one an installation is in when nobody chose another.
+    private Task<JsonNode> PolicyAsync(string product, int revision, (string Name, string Recommended, (string Version, double? SupportDays)[] Releases)[] channels, double deadlineInDays) =>
         Put(_security, $"products/{_products[product]}/lifecycle-policy", new
         {
-            channels = new[]
+            channels = channels.Select((c, n) => new
             {
-                new
-                {
-                    name = "stable",
-                    isDefault = true,
-                    releases = releases.Select(r => new { releaseId = _releases[$"{product}-{r.Version}"].Id, supportUntil = r.SupportDays is { } d ? Utc(Now.AddDays(d)) : null }),
-                    recommendedReleaseId = _releases[$"{product}-{recommended}"].Id,
+                name = c.Name,
+                isDefault = n == 0,
+                releases = c.Releases.Select(r => new { releaseId = _releases[$"{product}-{r.Version}"].Id, supportUntil = r.SupportDays is { } d ? Utc(Now.AddDays(d)) : null }),
+                    recommendedReleaseId = _releases[$"{product}-{c.Recommended}"].Id,
                     allowedReleaseIds = Array.Empty<Guid>(),
                     updateDeadline = Utc(Now.AddDays(deadlineInDays)),
-                },
-            },
+            }),
             exceptions = Array.Empty<object>(),
         }, revision);
 
@@ -834,6 +835,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
         }
 
         await BeatsAsync(-3);
+        await NextLineAsync();
         await Post(_operator, $"campaigns/{campaign}/tasks", new { type = "verification", title = T("Find out why app-02 at Brennik runs 4.2.0 again", "Wyjaśnić, dlaczego app-02 u Brennika znów działa na 4.2.0"), installationId = _installations["brennik-prod"], ownerRef = "field-team", dueAt = Utc(Now.AddDays(5)) });
         await BeatsAsync(-1);
 
@@ -926,12 +928,12 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             ("4.2.0", "affected", T("Reproduced with the invoice of a customer.", "Błąd odtworzony na fakturze klienta.")),
             ("4.2.1", "fixed", T("The importer reads the last line, covered by a test.", "Import czyta ostatnią pozycję, sprawdza to test.")));
         await Post(_security, $"known-issues/{import}/references", new { system = "jira", key = "HD-1183", url = "https://halvorn.example/browse/HD-1183" });
-        await IssueAsync("desk", "HD-1207", "performance", "medium",
+        _slowList = await IssueAsync("desk", "HD-1207", "performance", "medium",
             T("The customer list opens slowly", "Lista klientów otwiera się powoli"),
             T("With more than 20 000 customers the list needs about 15 seconds to open.", "Przy ponad 20 000 klientów lista otwiera się około 15 sekund."),
             null,
             ("4.2.1", "affected", T("Measured on a copy of a large database.", "Zmierzone na kopii dużej bazy.")));
-        var forwarding = await IssueAsync("gateway", "HG-88", "integration", "high",
+        _forwarding = await IssueAsync("gateway", "HG-88", "integration", "high",
             T("Messages with an empty subject are not forwarded", "Wiadomości bez tematu nie są przekazywane"),
             T("Gateway accepts such a message and never sends it on. The log shows no error.", "Gateway przyjmuje taką wiadomość i nigdy jej nie wysyła. Dziennik nie pokazuje błędu."),
             T("Ask the partner to send a subject.", "Poprosić partnera o wysyłanie tematu."),
@@ -942,7 +944,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             T("Two invoices were short by one line this month.", "W tym miesiącu w dwóch fakturach zabrakło jednej pozycji."));
         await SaidAsync(import, "alder-prod", "resolution_confirmed", T("Answer to ticket HD-1183", "Odpowiedź w zgłoszeniu HD-1183"),
             T("Imported the same invoice again after the update: complete.", "Ta sama faktura zaimportowana ponownie po aktualizacji: kompletna."));
-        await SaidAsync(forwarding, "brennik-gw", "occurrence_reported", T("E-mail from the integration team", "E-mail od zespołu integracji"), null);
+        await SaidAsync(_forwarding, "brennik-gw", "occurrence_reported", T("E-mail from the integration team", "E-mail od zespołu integracji"), null);
         await Post(_security, "campaigns", new
         {
             knownIssueId = import,
@@ -953,6 +955,119 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
             dueAt = Utc(Now.AddDays(40)),
         });
         await DrainAsync();
+    }
+
+    /// <summary>
+    /// Halvorn Desk 4.3 comes out in a channel of its own. It needs a newer database and a newer Gateway, so the company looks
+    /// who can move, plans it with one customer and decides where the fix for the slow customer list goes.
+    /// </summary>
+    private async Task NextLineAsync()
+    {
+        At(-2.5);
+        await Put(_admin, "environment-components", new
+        {
+            components = new[]
+            {
+                new { key = "sql-server", name = "Microsoft SQL Server", kind = "database", comparison = "dotted" },
+                new { key = "dotnet-runtime", name = ".NET", kind = "runtime", comparison = "dotted" },
+            },
+        }, 0);
+        // The company's register of machines tells the versions; two customers were asked by phone.
+        var register = await SourceAsync("Machine register", "other", ["environment"], _installations.Values);
+        var sql = new (string Site, string Version)[]
+        {
+            ("alder-prod", "16.0.4165"), ("alder-test", "16.0.4165"), ("brennik-prod", "13.0.6300"), ("corvane-prod", "15.0.4415"), ("dolmar-prod", "13.0.6300"), ("estrel-prod", "15.0.4415"),
+            ("hestmark-prod", "16.0.4165"), ("hestmark-staging", "16.0.4165"), ("jorvane-prod", "14.0.3485"), ("keldor-prod", "15.0.4415"), ("lumbria-prod", "15.0.4415"),
+        };
+        var facts = sql.Select(f => Fact(f.Site, "sql-server", f.Version)).Concat(Sites.Where(s => s.Product == "gateway" && s.Customer != "jorvane").Select(s => Fact(s.Id, "dotnet-runtime", s.Customer == "hestmark" ? "6.0.36" : "8.0.11")));
+        await IngestAsync(register, new JsonObject { ["schemaVersion"] = 1, ["items"] = new JsonArray([.. facts]) }, "environment");
+        await Post(_operator, $"installations/{_installations["fenwold-prod"]}/environment",
+            new { items = new[] { new { componentKey = "sql-server", value = "15.0", note = T("Told by their administrator on the phone.", "Podał ich administrator przez telefon.") } } });
+        await Post(_operator, $"installations/{_installations["jorvane-gw"]}/environment", new { items = new[] { new { componentKey = "dotnet-runtime", value = "8.0", note = (string?)null } } });
+        foreach (var customer in new[] { "alder", "brennik", "estrel", "hestmark", "keldor" })
+        {
+            await Post(_operator, $"installations/{_installations[$"{customer}-prod"]}/links", new { usesInstallationId = _installations[$"{customer}-gw"] });
+        }
+
+        await Post(_operator, $"installations/{_installations["keldor-gw"]}/links", new { usesInstallationId = _installations["keldor-sync"] });
+
+        At(-2);
+        await ReleaseAsync(NetRelease("desk", "4.3.0", "Halvorn.Desk", ("Newtonsoft.Json", "13.0.3"), ("Microsoft.Data.SqlClient", "5.2.2"), ("Dapper", "2.1.66"), ("Serilog", "4.2.0")));
+        await PolicyAsync("desk", 2, [("stable", "4.2.1", [("4.1.0", 8), ("4.2.0", 68), ("4.2.1", null)]), ("next", "4.3.0", [("4.3.0", null)])], -1);
+        object Needs(string release, string component, string from, params string[] gateway) => new
+        {
+            releaseId = _releases[release].Id,
+            complete = true,
+            needs = new[] { new { anyOf = new[] { new { componentKey = component, from } } } },
+            products = gateway.Length == 0 ? [] : new[] { new { productId = _products["gateway"], releaseIds = gateway.Select(g => _releases[g].Id) } },
+        };
+        object Step(string from, string to, string rule = "allowed", string? note = null) =>
+            new { fromReleaseId = _releases[from].Id, toReleaseId = _releases[to].Id, rule, schemaMigration = "automatic", reversible = "unknown", note };
+        Task<JsonNode> DeskNeedsAsync(int revision, params string[] gateway) => Put(_security, $"products/{_products["desk"]}/upgrade-policy", new
+        {
+            releases = new[] { Needs("desk-4.2.0", "sql-server", "13.0"), Needs("desk-4.2.1", "sql-server", "13.0"), Needs("desk-4.3.0", "sql-server", "15.0", gateway) },
+            transitions = new[]
+            {
+                Step("desk-4.1.0", "desk-4.2.0"), Step("desk-4.1.0", "desk-4.2.1"), Step("desk-4.2.0", "desk-4.2.1"), Step("desk-4.2.1", "desk-4.3.0"),
+                Step("desk-4.1.0", "desk-4.3.0", "forbidden", T("The database has to be converted by 4.2 first.", "Bazę musi najpierw przekształcić wersja 4.2.")),
+            },
+        }, revision);
+        await DeskNeedsAsync(0);
+        await Put(_security, $"products/{_products["gateway"]}/upgrade-policy", new
+        {
+            releases = new[] { Needs("gateway-1.6.0", "dotnet-runtime", "8.0"), Needs("gateway-1.6.1", "dotnet-runtime", "8.0") },
+            transitions = new[] { Step("gateway-1.5.2", "gateway-1.6.0"), Step("gateway-1.6.0", "gateway-1.6.1") },
+        }, 0);
+        await Post(_operator, $"customers/{_customers["corvane"]}/upgrade-plans", new { targetReleaseId = _releases["desk-4.3.0"].Id });
+        await Post(_operator, $"customers/{_customers["jorvane"]}/upgrade-plans", new { targetReleaseId = _releases["gateway-1.6.1"].Id });
+        await FixedAsync(_slowList, "desk-4.3.0", T("The list reads one page at a time; 40 000 customers open in under a second.", "Lista czyta po jednej stronie; 40 000 klientów otwiera się w niecałą sekundę."));
+        var first = await StrategyAsync("desk", _slowList, "stable", "newest_only", T("4.3.0 is ready, so everybody moves there.", "4.3.0 jest gotowe, więc wszyscy przechodzą na nie."));
+
+        // Half a day later it turns out that 4.3.0 does not work with every Gateway, and the decision is made again.
+        At(-1.5);
+        await DeskNeedsAsync(1, "gateway-1.6.0", "gateway-1.6.1");
+        await Post(_operator, $"customers/{_customers["brennik"]}/upgrade-plans", new { targetReleaseId = _releases["desk-4.3.0"].Id });
+        await StrategyAsync("desk", _slowList, "stable", "newest_and_lts",
+            T("Some customers cannot change their database this quarter, so the fix also goes into 4.2.", "Część klientów nie zmieni bazy w tym kwartale, więc poprawka trafi też do 4.2."), first);
+        await PolicyAsync("gateway", 2, [("stable", "1.6.1", [("1.6.0", 109), ("1.6.1", null)]), ("v1-5", "1.5.2", [("1.5.2", 46)])], 29);
+        await Json(_operator.PatchAsJsonAsync(U($"installations/{_installations["hestmark-gw"]}"), new { channel = "v1-5" }));
+        await StrategyAsync("gateway", _forwarding, "v1-5", "newest_only", T("One customer still runs 1.5, and its support ends soon.", "Tylko jeden klient ma jeszcze 1.5, a jego wsparcie wkrótce się kończy."));
+        await DrainAsync();
+    }
+
+    private JsonObject Fact(string installation, string component, string version) => new JsonObject
+    {
+        ["installationExternalId"] = installation,
+        ["componentKey"] = component,
+        ["value"] = version,
+        ["absent"] = false,
+        ["observedAt"] = Utc(Now.AddMinutes(-20)),
+    };
+
+    private async Task FixedAsync(Guid issue, string release, string reason)
+    {
+        await Put(_security, $"known-issues/{issue}/assessments", new { approve = true, items = new[] { new { releaseId = _releases[release].Id, revision = 0, outcome = "fixed", reason } } });
+        await DrainAsync();
+    }
+
+    /// <summary>Compares the strategies with the hours the team gave and approves one of them.</summary>
+    private async Task<Guid> StrategyAsync(string product, Guid issue, string older, string template, string reason, Guid? replaces = null)
+    {
+        static object Hours(int from, int to) => new { from, to, source = "team" };
+        var branches = new[] { new { name = older, fix = "possible", development = Hours(24, 40), testing = Hours(16, 24), release = Hours(4, 6), maintenance = Hours(6, 10), maintenanceMonths = 9 } };
+        var saved = await Post(_operator, "patch-strategies", new
+        {
+            productId = _products[product],
+            knownIssueId = issue,
+            ltsBranch = older,
+            branches,
+            costs = new { rolloutDirect = Hours(2, 3), rolloutViaIntermediate = Hours(4, 6), rolloutWithEnvironment = Hours(16, 30), customerService = Hours(1, 2) },
+            capacity = new { development = 60, testing = 30, rollout = 40, service = 20 },
+        });
+        var chosen = saved["document"]!["strategies"]!.AsArray().Single(s => (string?)s!["template"] == template)!;
+        var approved = await Post(_security, $"patch-strategies/{S(saved["summary"]!["id"])}/approve",
+            new { strategyKey = S(chosen["key"]), reason, inputSha256 = S(saved["summary"]!["inputSha256"]), replacesDecisionId = replaces, campaignOwnerRef = "Oskar Wendt" });
+        return G(approved["decision"]!["id"]);
     }
 
     private Task<JsonNode> SaidAsync(Guid issue, string installation, string kind, string source, string? note) =>
@@ -1091,7 +1206,7 @@ public sealed class DemoRecording(DemoRecordingFactory factory) : IClassFixture<
 
         foreach (var p in _products.Values)
         {
-            foreach (var tail in new[] { "", "/releases", "/lifecycle", "/lifecycle-policy", "/release-discovery?days=30", "/release-discovery?days=90" })
+            foreach (var tail in new[] { "", "/releases", "/lifecycle", "/lifecycle-policy", "/upgrade-policy", "/release-discovery?days=30", "/release-discovery?days=90" })
             {
                 await KeepAsync($"products/{p}{tail}");
             }
