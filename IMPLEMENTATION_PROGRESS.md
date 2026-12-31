@@ -6,9 +6,9 @@ Plik roboczy sesji autonomicznej z 2026-12-30/31 (polecenie właściciela). Jede
 ## Stan
 
 - **Etap:** gotowe do przeglądu właściciela. Wszystkie trzy obszary są zbudowane i sprawdzone.
-- **Ukończone:** PSCP-176–192 (serwer, kontrakt, ekrany PL/EN, przewodniki, demo, dokumentacja, testy), dwa audyty i poprawki ich ustaleń, pełna bramka, instalacja z obrazów.
+- **Ukończone:** PSCP-176–192 (serwer, kontrakt, ekrany PL/EN, przewodniki, demo, dokumentacja, testy), trzy przeglądy i poprawki ich ustaleń, pełna bramka, instalacja z obrazów.
 - **W trakcie i pozostałe:** nic w zakresie tego PR.
-- **Ostatni poprawny commit:** ostatni na gałęzi. Pełna bramka przeszła na `7e05077`; po niej doszły tylko dwa przypadki testowe (uruchomione) i ten plik.
+- **Ostatni poprawny commit:** ostatni na gałęzi. Pełna bramka przeszła na kodzie z drugiego audytu; po niej zmienił się tylko ten plik.
 - **Następny krok:** przegląd i decyzja właściciela o PR #164. Po akceptacji, na następnej gałęzi: wiersze PSCP-176–192 do `DONE_TASKS.md` i usunięcie tego pliku.
 
 ## Plan i zależności
@@ -95,11 +95,11 @@ Dokumentacja (docs/114–116, docs/22, kontrakt) mówi teraz to, co robi kod.
 
 | Co | Wynik |
 |---|---|
-| Testy jednostkowe | 1480 z 1480 |
-| Testy integracyjne na PostgreSQL, w tym izolacja organizacji, dostęp do produktów i aktualizacja bazy z danymi ze starszej wersji | 640 z 640 |
-| Ekrany (Vitest), typy, lint, budowanie | 632 z 632 |
+| Testy jednostkowe | 1484 z 1484 |
+| Testy integracyjne na PostgreSQL, w tym izolacja organizacji, dostęp do produktów i aktualizacja bazy z danymi ze starszej wersji | 645 z 645 |
+| Ekrany (Vitest), typy, lint, budowanie | 643 z 643 |
 | Kontrakt API (OpenAPI, schematy, CSV) | 28 z 28 |
-| `scripts/check.sh --skip-php`: format, budowanie bez ostrzeżeń, audyt zależności, SBOM, licencje, skan sekretów, SDK poza PHP | wszystkie wykonane kroki przeszły |
+| `scripts/check.sh --skip-php`: format, budowanie bez ostrzeżeń, audyt zależności, SBOM, licencje, skan sekretów, SDK poza PHP | wszystkie wykonane kroki przeszły; dwa z 231 scenariuszy SDK nie zdążyły, gdy maszyna była przeciążona równoległymi testami, i przeszły w powtórce (66 z 66) |
 | „Pierwszy dzień klienta”: paczka i obrazy zbudowane, zainstalowane lokalnie i przeklikane w przeglądarce, z nowymi obszarami | 27 z 27 kroków |
 | Demo: przejście ekranów w PL/EN i dwóch motywach, instrukcje w pięciu rolach | 625 ekranów w 4 wariantach, bez błędów |
 | Strona produktu | 87 z 87, budowanie przeszło |
