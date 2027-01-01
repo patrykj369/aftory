@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Advisories;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Infrastructure.Advisories;
 
@@ -199,7 +200,7 @@ public static partial class MsrcRecords
     {
         try
         {
-            return JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = 32 });
+            return StrictJson.Parse(document, 32);
         }
         catch (JsonException)
         {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text.Json.Serialization.Metadata;
 using Aftory.Api.Auth;
 using Aftory.Api.Commands;
 using Aftory.Api.Endpoints;
@@ -39,6 +40,9 @@ builder.Services.AddScoped<Aftory.Api.Endpoints.CampaignDetails>();
 builder.Services.AddHostedService<DeniedAccessWriter>();
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
+builder.Services.AddExceptionHandler<RefusedByDatabase>();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolver =
+    (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver()).WithAddedModifier(NoEmptyEntries.Apply));
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AftoryDbContext>("database", tags: ["ready"])

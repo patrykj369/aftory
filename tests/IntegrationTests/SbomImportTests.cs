@@ -294,4 +294,20 @@ public class SbomImportTests(PostgresApiFactory factory) : IClassFixture<Postgre
 
         Assert.Contains("immutable", ex.MessageText);
     }
+
+    /// <summary>PSCP-194: PostgreSQL cannot hold the zero character, so the import is refused with a reason instead of failing in the worker.</summary>
+    [Fact]
+    public async Task A_zero_character_in_a_component_is_a_refusal_with_a_reason()
+    {
+        var (_, client, release) = await ReleaseAsync();
+        var sbom = JsonNode.Parse(Fixture("sbom", "lab-app-b101.cdx.json"))!;
+        sbom["components"]![0]!["name"] = "a\0b";
+
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync(U($"/api/v1/releases/{release}/sbom-imports"), Sbom(sbom.ToJsonString()))).StatusCode);
+        await DrainAsync();
+
+        var import = Assert.Single(await ImportsAsync(client, release));
+        Assert.Equal(("rejected", "components[0]"), (import.Status, Assert.Single(import.Errors).Path));
+        Assert.Empty(await RevisionsAsync(client, release));
+    }
 }

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Findings;
+using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Products;
 using NJsonSchema;
 
@@ -60,7 +61,7 @@ public sealed partial class FindingReportValidator
     {
         try
         {
-            using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            using var json = StrictJson.Parse(document, MaxDepth);
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
@@ -98,7 +99,7 @@ public sealed partial class FindingReportValidator
             return (null, [.. SchemaIssues.Leaves(errors).Take(MaxIssues)]);
         }
 
-        using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+        using var json = StrictJson.Parse(document, MaxDepth);
         var root = json.RootElement;
         var scanner = root.GetProperty("scanner");
         var scannedAtText = root.GetProperty("scannedAt").GetString()!;
@@ -125,8 +126,17 @@ public sealed partial class FindingReportValidator
                 Text(f, "sourceFindingId")));
         }
 
-        return (new FindingReport(header.ImportId, header.ReleaseExternalId, scanner.GetProperty("name").GetString()!, Text(scanner, "version"),
-            Text(scanner, "database"), scannedAt.ToUniversalTime(), Text(root, "sbomDocumentDigest"), entries), []);
+        var report = new FindingReport(header.ImportId, header.ReleaseExternalId, scanner.GetProperty("name").GetString()!, Text(scanner, "version"),
+            Text(scanner, "database"), scannedAt.ToUniversalTime(), Text(root, "sbomDocumentDigest"), entries);
+        // Without this check the import would fail while it is written, without a reason a person can read.
+        List<SbomIssue> unstorable = [.. entries.Where(e => StrictJson.HasZero([e.VulnerabilityId, e.ComponentName, e.ComponentVersion, e.Purl, e.AdvisoryUrl, e.SourceFindingId, .. e.Aliases]))
+            .Take(MaxIssues).Select(e => new SbomIssue($"findings[{e.Position}]", "The text holds a zero character, which cannot be stored."))];
+        if (StrictJson.HasZero(report.ScannerName, report.ScannerVersion, report.ScannerDatabase))
+        {
+            unstorable.Insert(0, new("scanner", "The text holds a zero character, which cannot be stored."));
+        }
+
+        return unstorable.Count > 0 ? (null, unstorable) : (report, []);
     }
 
     /// <summary>The external id rule of the contract (common.v1 externalId): 1–128 characters.</summary>

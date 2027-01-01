@@ -651,6 +651,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("name");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -714,6 +715,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("provider");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -1139,6 +1141,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("product_ids");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -1273,6 +1276,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("responsible_team");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -1387,6 +1391,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("tenant_id");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -1648,6 +1653,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("product_ids");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -2685,6 +2691,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("propose_from");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -2884,6 +2891,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("name");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
@@ -5767,6 +5775,7 @@ namespace Aftory.Infrastructure.Persistence.Migrations
                         .HasColumnName("product_id");
 
                     b.Property<int>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 

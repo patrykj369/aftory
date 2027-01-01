@@ -32,7 +32,7 @@ internal sealed class AiSettingsConfiguration : IEntityTypeConfiguration<AiSetti
                     v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web).GetHashCode(StringComparison.Ordinal), v => v.ToList()));
         b.Property(x => x.TasksPerDay).HasColumnName("tasks_per_day");
         b.Property(x => x.TokensPerMonth).HasColumnName("tokens_per_month");
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
     }
@@ -110,7 +110,7 @@ internal sealed class AiProfileConfiguration : IEntityTypeConfiguration<AiProfil
         b.Property(x => x.ApiVersion).HasColumnName("api_version").HasMaxLength(40);
         b.Property(x => x.KeyProtected).HasColumnName("key_protected");
         b.Property(x => x.KeyUpdatedAt).HasColumnName("key_updated_at");
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");

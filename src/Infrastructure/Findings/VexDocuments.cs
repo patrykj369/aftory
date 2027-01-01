@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Aftory.Domain.Findings;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Infrastructure.Findings;
 
@@ -47,7 +48,7 @@ public static class VexDocuments
         JsonDocument json;
         try
         {
-            json = JsonDocument.Parse(document.ToArray(), new JsonDocumentOptions { MaxDepth = 64 });
+            json = StrictJson.Parse(document.ToArray(), 64);
         }
         catch (JsonException)
         {

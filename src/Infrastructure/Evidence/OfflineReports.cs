@@ -50,7 +50,7 @@ public static class SignedReport
         JsonDocument json;
         try
         {
-            json = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 4 });
+            json = StrictJson.Parse(body, 4);
         }
         catch (JsonException)
         {

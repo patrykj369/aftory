@@ -184,4 +184,18 @@ public class ScannerReportsTests
     [InlineData("Debian:12", "openssl", "3.0.11", null)]
     public void Osv_ecosystems_get_a_purl_where_one_exists(string ecosystem, string name, string version, string? purl) =>
         Assert.Equal(purl, ScannerReports.Purl(ecosystem, name, version));
+
+    /// <summary>PSCP-194: an entry that is not what the format promises is refused or left out; it never ends the import without a reason.</summary>
+    [Theory]
+    [InlineData(FindingReportFormat.Trivy, """{"SchemaVersion":2,"Results":[null,{"Vulnerabilities":[null,7]},{"Target":5,"Vulnerabilities":{}}]}""")]
+    [InlineData(FindingReportFormat.Grype, """{"descriptor":{"name":"grype"},"matches":[null,7,{"vulnerability":7,"artifact":null}]}""")]
+    [InlineData(FindingReportFormat.OsvScanner, """{"results":[null,{"packages":[null,{"package":3,"vulnerabilities":[null,{"id":"CVE-2024-1"},{"id":"CVE-2024-1"}],"groups":[4]}]}]}""")]
+    [InlineData(FindingReportFormat.Sarif, """{"version":"2.1.0","runs":[null,{"tool":{"driver":{"name":"x","rules":[null,1]}},"results":[null,{"ruleId":7,"message":4,"locations":[2]}]}]}""")]
+    [InlineData(FindingReportFormat.Trivy, """{"SchemaVersion":2,"ArtifactName":"\ud800","Results":[]}""")]
+    public void Entries_of_a_wrong_kind_do_not_break_the_translation(FindingReportFormat format, string json)
+    {
+        var converted = ScannerReports.Convert(format, Encoding.UTF8.GetBytes(json), "junk-1", "lab-app-b101", Received);
+
+        Assert.True(converted.Document is not null || converted.Issues.Count > 0);
+    }
 }

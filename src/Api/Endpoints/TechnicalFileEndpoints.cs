@@ -58,7 +58,7 @@ internal static class TechnicalFileEndpoints
                 {
                     form = await request.ReadFormAsync(ct);
                 }
-                catch (InvalidDataException)
+                catch (Exception e) when (e is InvalidDataException or IOException and not BadHttpRequestException)
                 {
                     return Problems.BadRequest("The form could not be read.");
                 }

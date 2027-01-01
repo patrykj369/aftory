@@ -104,6 +104,7 @@ Firma, która używa Aftory poza zakresem PolyForm, potrzebuje licencji komercyj
 | T-STAND-02 | Alert o wyższym priorytecie, który nikogo nie dotyczy, obok alertu z podatnym klientem | Pierwszy stoi ten z klientem; zamknięcie zostaje decyzją człowieka |
 | T-LIST-01 | 1200 instalacji na kilku stronach API, zakres źródła i wybór z ponad 50 pozycji | Każdą da się znaleźć i wybrać; lista mówi, ile z ilu widać; powyżej 1000 zapis jest zablokowany z wyjaśnieniem |
 | T-LIST-02 | Zdania, którymi serwer odmawia, czytane z kodu C# | Każde ma polskie słowa; wartości trafiają na swoje miejsca; nieznane zdanie zostaje bez zmian |
+| T-CONC-01 | Dwanaście jednoczesnych zmian jednego zespołu z tej samej wersji | Zostaje dokładnie jedna, pozostałe dostają 409 |
 
 Dodatkowo mierzyć czas integracji referencyjnej aplikacji (roboczy cel ≤ 1 dzień roboczy), odsetek świeżych obserwacji w uzgodnionym zakresie, koszt utrzymania konektorów, regularność korzystania z Fleet Intelligence, TCO self-hosted oraz konwersję Community na płatne licencje. Zachować G3 i benchmark planera. Community nie liczy się jako sprzedaż. Cel CRA: mapa obowiązków i dowodów, ocena prawna zakresu i testy przed 11.12.2027, bez deklaracji zgodności.
 

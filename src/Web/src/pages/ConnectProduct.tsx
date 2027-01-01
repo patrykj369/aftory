@@ -228,7 +228,7 @@ function Steps({
                   <p className="notice" role="status">
                     {t('connect.once')}
                   </p>
-                  <pre className="command connect__code" aria-label={t('connect.code')}>
+                  <pre className="command connect__code" tabIndex={0} role="group" aria-label={t('connect.code')}>
                     {shown}
                   </pre>
                   <CopyText text={shown} label={t('connect.copyCode')} />

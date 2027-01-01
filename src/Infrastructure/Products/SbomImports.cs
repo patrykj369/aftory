@@ -182,6 +182,11 @@ public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store
         }
 
         var analysis = await validator.AnalyzeAsync(import.Format, document, ct);
+        if (analysis.Valid && Unstorable(analysis) is { } at)
+        {
+            analysis = CycloneDxValidator.Rejected(new SbomIssue(at, "The text holds a zero character, which cannot be stored."));
+        }
+
         var now = clock.UtcNow;
         if (!analysis.Valid)
         {
@@ -250,5 +255,17 @@ public sealed class SbomImportHandler(AftoryDbContext db, RawDocumentStore store
             new { releaseId = import.ReleaseId, revisionId = revision.Id, revision = revision.Revision, previousRevisionId = current?.Id });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Where a text that would be stored holds a zero character: PostgreSQL has no place for it, and without this check the import would fail without a reason a person can read.</summary>
+    private static string? Unstorable(SbomAnalysis a)
+    {
+        if (StrictJson.HasZero(a.SerialNumber, a.SubjectName, a.SubjectVersion))
+        {
+            return "$";
+        }
+
+        var index = a.Components.ToList().FindIndex(c => StrictJson.HasZero(c.BomRef, c.Type, c.Group, c.Name, c.Version, c.Purl));
+        return index < 0 ? null : $"components[{index}]";
     }
 }

@@ -37,7 +37,7 @@ internal sealed class CustomerSecurityContactConfiguration : IEntityTypeConfigur
         b.Property(x => x.VerifiedBy).HasColumnName("verified_by");
         b.Property(x => x.VerificationNote).HasColumnName("verification_note").HasMaxLength(500);
         b.Property(x => x.StatusNote).HasColumnName("status_note").HasMaxLength(500);
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -181,7 +181,7 @@ internal sealed class CommunicationSettingsConfiguration : IEntityTypeConfigurat
         b.Property(x => x.TwoPersonApproval).HasColumnName("two_person_approval");
         b.Property(x => x.AutoPropose).HasColumnName("auto_propose");
         b.Property(x => x.ProposeFrom).HasColumnName("propose_from").HasMaxLength(20).HasConversion(SnakeEnum.Converter<AlertPriority>());
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
     }

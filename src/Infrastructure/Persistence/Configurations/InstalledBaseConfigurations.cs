@@ -246,7 +246,7 @@ internal sealed class FleetReportScheduleConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(64);
         b.Property(x => x.Active).HasColumnName("active");
         b.Property(x => x.NextRunAt).HasColumnName("next_run_at");
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");

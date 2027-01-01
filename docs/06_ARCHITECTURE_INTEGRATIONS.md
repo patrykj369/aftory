@@ -95,6 +95,11 @@ Prefix `/api/v1`. Sesja użytkownika ustala organizację przez zweryfikowane cz�
 
 Kontrakt obowiązujący: [contracts/openapi/aftory-api.v1.yaml](../contracts/openapi/aftory-api.v1.yaml) (PSCP-004), wraz z JSON Schema zdarzeń i manifestów oraz zasadami wersjonowania w [contracts/README.md](../contracts/README.md). Ta tabela jest skrótem; w razie rozbieżności rozstrzyga kontrakt, a jego zmiana wymaga PR z testami kontraktowymi.
 
+Zasady wspólne dla całego API (PSCP-194):
+
+- To, czego nie da się przyjąć, jest błędem wysyłającego (4xx), nigdy serwera: znak zerowy, którego PostgreSQL nie przechowuje, połowa znaku (`\ud800`), pusty element listy, pusta treść, urwany formularz. Dokument z zewnątrz czyta `StrictJson`. Import w tle, który trafi na taki tekst, kończy się odrzuceniem z powodem.
+- Zapis z dwóch miejsc naraz: rekord z polem `revision` ma je też jako znacznik współbieżności w bazie. Drugi zapis z tej samej wersji dostaje 409 i niczego nie nadpisuje. Nowy rekord z `revision` potrzebuje w konfiguracji EF `IsConcurrencyToken()`.
+
 ## 4. Minimalny kontrakt zdarzenia integracyjnego
 
 Przykład syntetyczny, nie dane klienta. ID źródła wynika z uwierzytelnienia; pole payloadu nie nadaje zaufania. W produkcji walidacja JSON Schema, osobne schematy kind, limity i kontrola uprawnień do węzła.
