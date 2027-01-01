@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Aftory.Domain.Advisories;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Infrastructure.Advisories;
 
@@ -26,7 +27,7 @@ public static class NvdRecords
         JsonDocument json;
         try
         {
-            json = JsonDocument.Parse(item, new JsonDocumentOptions { MaxDepth = 32 });
+            json = StrictJson.Parse(item, 32);
         }
         catch (JsonException)
         {

@@ -1176,7 +1176,9 @@ function PreviewPanel({ tenant, client, detail }: { tenant: Membership; client: 
           {text && (
             <article className="mail-preview" aria-label={t('notices.preview')}>
               <p className="mail-preview__subject">{text.subject}</p>
-              <pre className="mail-preview__body">{text.body}</pre>
+              <pre className="mail-preview__body" tabIndex={0} role="group" aria-label={`${t('notices.preview')}: ${t('notices.body')}`}>
+                {text.body}
+              </pre>
             </article>
           )}
         </>
@@ -1278,7 +1280,7 @@ function ContentPanel({
       ) : (
         <article className="mail-preview">
           <p className="mail-preview__subject">{content[language].subject}</p>
-          <pre className="mail-preview__body">{content[language].body}</pre>
+          <pre className="mail-preview__body" tabIndex={0} role="group" aria-label={t('notices.body')}>{content[language].body}</pre>
         </article>
       )}
       {canWrite && aiDraft && (
@@ -1298,7 +1300,9 @@ function ContentPanel({
             <>
               <article className="mail-preview">
                 <p className="mail-preview__subject">{String(detail.result?.subject ?? '')}</p>
-                <pre className="mail-preview__body">{withPlaceholders(String(detail.result?.body ?? ''), language)}</pre>
+                <pre className="mail-preview__body" tabIndex={0} role="group" aria-label={`${t('notices.ai')}: ${t('notices.body')}`}>
+                  {withPlaceholders(String(detail.result?.body ?? ''), language)}
+                </pre>
               </article>
               {withPlaceholders(String(detail.result?.body ?? ''), language) !== String(detail.result?.body ?? '') && (
                 <p className="hint">{t('notices.ai.completed')}</p>

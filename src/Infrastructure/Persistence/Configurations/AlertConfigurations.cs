@@ -41,7 +41,7 @@ internal sealed class AlertRuleConfiguration : IEntityTypeConfiguration<AlertRul
         b.Property(x => x.QuietFrom).HasColumnName("quiet_from").HasMaxLength(5);
         b.Property(x => x.QuietTo).HasColumnName("quiet_to").HasMaxLength(5);
         b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -196,7 +196,7 @@ internal sealed class AlertFlowConfiguration : IEntityTypeConfiguration<AlertFlo
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
             v => JsonSerializer.Deserialize<List<FlowAction>>(v, JsonSerializerOptions.Web) ?? new List<FlowAction>(),
             new ValueComparer<IReadOnlyList<FlowAction>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -243,7 +243,7 @@ internal sealed class ResponseTargetsConfiguration : IEntityTypeConfiguration<Re
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web),
             v => JsonSerializer.Deserialize<List<ResponseTarget>>(v, JsonSerializerOptions.Web) ?? new List<ResponseTarget>(),
             new ValueComparer<IReadOnlyList<ResponseTarget>>((x, y) => ReferenceEquals(x, y), v => v.Count, v => v));
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
         b.HasOne<Tenant>().WithOne().HasForeignKey<ResponseTargets>(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
@@ -269,7 +269,7 @@ internal sealed class TeamConfiguration : IEntityTypeConfiguration<Team>
         b.Property(x => x.RotationStart).HasColumnName("rotation_start");
         b.Property(x => x.HandoverTime).HasColumnName("handover_time").HasMaxLength(5);
         b.Property(x => x.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
-        b.Property(x => x.Revision).HasColumnName("revision");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at");

@@ -4,12 +4,21 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Aftory.Infrastructure.Platform;
 using NJsonSchema;
 using NJsonSchema.Validation;
 
 namespace Aftory.Infrastructure.Products;
 
-public sealed record SbomIssue(string Path, string Message);
+public sealed record SbomIssue(string Path, string Message)
+{
+    // Both can quote the document, and the zero character would stop the refusal itself from being stored.
+    public string Path { get; init; } = Storable(Path);
+
+    public string Message { get; init; } = Storable(Message);
+
+    private static string Storable(string text) => text.Replace('\0', '\uFFFD');
+}
 
 public sealed record SbomComponentInfo(string? BomRef, string Type, string? Group, string Name, string? Version, string? Purl, string? Cpe = null);
 
@@ -54,7 +63,7 @@ public sealed class CycloneDxValidator
     {
         try
         {
-            using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            using var json = StrictJson.Parse(document, MaxDepth);
             return Header(json.RootElement, out _);
         }
         catch (JsonException)
@@ -68,7 +77,7 @@ public sealed class CycloneDxValidator
         JsonDocument json;
         try
         {
-            json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            json = StrictJson.Parse(document, MaxDepth);
         }
         catch (JsonException)
         {

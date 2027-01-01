@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Findings;
+using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Products;
 
 namespace Aftory.Infrastructure.Findings;
@@ -40,7 +41,7 @@ public static partial class ScannerReports
     {
         try
         {
-            using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            using var json = StrictJson.Parse(document, MaxDepth);
             var root = json.RootElement;
             var fits = root.ValueKind == JsonValueKind.Object && format switch
             {
@@ -78,7 +79,7 @@ public static partial class ScannerReports
             return new(null, [shape], 0);
         }
 
-        using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+        using var json = StrictJson.Parse(document, MaxDepth);
         var root = json.RootElement;
         var issues = new List<SbomIssue>();
         var findings = new JsonArray();
@@ -141,25 +142,19 @@ public static partial class ScannerReports
     // Trivy: Results[].Vulnerabilities[] with VulnerabilityID, PkgName, InstalledVersion, PkgIdentifier.PURL, Severity, VendorIDs.
     private static Header Trivy(JsonElement root, JsonArray findings, List<SbomIssue> issues)
     {
-        if (root.TryGetProperty("Results", out var results) && results.ValueKind == JsonValueKind.Array)
+        var r = 0;
+        foreach (var result in Entries(root, "Results"))
         {
-            var r = 0;
-            foreach (var result in results.EnumerateArray())
+            var v = 0;
+            foreach (var vuln in Entries(result, "Vulnerabilities"))
             {
-                if (result.TryGetProperty("Vulnerabilities", out var vulns) && vulns.ValueKind == JsonValueKind.Array)
-                {
-                    var v = 0;
-                    foreach (var vuln in vulns.EnumerateArray())
-                    {
-                        var path = $"Results[{r}].Vulnerabilities[{v++}]";
-                        var purl = Text(vuln, "PkgIdentifier", "PURL");
-                        Add(findings, issues, path, Text(vuln, "VulnerabilityID"), Strings(vuln, "VendorIDs"), Text(vuln, "PkgName"),
-                            Text(vuln, "InstalledVersion"), purl, SeverityWord(Text(vuln, "Severity")), Text(vuln, "PrimaryURL"), null);
-                    }
-                }
-
-                r++;
+                var path = $"Results[{r}].Vulnerabilities[{v++}]";
+                var purl = Text(vuln, "PkgIdentifier", "PURL");
+                Add(findings, issues, path, Text(vuln, "VulnerabilityID"), Strings(vuln, "VendorIDs"), Text(vuln, "PkgName"),
+                    Text(vuln, "InstalledVersion"), purl, SeverityWord(Text(vuln, "Severity")), Text(vuln, "PrimaryURL"), null);
             }
+
+            r++;
         }
 
         return new("Trivy", Text(root, "Trivy", "Version"), null, Time(Text(root, "CreatedAt")));
@@ -169,14 +164,12 @@ public static partial class ScannerReports
     private static Header Grype(JsonElement root, JsonArray findings, List<SbomIssue> issues)
     {
         var m = 0;
-        foreach (var match in root.GetProperty("matches").EnumerateArray())
+        foreach (var match in Entries(root, "matches"))
         {
             var path = $"matches[{m++}]";
-            var vuln = match.TryGetProperty("vulnerability", out var v) ? v : default;
-            var artifact = match.TryGetProperty("artifact", out var a) ? a : default;
-            var aliases = match.TryGetProperty("relatedVulnerabilities", out var related) && related.ValueKind == JsonValueKind.Array
-                ? related.EnumerateArray().Select(x => Text(x, "id")).OfType<string>().ToList()
-                : [];
+            var vuln = Child(match, "vulnerability");
+            var artifact = Child(match, "artifact");
+            var aliases = Entries(match, "relatedVulnerabilities").Select(x => Text(x, "id")).OfType<string>().ToList();
             Add(findings, issues, path, Text(vuln, "id"), aliases, Text(artifact, "name"), Text(artifact, "version"), Text(artifact, "purl"),
                 SeverityWord(Text(vuln, "severity")), Text(vuln, "dataSource"), null);
         }
@@ -193,42 +186,38 @@ public static partial class ScannerReports
     private static Header Osv(JsonElement root, JsonArray findings, List<SbomIssue> issues)
     {
         var r = 0;
-        foreach (var result in root.GetProperty("results").EnumerateArray())
+        foreach (var result in Entries(root, "results"))
         {
             var p = 0;
-            if (result.TryGetProperty("packages", out var packages) && packages.ValueKind == JsonValueKind.Array)
+            foreach (var package in Entries(result, "packages"))
             {
-                foreach (var package in packages.EnumerateArray())
+                var pkg = Child(package, "package");
+                var name = Text(pkg, "name");
+                var version = Text(pkg, "version");
+                var purl = Text(pkg, "purl") ?? Purl(Text(pkg, "ecosystem"), name, version);
+                var records = Entries(package, "vulnerabilities").Where(e => Text(e, "id") is not null).DistinctBy(e => Text(e, "id"))
+                        .ToDictionary(e => Text(e, "id")!, e => e.Clone(), StringComparer.Ordinal);
+                // A group lists records that are aliases of each other; reports without groups give one finding per record.
+                var groups = Entries(package, "groups").Any()
+                    ? Entries(package, "groups").Select(e => (Ids: Strings(e, "ids"), Aliases: Strings(e, "aliases"), Score: Text(e, "max_severity"))).ToList()
+                    : [.. records.Keys.Select(id => (Ids: new List<string> { id }, Aliases: new List<string>(), Score: (string?)null))];
+
+                var g = 0;
+                foreach (var group in groups)
                 {
-                    var pkg = package.TryGetProperty("package", out var x) ? x : default;
-                    var name = Text(pkg, "name");
-                    var version = Text(pkg, "version");
-                    var purl = Text(pkg, "purl") ?? Purl(Text(pkg, "ecosystem"), name, version);
-                    var records = package.TryGetProperty("vulnerabilities", out var vs) && vs.ValueKind == JsonValueKind.Array
-                        ? vs.EnumerateArray().Where(e => Text(e, "id") is not null).ToDictionary(e => Text(e, "id")!, e => e.Clone(), StringComparer.Ordinal)
-                        : [];
-                    // A group lists records that are aliases of each other; reports without groups give one finding per record.
-                    var groups = package.TryGetProperty("groups", out var gs) && gs.ValueKind == JsonValueKind.Array && gs.GetArrayLength() > 0
-                        ? gs.EnumerateArray().Select(e => (Ids: Strings(e, "ids"), Aliases: Strings(e, "aliases"), Score: Text(e, "max_severity"))).ToList()
-                        : [.. records.Keys.Select(id => (Ids: new List<string> { id }, Aliases: new List<string>(), Score: (string?)null))];
-
-                    var g = 0;
-                    foreach (var group in groups)
-                    {
-                        var path = $"results[{r}].packages[{p}].groups[{g++}]";
-                        var id = group.Ids.FirstOrDefault();
-                        var aliases = group.Aliases.Concat(group.Ids).Concat(group.Ids.SelectMany(i => records.TryGetValue(i, out var rec) ? Strings(rec, "aliases") : []))
-                            .Where(a => a != id).Distinct(StringComparer.Ordinal).ToList();
-                        var severity = ScoreSeverity(group.Score)
-                            ?? group.Ids.Select(i => records.TryGetValue(i, out var rec) ? SeverityWord(Text(rec, "database_specific", "severity")) : null)
-                                .FirstOrDefault(s => s is not null and not "unknown")
-                            ?? "unknown";
-                        Add(findings, issues, path, id, aliases, name, version, purl, severity,
-                            id is null ? null : $"https://osv.dev/vulnerability/{Uri.EscapeDataString(id)}", null);
-                    }
-
-                    p++;
+                    var path = $"results[{r}].packages[{p}].groups[{g++}]";
+                    var id = group.Ids.FirstOrDefault();
+                    var aliases = group.Aliases.Concat(group.Ids).Concat(group.Ids.SelectMany(i => records.TryGetValue(i, out var rec) ? Strings(rec, "aliases") : []))
+                        .Where(a => a != id).Distinct(StringComparer.Ordinal).ToList();
+                    var severity = ScoreSeverity(group.Score)
+                        ?? group.Ids.Select(i => records.TryGetValue(i, out var rec) ? SeverityWord(Text(rec, "database_specific", "severity")) : null)
+                            .FirstOrDefault(s => s is not null and not "unknown")
+                        ?? "unknown";
+                    Add(findings, issues, path, id, aliases, name, version, purl, severity,
+                        id is null ? null : $"https://osv.dev/vulnerability/{Uri.EscapeDataString(id)}", null);
                 }
+
+                p++;
             }
 
             r++;
@@ -246,9 +235,9 @@ public static partial class ScannerReports
         string? toolName = null, toolVersion = null;
         DateTimeOffset? scannedAt = null;
         var r = 0;
-        foreach (var run in root.GetProperty("runs").EnumerateArray())
+        foreach (var run in Entries(root, "runs"))
         {
-            var driver = run.TryGetProperty("tool", out var tool) && tool.TryGetProperty("driver", out var d) ? d : default;
+            var driver = Child(Child(run, "tool"), "driver");
             var name = Text(driver, "name");
             if (toolName is null)
             {
@@ -260,57 +249,49 @@ public static partial class ScannerReports
                 issues.Add(new($"runs[{r}].tool.driver.name", $"One import is one scanner; this log mixes \"{toolName}\" and \"{name}\"."));
             }
 
-            if (run.TryGetProperty("invocations", out var invocations) && invocations.ValueKind == JsonValueKind.Array)
+            foreach (var invocation in Entries(run, "invocations"))
             {
-                foreach (var invocation in invocations.EnumerateArray())
-                {
-                    scannedAt ??= Time(Text(invocation, "endTimeUtc")) ?? Time(Text(invocation, "startTimeUtc"));
-                }
+                scannedAt ??= Time(Text(invocation, "endTimeUtc")) ?? Time(Text(invocation, "startTimeUtc"));
             }
 
-            var rules = driver.ValueKind == JsonValueKind.Object && driver.TryGetProperty("rules", out var rs) && rs.ValueKind == JsonValueKind.Array
-                ? rs.EnumerateArray().ToList()
-                : [];
+            var rules = Entries(driver, "rules").ToList();
             var n = 0;
-            if (run.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
+            foreach (var result in Entries(run, "results"))
             {
-                foreach (var result in results.EnumerateArray())
+                var path = $"runs[{r}].results[{n++}]";
+                var ruleId = Text(result, "ruleId");
+                var rule = RuleOf(result, ruleId, rules);
+                var message = Text(result, "message", "text") ?? Text(result, "message", "markdown") ?? "";
+                var (pkg, version, purl) = SarifPackage(result, rule, message);
+                // Grype names its SARIF rules "{vulnerability}-{package}" (GHSA-5crp-9r3c-p9vr-Newtonsoft.Json); the
+                // identifier is the part before the package name, never the whole rule id.
+                if (pkg is not null && ruleId is not null && ruleId.EndsWith($"-{pkg}", StringComparison.Ordinal)
+                    && ruleId[..^(pkg.Length + 1)] is { Length: > 0 } stripped && VulnerabilityId().IsMatch(stripped))
                 {
-                    var path = $"runs[{r}].results[{n++}]";
-                    var ruleId = Text(result, "ruleId");
-                    var rule = RuleOf(result, ruleId, rules);
-                    var message = Text(result, "message", "text") ?? Text(result, "message", "markdown") ?? "";
-                    var (pkg, version, purl) = SarifPackage(result, rule, message);
-                    // Grype names its SARIF rules "{vulnerability}-{package}" (GHSA-5crp-9r3c-p9vr-Newtonsoft.Json); the
-                    // identifier is the part before the package name, never the whole rule id.
-                    if (pkg is not null && ruleId is not null && ruleId.EndsWith($"-{pkg}", StringComparison.Ordinal)
-                        && ruleId[..^(pkg.Length + 1)] is { Length: > 0 } stripped && VulnerabilityId().IsMatch(stripped))
-                    {
-                        ruleId = stripped;
-                    }
-
-                    var tags = Strings(rule, "properties", "tags");
-                    // A dependency vulnerability: an identifier Aftory accepts, and either a CVE/GHSA, a rule tagged as a
-                    // vulnerability, or a named package. Code, configuration and secret rules (Trivy's DS-0002, CodeQL's
-                    // js/xss) are counted as ignored, not refused.
-                    var vulnerability = ruleId is { Length: <= 100 } && VulnerabilityId().IsMatch(ruleId)
-                        && !tags.Any(t => t is "misconfiguration" or "secret" or "license")
-                        && (ruleId.StartsWith("CVE-", StringComparison.Ordinal) || ruleId.StartsWith("GHSA-", StringComparison.Ordinal)
-                            || tags.Contains("vulnerability") || pkg is not null);
-                    if (!vulnerability)
-                    {
-                        ignored++;
-                        continue;
-                    }
-
-                    var aliases = Strings(rule, "deprecatedIds").Concat(Strings(result, "properties", "aliases")).ToList();
-                    var severity = ScoreSeverity(Text(rule, "properties", "security-severity") ?? Text(result, "properties", "security-severity"))
-                        ?? Strings(rule, "properties", "tags").Select(SeverityWord).FirstOrDefault(s => s is not null and not "unknown")
-                        ?? SeverityWord(SeverityLine().Match(message) is { Success: true } s ? s.Groups[1].Value : null)
-                        ?? "unknown";
-                    Add(findings, issues, path, ruleId, aliases, pkg, version, purl, severity, Text(rule, "helpUri"), null,
-                        "SARIF names no package for this vulnerability (expected in properties or in the message of Trivy, Grype or OSV-Scanner).");
+                    ruleId = stripped;
                 }
+
+                var tags = Strings(rule, "properties", "tags");
+                // A dependency vulnerability: an identifier Aftory accepts, and either a CVE/GHSA, a rule tagged as a
+                // vulnerability, or a named package. Code, configuration and secret rules (Trivy's DS-0002, CodeQL's
+                // js/xss) are counted as ignored, not refused.
+                var vulnerability = ruleId is { Length: <= 100 } && VulnerabilityId().IsMatch(ruleId)
+                    && !tags.Any(t => t is "misconfiguration" or "secret" or "license")
+                    && (ruleId.StartsWith("CVE-", StringComparison.Ordinal) || ruleId.StartsWith("GHSA-", StringComparison.Ordinal)
+                        || tags.Contains("vulnerability") || pkg is not null);
+                if (!vulnerability)
+                {
+                    ignored++;
+                    continue;
+                }
+
+                var aliases = Strings(rule, "deprecatedIds").Concat(Strings(result, "properties", "aliases")).ToList();
+                var severity = ScoreSeverity(Text(rule, "properties", "security-severity") ?? Text(result, "properties", "security-severity"))
+                    ?? Strings(rule, "properties", "tags").Select(SeverityWord).FirstOrDefault(s => s is not null and not "unknown")
+                    ?? SeverityWord(SeverityLine().Match(message) is { Success: true } s ? s.Groups[1].Value : null)
+                    ?? "unknown";
+                Add(findings, issues, path, ruleId, aliases, pkg, version, purl, severity, Text(rule, "helpUri"), null,
+                    "SARIF names no package for this vulnerability (expected in properties or in the message of Trivy, Grype or OSV-Scanner).");
             }
 
             r++;
@@ -321,7 +302,7 @@ public static partial class ScannerReports
 
     private static JsonElement RuleOf(JsonElement result, string? ruleId, List<JsonElement> rules)
     {
-        if (result.TryGetProperty("ruleIndex", out var index) && index.ValueKind == JsonValueKind.Number && index.TryGetInt32(out var i) && i >= 0 && i < rules.Count)
+        if (Child(result, "ruleIndex") is { ValueKind: JsonValueKind.Number } index && index.TryGetInt32(out var i) && i >= 0 && i < rules.Count)
         {
             return rules[i];
         }
@@ -471,6 +452,12 @@ public static partial class ScannerReports
     private static string Clip(string value, int max) => value.Length <= max ? value : value[..max];
 
     private static bool Is(JsonElement e, string name, JsonValueKind kind) => e.TryGetProperty(name, out var v) && v.ValueKind == kind;
+
+    /// <summary>What an object holds under a name; nothing when it is not an object or has no such field.</summary>
+    private static JsonElement Child(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var child) ? child : default;
+
+    /// <summary>The entries of a list, whatever they are: one that is not an object has no texts and is reported like any unreadable one.</summary>
+    private static JsonElement.ArrayEnumerator Entries(JsonElement e, string name) => Child(e, name) is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : default;
 
     private static string? Text(JsonElement e, params string[] path)
     {

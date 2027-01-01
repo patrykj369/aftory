@@ -142,7 +142,16 @@ internal static class InstallationImportEndpoints
                 detail: "Send multipart/form-data with the files customers, installations, nodes and/or environment."));
         }
 
-        var form = await request.ReadFormAsync(ct);
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(ct);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException and not BadHttpRequestException)
+        {
+            return (null, Problems.BadRequest("The form could not be read."));
+        }
+
         var unknown = form.Files.Select(f => f.Name).Concat(form.Keys).Where(n => !CsvSpec.FileNames.Contains(n)).Distinct().ToList();
         if (unknown.Count > 0)
         {

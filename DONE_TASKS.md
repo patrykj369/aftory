@@ -151,6 +151,23 @@ Nie przenosić tutaj prac tylko dlatego, że istnieje PoC.
 | PSCP-174 | Układ na szerokim ekranie: treść na środku, do 1760 px, górny pasek w tych samych krawędziach | 2026-12-30 | PR #161, merge e94e43b | Dowody i ograniczenia: opis PR #161 i [docs/63](docs/63_DESIGN_SYSTEM_UI.md) §19. Akceptacja i merge: właściciel, 2026-12-30 |
 | PSCP-175 | Strona publiczna zna nowości z końca grudnia; „Funkcje” w menu | 2026-12-30 | PR #162, merge e99f358 | Zakres i wyniki kontroli w PR #162. Akceptacja i merge: właściciel, 2026-12-30 |
 | PSCP-193 | Specyfikacja znanych problemów, ścieżek aktualizacji i strategii poprawek | 2026-12-30 | PR #163, merge 34d1c58 | Sama dokumentacja: docs/114–116, ADR-047–049, FR-105–130, podział na PSCP-176–192. Akceptacja uproszczeń i merge: właściciel, 2026-12-30 |
+| PSCP-176 | Rejestr znanych problemów i oceny wydań | 2026-12-31 | PR #164, merge d4fc292 | FR-105, 106, 111; [docs/114](docs/114_KNOWN_ISSUES.md) §4, §7. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-177 | Których klientów dotyczy znany problem | 2026-12-31 | PR #164, merge d4fc292 | FR-107; [docs/114](docs/114_KNOWN_ISSUES.md) §5. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-178 | Kampania przyjmuje temat: podatność albo znany problem | 2026-12-31 | PR #164, merge d4fc292 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §3, §6. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-179 | Kampania, zamknięcie i powrót znanego problemu | 2026-12-31 | PR #164, merge d4fc292 | FR-109; [docs/114](docs/114_KNOWN_ISSUES.md) §6, §8. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-180 | Komunikat o znanym problemie i widok klienta | 2026-12-31 | PR #164, merge d4fc292 | FR-110; [docs/114](docs/114_KNOWN_ISSUES.md) §8. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-181 | Co powiedział klient: zgłoszenie błędu i potwierdzenie rozwiązania | 2026-12-31 | PR #164, merge d4fc292 | FR-112; [docs/114](docs/114_KNOWN_ISSUES.md) §7. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-182 | Dane o środowisku instalacji i serwerów | 2026-12-31 | PR #164, merge d4fc292 | FR-113; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §4. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-183 | Warunki techniczne znanego problemu | 2026-12-31 | PR #164, merge d4fc292 | FR-108; [docs/114](docs/114_KNOWN_ISSUES.md) §4.3, §5. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-184 | Wymagania wydań i dozwolone przejścia | 2026-12-31 | PR #164, merge d4fc292 | FR-114, 115; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §5. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-185 | Ścieżka aktualizacji jednej instalacji | 2026-12-31 | PR #164, merge d4fc292 | FR-116, 117; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §6. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-186 | Gotowość całej bazy i symulacja nowych wymagań | 2026-12-31 | PR #164, merge d4fc292 | FR-118, 119; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §8. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-187 | Plan aktualizacji klienta, eksport i kampania | 2026-12-31 | PR #164, merge d4fc292 | FR-120; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §9. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-188 | Zależności między produktami i usługami | 2026-12-31 | PR #164, merge d4fc292 | FR-121; [docs/115](docs/115_UPGRADE_INTELLIGENCE.md) §7. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-189 | Gałęzie, strategie i pokrycie | 2026-12-31 | PR #164, merge d4fc292 | FR-122, 123, 125; [docs/116](docs/116_PATCH_STRATEGY.md) §3, §4, §6. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-190 | Nakład, czas i rekomendacja | 2026-12-31 | PR #164, merge d4fc292 | FR-124, 126, 127; [docs/116](docs/116_PATCH_STRATEGY.md) §5–7. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-191 | Porównanie strategii na ekranie, historia i eksport | 2026-12-31 | PR #164, merge d4fc292 | FR-126, 130; [docs/116](docs/116_PATCH_STRATEGY.md) §9. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
+| PSCP-192 | Zatwierdzenie strategii i połączenie z kampanią | 2026-12-31 | PR #164, merge d4fc292 | FR-128, 129, 130; [docs/116](docs/116_PATCH_STRATEGY.md) §8. Dowody: opis PR #164. Akceptacja i merge: właściciel, 2026-12-31 |
 
 ## Kontekst prac R&D poprzedzających MVP
 

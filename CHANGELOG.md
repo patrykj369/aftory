@@ -20,6 +20,9 @@ has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet
 , one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
+- Dwie osoby zapisują naraz to samo: zespół, regułę alertów, przepływ, czasy reakcji, ustawienia AI, kontakt bezpieczeństwa klienta, ustawienia komunikacji albo harmonogram raportów o instalacjach. Druga dowiaduje się teraz, że coś się zmieniło. Wcześniej drugi zapis mógł po cichu zastąpić pierwszy.
+- Plik, zdarzenie albo formularz z uszkodzonym znakiem lub pustym elementem jest odrzucany z powodem. Wcześniej część z nich kończyła się błędem serwera, a SBOM albo raport skanera zostawał bez odpowiedzi.
+- Tekst komunikatu do klienta można przewijać z klawiatury.
 
 ## Unreleased
 
@@ -82,6 +85,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - A customer notice that cannot reach a customer links straight to that customer's contacts. INSTALL.md and RUNBOOK.md name the screens as they are called now.
 - Licence for companies: the bundle now holds the Aftory Community licence (AFTORY_COMMUNITY.en.md), free for up to 10 active installations once confirmed by email. SECURITY_INFORMATION.md states at least one year of support from the first public release.
 - One vulnerability under several identifiers: a security manager or administrator can confirm, with a reason, that for example a CVE and a GHSA are the same vulnerability. Assessments, impact, campaigns, notices and VEX then count them together. If their assessments differ, the state is unknown until a new one is approved. Nothing recorded changes, and the confirmation can be taken back.
+- Two people saving the same thing at once: a team, an alert rule, an alert flow, response targets, AI settings, a customer's security contact, communication settings or the schedule of installation reports. The second one is now told that it changed. Before, the second save could silently replace the first.
+- A file, an event or a form with a broken character or an empty entry is refused with a reason. Before, some of them ended with a server error, and an SBOM or scanner report stayed without an answer.
+- The text of a customer notice can be scrolled with the keyboard.
 
 ### pl
 

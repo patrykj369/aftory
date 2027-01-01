@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Ai;
 using Aftory.Domain.Identity;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Infrastructure.Ai;
 
@@ -138,7 +140,10 @@ public static partial class AiOutput
 
         try
         {
-            if (JsonNode.Parse(text.Trim()) is JsonObject o)
+            // A name given twice or half of a character would only fail later, when the answer is read.
+            StrictJson.Check(Encoding.UTF8.GetBytes(text), 64);
+            if (JsonNode.Parse(text.Trim(), documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is JsonObject o
+                && !text.Contains("\\u0000", StringComparison.Ordinal))
             {
                 return o;
             }

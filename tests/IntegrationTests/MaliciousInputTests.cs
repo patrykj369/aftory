@@ -32,6 +32,8 @@ public class MaliciousInputTests(PostgresApiFactory factory) : IClassFixture<Pos
         ("wrong types", () => new StringContent("""{"name": {"$where": "1"}, "roles": 7, "externalId": ["<script>"], "id": "../../etc/passwd"}""", Encoding.UTF8, "application/json")),
         ("form instead of JSON", () => new StringContent("name=x&roles=admin", Encoding.UTF8, "application/x-www-form-urlencoded")),
         ("NUL bytes", () => new StringContent("{\"name\": \"a\\u0000b\", \"reason\": \"\\u0000\"}", Encoding.UTF8, "application/json")),
+        ("half of a character", () => new StringContent("{\"name\": \"a\\ud800b\", \"reason\": \"\\ud800\"}", Encoding.UTF8, "application/json")),
+        ("nothing", () => new StringContent("", Encoding.UTF8, "application/json")),
     ];
 
     [Fact]
@@ -81,5 +83,37 @@ public class MaliciousInputTests(PostgresApiFactory factory) : IClassFixture<Pos
         Assert.Equal("application/json", created.Content.Headers.ContentType?.MediaType);
         Assert.Equal("nosniff", string.Join(",", created.Headers.TryGetValues("X-Content-Type-Options", out var v) ? v : []));
         Assert.Equal(Name, (await created.Content.ReadFromJsonAsync<JsonNode>())!["name"]!.GetValue<string>());
+    }
+
+    /// <summary>PSCP-194: a zero character in a search or a filter, and an empty entry in a list, are the caller's mistake.</summary>
+    [Fact]
+    public async Task Zero_characters_in_an_address_and_empty_entries_in_a_list_are_refused()
+    {
+        var adminUser = await factory.UserAsync("admin");
+        await factory.TenantAsync(adminUser);
+        var admin = await factory.SessionAsync(adminUser);
+
+        foreach (var path in new[] { "/api/v1/customers?q=a%00b", "/api/v1/products?q=%00", "/api/v1/vulnerabilities?q=%00" })
+        {
+            Assert.NotEqual(HttpStatusCode.InternalServerError, (await admin.GetAsync(U(path))).StatusCode);
+        }
+
+        var name = await admin.PostAsJsonAsync(U("/api/v1/customers"), new { externalId = "nul", name = "a\0b" });
+        Assert.Equal(HttpStatusCode.BadRequest, name.StatusCode);
+        var nobody = await admin.PostAsync(U("/api/v1/alert-rules"),
+            new StringContent("""{"name":"x","channels":["in_app",null],"escalation":[null]}""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, nobody.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_form_that_breaks_off_is_refused()
+    {
+        var adminUser = await factory.UserAsync("admin");
+        await factory.TenantAsync(adminUser);
+        var admin = await factory.SessionAsync(adminUser);
+        var body = new StringContent("--b\r\nContent-Disposition: form-data; name=\"file\"", Encoding.UTF8);
+        body.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=b");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync(U("/api/v1/installation-imports"), body)).StatusCode);
     }
 }

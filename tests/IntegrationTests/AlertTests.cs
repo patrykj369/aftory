@@ -341,6 +341,21 @@ public partial class AlertTests(PostgresApiFactory factory) : IClassFixture<Post
             new { name = "Theirs", teamIds = new[] { psirt.Id }, channels = new[] { "in_app" } })).StatusCode);
     }
 
+    /// <summary>PSCP-194: two people saving at the same moment from the same revision cannot overwrite each other: one is told to load it again.</summary>
+    [Fact]
+    public async Task Only_one_of_many_simultaneous_changes_of_a_team_is_kept()
+    {
+        var a = await OrgAsync(Unique("Acme.Once"), "1.0.0");
+        var admin = a.Admin.Client;
+        var team = await Expect<TeamRow>(await admin.PostAsJsonAsync(U("/api/v1/teams"), new { name = "Once", memberIds = new[] { a.Admin.Id } }), HttpStatusCode.Created);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 12).Select(i =>
+            admin.PutAsJsonAsync(U($"/api/v1/teams/{team.Id}"), new { name = $"Once {i}", memberIds = new[] { a.Admin.Id }, revision = 1 })));
+
+        Assert.Single(answers, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(11, answers.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+    }
+
     /// <summary>
     /// PSCP-149 (docs/104 §3.5): the rules run for the whole organisation, a person whose access is limited to other products
     /// gets nothing and the history says so, and an alert that nobody chosen may see goes to those who answer for security.

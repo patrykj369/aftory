@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aftory.Infrastructure.Platform;
 using NJsonSchema;
 
 namespace Aftory.Infrastructure.Products;
@@ -32,7 +33,7 @@ public sealed class SpdxValidator
     {
         try
         {
-            using var json = JsonDocument.Parse(document, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            using var json = StrictJson.Parse(document, MaxDepth);
             return Header(json.RootElement, out _);
         }
         catch (JsonException)

@@ -8,6 +8,7 @@ using Aftory.Api.Http;
 using Aftory.Domain.Identity;
 using Aftory.Domain.Products;
 using Aftory.Infrastructure.Persistence;
+using Aftory.Infrastructure.Platform;
 using Aftory.Infrastructure.Products;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -172,8 +173,14 @@ internal static class ProductEndpoints
             })
             .WithName("ListReleases").WithTags("Products").RequireTenant(Roles.All).WithinProducts();
 
-        app.MapPost("/api/v1/products/{productId:guid}/releases", async (Guid productId, JsonElement body, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
+        app.MapPost("/api/v1/products/{productId:guid}/releases", async (Guid productId, JsonElement? sent, MemberContext member, ProductRegistry registry, CancellationToken ct) =>
             {
+                // Optional only for the framework, which otherwise answers an empty body with a server error.
+                if (sent is not { } body || StrictJson.IsBroken(body))
+                {
+                    return Problems.Validation("body", "Not valid JSON.");
+                }
+
                 var parsed = ReleaseManifest.Parse(body);
                 if (parsed.Manifest is null)
                 {

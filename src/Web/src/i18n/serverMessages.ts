@@ -20,6 +20,10 @@ const polish: Record<string, string> = {
   'Invalid.': 'Nieprawidłowa wartość.',
   'Any of new, acknowledged, resolved, separated by commas.': 'Jeden lub więcej z: new, acknowledged, resolved, po przecinku.',
   'Conflict.': 'Konflikt z obecnym stanem.',
+  'The text holds a character that cannot be stored. Remove it and try again.': 'Tekst zawiera znak, którego nie da się zapisać. Usuń go i spróbuj ponownie.',
+  'The same thing was changed at the same moment. Load it again and repeat your change.':
+    'Ktoś zmienił to samo w tej samej chwili. Wczytaj to ponownie i powtórz swoją zmianę.',
+  'The text holds a zero character, which cannot be stored.': 'Tekst zawiera znak zerowy, którego nie da się zapisać.',
   "Only an administrator sees the organisation's tokens.": 'Tokeny organizacji widzi tylko administrator.',
   'Give the token a name of 1 to {} characters.': 'Nadaj tokenowi nazwę o długości od 1 do {} znaków.',
   'A token expires after one of: {} days.': 'Token wygasa po jednym z okresów: {} dni.',

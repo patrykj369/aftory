@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aftory.Domain.Advisories;
+using Aftory.Infrastructure.Platform;
 
 namespace Aftory.Infrastructure.Advisories;
 
@@ -37,7 +38,8 @@ public static partial class OsvRecords
         JsonNode? root;
         try
         {
-            root = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 32 });
+            root = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 32, AllowDuplicateProperties = false });
+            StrictJson.Check(bytes, 32);
         }
         catch (JsonException)
         {

@@ -49,7 +49,7 @@ internal static class PipelineEndpoints
                 JsonElement json;
                 try
                 {
-                    using var doc = JsonDocument.Parse(body.Value);
+                    using var doc = StrictJson.Parse(body.Value);
                     json = doc.RootElement.Clone();
                 }
                 catch (JsonException)

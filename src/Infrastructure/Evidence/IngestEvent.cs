@@ -48,7 +48,7 @@ public sealed partial class IngestEventValidator
         JsonDocument json;
         try
         {
-            json = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = MaxDepth });
+            json = StrictJson.Parse(body, MaxDepth);
         }
         catch (JsonException)
         {

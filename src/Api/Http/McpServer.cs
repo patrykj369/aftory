@@ -47,7 +47,7 @@ internal static class McpServer
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 });
+            document = StrictJson.Parse(body, 16);
         }
         catch (JsonException)
         {
