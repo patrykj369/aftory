@@ -20,9 +20,6 @@ has a heading `## <version> (<YYYY-MM-DD>)`, or `## Unreleased` for work not yet
 , one `- ` line per change, written for the people who use and run Aftory.
 `scripts/release.sh <version>` refuses to build a bundle without a dated section for that version. Plain text only:
 the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
-- Dwie osoby zapisują naraz to samo: zespół, regułę alertów, przepływ, czasy reakcji, ustawienia AI, kontakt bezpieczeństwa klienta, ustawienia komunikacji albo harmonogram raportów o instalacjach. Druga dowiaduje się teraz, że coś się zmieniło. Wcześniej drugi zapis mógł po cichu zastąpić pierwszy.
-- Plik, zdarzenie albo formularz z uszkodzonym znakiem lub pustym elementem jest odrzucany z powodem. Wcześniej część z nich kończyła się błędem serwera, a SBOM albo raport skanera zostawał bez odpowiedzi.
-- Tekst komunikatu do klienta można przewijać z klawiatury.
 
 ## Unreleased
 
@@ -148,6 +145,9 @@ the application shows it as text, never as HTML. Format and rules: docs/49 §6a.
 - Komunikat, który nie dotrze do klienta, prowadzi prosto do kontaktów tego klienta. INSTALL.pl.md i RUNBOOK.pl.md nazywają ekrany tak, jak nazywają się teraz.
 - Licencja dla firm: w paczce jest licencja Aftory Community (AFTORY_COMMUNITY.md), bezpłatna do 10 aktywnych instalacji po potwierdzeniu e-mailem. SECURITY_INFORMATION.md podaje co najmniej rok wsparcia od pierwszego publicznego wydania.
 - Jedna podatność pod kilkoma numerami: menedżer bezpieczeństwa albo administrator może potwierdzić, z uzasadnieniem, że na przykład CVE i GHSA to ta sama podatność. Oceny, wpływ, kampanie, komunikaty i VEX liczą je wtedy razem. Gdy ich oceny się różnią, stan jest nieznany do czasu zatwierdzenia nowej. Zapisane dane się nie zmieniają, a potwierdzenie można cofnąć.
+- Dwie osoby zapisują naraz to samo: zespół, regułę alertów, przepływ, czasy reakcji, ustawienia AI, kontakt bezpieczeństwa klienta, ustawienia komunikacji albo harmonogram raportów o instalacjach. Druga dowiaduje się teraz, że coś się zmieniło. Wcześniej drugi zapis mógł po cichu zastąpić pierwszy.
+- Plik, zdarzenie albo formularz z uszkodzonym znakiem lub pustym elementem jest odrzucany z powodem. Wcześniej część z nich kończyła się błędem serwera, a SBOM albo raport skanera zostawał bez odpowiedzi.
+- Tekst komunikatu do klienta można przewijać z klawiatury.
 
 ## 0.1.0-rc.1 (2026-12-24)
 
